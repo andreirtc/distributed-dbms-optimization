@@ -1,0 +1,162 @@
+.order-icon {
+  flex: none;
+  vertical-align: middle;
+}
+:is(.open-order, .branch-entry) > .order-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: .35em;
+  vertical-align: -.18em;
+}
+.checkout-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 0;
+  list-style: none;
+  border: 1px solid #dae3f4;
+  border-radius: 13px;
+  background: #eaf0fd;
+}
+.checkout-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 3px;
+  color: #4b5c7d;
+  font-size: .77rem;
+  font-weight: 750;
+}
+.checkout-steps .order-icon { width: 16px; height: 16px; }
+.checkout-steps [aria-current="step"] {
+  border-radius: 8px;
+  color: white;
+  background: #173d91;
+}
+.checkout-steps .checkout-step-done { color: #173d91; }
+.drawer .pickup-grid label {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 80px;
+  padding: 8px 4px;
+  color: #1b397a;
+}
+.drawer .pickup-grid input { width: 13px; height: 13px; }
+.drawer .pickup-grid label:has(:checked) {
+  border-color: #173d91;
+  box-shadow: inset 0 0 0 1px #173d91;
+  background: #eaf0fd;
+}
+.drawer .pickup-grid label:has(:focus-visible) { outline: 2px solid #173d91; outline-offset: 2px; }
+.drawer .primary:has(.order-icon) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6em;
+}
+.checkout-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.checkout-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #dae3f4;
+  border-radius: 9px;
+  color: #173d91;
+  background: #fff;
+}
+.checkout-detail small, .checkout-detail strong { display: block; }
+.checkout-detail small { margin-bottom: 3px; color: #4b5c7d; font-size: .74rem; }
+.checkout-detail strong { font-size: .88rem; line-height: 1.25; }
+.checkout-detail .order-icon { width: 17px; height: 17px; }
+.checkout-edit { justify-self: center; }
+#checkout-status:empty { display: none; }
+#checkout-status { margin: 0; font-size: .88rem; color: #813027; }
+.receipt-ticket {
+  display: grid;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid #d6e0f2;
+  border-radius: 15px;
+  background: #fff;
+}
+.receipt-check {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: #102c77;
+  background: #f4cb53;
+}
+.receipt-check .order-icon { width: 26px; height: 26px; }
+.receipt-payment {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 2px;
+  border-bottom: 1px dashed #aabee6;
+  color: #173269;
+  font-size: .92rem;
+}
+.receipt-payment strong { font-size: 1.35rem; }
+.receipt-reference {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #eef3ff;
+}
+.receipt-reference p { margin: 0; font-size: .83rem; color: #243b6c; }
+.receipt-reference code { color: #102c77; overflow-wrap: anywhere; font-size: .81rem; }
+.receipt-copy {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 4px 0;
+  border: 0;
+  color: #173d91;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 750;
+}
+.receipt-copy .order-icon { width: 15px; height: 15px; }
+.receipt-copy-status { color: #243b6c; font-size: .8rem; }
+.receipt-copy-status:empty { display: none; }
+.drawer .receipt-back { background: #f4cb53; color: #102448; }
+@media (max-width: 375px) {
+  .checkout-details { grid-template-columns: 1fr; }
+}
+.menu-search {
+  display: grid;
+  max-width: 25rem;
+  gap: .35rem;
+  margin: .85rem 0 1.25rem;
+  color: #173269;
+}
+.menu-search label { font-weight: 750; }
+.menu-search input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #9aadd2;
+  border-radius: 9px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  padding: .55rem .75rem;
+}
+.menu-search input:focus-visible { outline: 2px solid #173d91; outline-offset: 2px; }
+.menu-search p { min-height: 1.35em; margin: 0; font-size: .88rem; }

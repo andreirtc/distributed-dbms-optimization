@@ -1,0 +1,675 @@
+{
+  "categories": [
+    "Coffee",
+    "Matcha Series",
+    "Non-Coffee",
+    "Frappés",
+    "Bakehouse"
+  ],
+  "options": {
+    "temperature": {
+      "label": "Temperature",
+      "values": [
+        [
+          "Iced",
+          0
+        ],
+        [
+          "Hot",
+          0
+        ]
+      ]
+    },
+    "size": {
+      "label": "Cup size",
+      "values": [
+        [
+          "Regular 12 oz",
+          0
+        ],
+        [
+          "Upsize 16 oz",
+          25
+        ]
+      ]
+    },
+    "milk": {
+      "label": "Milk choice",
+      "values": [
+        [
+          "Whole milk",
+          0
+        ],
+        [
+          "Oat milk",
+          25
+        ],
+        [
+          "Soy milk",
+          20
+        ],
+        [
+          "Almond milk",
+          25
+        ]
+      ]
+    },
+    "shots": {
+      "label": "Espresso shots",
+      "values": [
+        [
+          "Standard",
+          0
+        ],
+        [
+          "Extra shot",
+          35
+        ],
+        [
+          "Decaf",
+          0
+        ]
+      ]
+    },
+    "ice": {
+      "label": "Ice level",
+      "values": [
+        [
+          "Less ice",
+          0
+        ],
+        [
+          "Regular ice",
+          0
+        ],
+        [
+          "Extra ice",
+          0
+        ]
+      ]
+    },
+    "sweetness": {
+      "label": "Sweetness",
+      "values": [
+        [
+          "50%",
+          0
+        ],
+        [
+          "100%",
+          0
+        ],
+        [
+          "120%",
+          0
+        ]
+      ]
+    },
+    "toppings": {
+      "label": "Toppings & add-ons",
+      "values": [
+        [
+          "Extra sea-salt cream",
+          30
+        ],
+        [
+          "Caramel drizzle",
+          20
+        ],
+        [
+          "Cookie crumble",
+          25
+        ]
+      ],
+      "multi": true
+    },
+    "serving": {
+      "label": "Serving preference",
+      "values": [
+        [
+          "As served",
+          0
+        ],
+        [
+          "Warmed",
+          0
+        ]
+      ]
+    }
+  },
+  "products": [
+    {
+      "id": "spanish",
+      "name": "Spanish Condensed Latte",
+      "category": 0,
+      "price": 115,
+      "recipe": 0,
+      "description": "Double ristretto and condensed milk",
+      "ingredients": [
+        "Espresso",
+        "Whole milk",
+        "Condensed milk"
+      ],
+      "milk": true,
+      "shots": true,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ]
+    },
+    {
+      "id": "americano",
+      "name": "Iced Americano",
+      "category": 0,
+      "price": 110,
+      "recipe": 1,
+      "description": "Dark espresso poured over ice",
+      "ingredients": [
+        "Espresso",
+        "Water",
+        "Ice"
+      ],
+      "shots": true,
+      "groups": [
+        "temperature",
+        "size",
+        "shots",
+        "ice"
+      ]
+    },
+    {
+      "id": "seasalt",
+      "name": "Seasalt Brown Sugar Latte",
+      "category": 0,
+      "price": 145,
+      "recipe": 2,
+      "description": "Dark muscovado and sea-salt cream",
+      "ingredients": [
+        "Espresso",
+        "Whole milk",
+        "Dark muscovado",
+        "Sea-salt cream"
+      ],
+      "milk": true,
+      "shots": true,
+      "toppings": true,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "coldbrew",
+      "name": "Iced Cold Brew",
+      "category": 0,
+      "price": 120,
+      "recipe": 3,
+      "description": "Slow-steeped coffee over ice",
+      "ingredients": [
+        "Cold brew",
+        "Water",
+        "Ice"
+      ],
+      "groups": [
+        "size",
+        "ice"
+      ]
+    },
+    {
+      "id": "pistachio-latte",
+      "name": "Pistachio Cream Latte",
+      "category": 0,
+      "price": 175,
+      "recipe": 10,
+      "description": "Espresso, milk and a pistachio cream cap",
+      "ingredients": [
+        "Espresso",
+        "Whole milk",
+        "Pistachio cream",
+        "Ice"
+      ],
+      "milk": true,
+      "shots": true,
+      "toppings": true,
+      "groups": [
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "strawberry-latte",
+      "name": "Strawberry Cold Foam Latte",
+      "category": 0,
+      "price": 170,
+      "recipe": 11,
+      "description": "Iced espresso with pink strawberry cold foam",
+      "ingredients": [
+        "Espresso",
+        "Whole milk",
+        "Strawberry cold foam",
+        "Ice"
+      ],
+      "milk": true,
+      "shots": true,
+      "toppings": true,
+      "groups": [
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "matcha",
+      "name": "Classic Matcha Latte",
+      "category": 1,
+      "price": 155,
+      "recipe": 4,
+      "description": "Jade matcha whisked with milk",
+      "ingredients": [
+        "Matcha",
+        "Whole milk",
+        "Ice"
+      ],
+      "milk": true,
+      "toppings": true,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "mango",
+      "name": "Mango Matcha",
+      "category": 1,
+      "price": 165,
+      "recipe": 5,
+      "description": "Matcha, milk and mango purée",
+      "ingredients": [
+        "Matcha",
+        "Whole milk",
+        "Mango purée",
+        "Ice"
+      ],
+      "milk": true,
+      "toppings": true,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "yuzu",
+      "name": "Yuzu Honey Matcha",
+      "category": 1,
+      "price": 160,
+      "recipe": 6,
+      "description": "Bright yuzu, honey and matcha",
+      "ingredients": [
+        "Matcha",
+        "Yuzu",
+        "Honey",
+        "Water",
+        "Ice"
+      ],
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ]
+    },
+    {
+      "id": "strawberry-matcha",
+      "name": "Strawberry Matcha Latte",
+      "category": 1,
+      "price": 175,
+      "recipe": 9,
+      "description": "Strawberry purée, cold milk and jade matcha",
+      "ingredients": [
+        "Matcha",
+        "Whole milk",
+        "Strawberry purée",
+        "Ice"
+      ],
+      "milk": true,
+      "toppings": true,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "chocolate",
+      "name": "Iced Dark Chocolate",
+      "category": 2,
+      "price": 130,
+      "recipe": 7,
+      "description": "Dark cacao stirred into cold milk",
+      "ingredients": [
+        "Dark cacao",
+        "Whole milk",
+        "Ice"
+      ],
+      "milk": true,
+      "toppings": true,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ]
+    },
+    {
+      "id": "croissant",
+      "name": "Butter Croissant",
+      "category": 4,
+      "price": 95,
+      "description": "Golden, flaky butter layers",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Yeast"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "pain",
+      "name": "Pain au Chocolat",
+      "category": 4,
+      "price": 120,
+      "description": "Flaky pastry with dark chocolate",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Dark chocolate"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "danish",
+      "name": "Blueberry Danish",
+      "category": 4,
+      "price": 120,
+      "description": "Blueberry filling in buttery pastry",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Blueberry filling"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "roll",
+      "name": "Cinnamon Roll",
+      "category": 4,
+      "price": 130,
+      "description": "Soft cinnamon swirl with glaze",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Cinnamon",
+        "Vanilla glaze"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "pistachio-croissant",
+      "name": "Pistachio Cream Croissant",
+      "category": 4,
+      "price": 155,
+      "description": "Flaky croissant with pistachio cream and crushed nuts",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Pistachio cream",
+        "Pistachios"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "strawberry-danish",
+      "name": "Strawberry Custard Danish",
+      "category": 4,
+      "price": 140,
+      "description": "Vanilla custard and fresh strawberries",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Vanilla custard",
+        "Strawberries"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "kouign-amann",
+      "name": "Caramelized Kouign-Amann",
+      "category": 4,
+      "price": 125,
+      "description": "Buttery layers with a crisp caramel crust",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Sugar",
+        "Sea salt"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "almond-croissant",
+      "name": "Toasted Almond Croissant",
+      "category": 4,
+      "price": 145,
+      "description": "Twice-baked pastry with almond cream and toasted slivers",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Almond cream",
+        "Almonds"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "vanilla-puff",
+      "chilled": true,
+      "name": "Vanilla Bean Cream Puff",
+      "category": 4,
+      "price": 95,
+      "description": "Golden choux with vanilla bean pastry cream",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Egg",
+        "Vanilla pastry cream"
+      ],
+      "groups": []
+    },
+    {
+      "id": "chocolate-puff",
+      "chilled": true,
+      "name": "Dark Chocolate Cream Puff",
+      "category": 4,
+      "price": 105,
+      "description": "Choux filled with dark chocolate cream and cocoa nibs",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Egg",
+        "Dark chocolate cream",
+        "Cocoa nibs"
+      ],
+      "groups": []
+    },
+    {
+      "id": "ube-puff",
+      "chilled": true,
+      "name": "Ube Cream Puff",
+      "category": 4,
+      "price": 105,
+      "description": "Crisp choux with velvety ube cream",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Egg",
+        "Ube cream"
+      ],
+      "groups": []
+    },
+    {
+      "id": "tiramisu",
+      "chilled": true,
+      "name": "Classic Espresso Tiramisu",
+      "category": 4,
+      "price": 175,
+      "description": "Espresso-soaked sponge, mascarpone and cocoa",
+      "ingredients": [
+        "Espresso",
+        "Ladyfingers",
+        "Mascarpone",
+        "Cocoa"
+      ],
+      "groups": []
+    },
+    {
+      "id": "basque-cheesecake",
+      "chilled": true,
+      "name": "Burnt Basque Cheesecake",
+      "category": 4,
+      "price": 175,
+      "description": "Creamy center under a deeply caramelized top",
+      "ingredients": [
+        "Cream cheese",
+        "Cream",
+        "Egg",
+        "Sugar"
+      ],
+      "groups": []
+    },
+    {
+      "id": "blueberry-cheesecake",
+      "chilled": true,
+      "name": "Blueberry Cheesecake",
+      "category": 4,
+      "price": 175,
+      "description": "Cream cheese, blueberry compote and a biscuit crust",
+      "ingredients": [
+        "Cream cheese",
+        "Blueberries",
+        "Butter",
+        "Biscuit crumbs"
+      ],
+      "groups": []
+    },
+    {
+      "id": "sea-salt-cookie",
+      "name": "Sea-Salt Dark Chocolate Cookie",
+      "category": 4,
+      "price": 85,
+      "description": "Fudgy dark chocolate with flaky sea salt",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Dark chocolate",
+        "Sea salt"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "chocolate-chip-cookie",
+      "name": "Brown Butter Chocolate Chip Cookie",
+      "category": 4,
+      "price": 80,
+      "description": "Brown butter dough with melted chocolate chips",
+      "ingredients": [
+        "Flour",
+        "Brown butter",
+        "Chocolate chips",
+        "Egg"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "ube-cookie",
+      "name": "Ube White Chocolate Cookie",
+      "category": 4,
+      "price": 85,
+      "description": "Soft purple ube cookie with white chocolate pieces",
+      "ingredients": [
+        "Flour",
+        "Butter",
+        "Ube",
+        "White chocolate"
+      ],
+      "groups": [
+        "serving"
+      ]
+    },
+    {
+      "id": "ube-frappe",
+      "name": "Ube Cream Frappé",
+      "category": 3,
+      "price": 155,
+      "recipe": 8,
+      "description": "Blended ube with a whipped cream swirl",
+      "ingredients": [
+        "Ube",
+        "Whole milk",
+        "Vanilla cream"
+      ],
+      "milk": true,
+      "toppings": true,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ]
+    }
+  ]
+}

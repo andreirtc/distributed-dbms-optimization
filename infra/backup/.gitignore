@@ -1,0 +1,4 @@
+*.dump
+*.backup
+*.sql
+!practice_seed.sql

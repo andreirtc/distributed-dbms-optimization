@@ -1,0 +1,31 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+
+# Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / frontend builds
+node_modules/
+dist/
+
+# Bulk generated datasets, exports, and PostgreSQL dumps/data dirs
+data/raw/
+data/exports/
+*.backup
+*.dump
+pgdata/
+
+# Local Chromebook preview artifacts and paused learning-lab UI (do not commit)
+generated_images/
+learning-lab/
+kro-interactive-preview-current.html
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db

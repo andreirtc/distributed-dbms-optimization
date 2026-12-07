@@ -1,131 +1,139 @@
 # SQL Benchmarks & Gate 0–1 Performance Plan (Windows 2 — JC)
 
-> **Owner:** JC (`@jcfe13`) — **Windows 2 (JC)**  
+> **Owner:** JC (`@johncarloesquillo13-hash`) — **Windows 2 (JC)**  
 > **Role:** Project Lead, Performance Measurement, Optimization & Monitoring ([Issue #1](https://github.com/andreirtc/distributed-dbms-optimization/issues/1))  
-> **Status:** Gate 0 Tool Inventory + Gate 1 Draft Methodology (no fake metrics; awaiting Gate 1 contract approval and Gate 3 bulk dataset)
+> **Status:** Gate 0 Tool Inventory verified + Gate 1 Option B Draft Methodology (aligned with [Issue #15](https://github.com/andreirtc/distributed-dbms-optimization/issues/15) and [PR #11](https://github.com/andreirtc/distributed-dbms-optimization/pull/11) Option B `20261207_0001`; no fabricated metrics)
 
 ---
 
 ## 1. Gate 0 Tool Inventory — Windows 2 (JC)
 
-Checked on Windows PowerShell on **2026-12-07**:
+Checked in Windows PowerShell on **2026-12-07**:
 
 | Tool | Status | Observed Version / Path | Notes |
 | --- | --- | --- | --- |
 | **Git** | Installed | `git version 2.56.0.windows.4` | Verified with `git --version`. |
-| **DBeaver Community** | Installed | `26.2.5` (`C:\Program Files\DBeaver\dbeaver.exe`) | Ready for read-only PostgreSQL inspection once LAN roles exist. |
-| **Python** | Not installed | `py -0p`: `No installed Pythons found!`; `python.exe` points only to Windows Store stub (`%LocalAppData%\Microsoft\WindowsApps\python.exe`) | Install Python **3.12** or **3.13** before Gate 3 metric-collector scripts. |
-| **Node.js / npm** | Not installed | `node` / `npm` not found | Optional — only needed if building a React monitoring UI. |
-| **Coding Agent** | Active in IDE | Antigravity IDE (Gemini); CLI tools `codex`, `claude`, `gemini`, `gh`, `orca` not found on PATH | Confirm exact IDE/app version if required for Gate 0 screenshots. |
-| **PostgreSQL Server** | Intentionally omitted | Not installed locally | Per `AGENTS.md` Rule 11 and Issue #1, avoid storing a full DB or bulk dataset on Windows 2's limited SSD. |
+| **Python** | Installed | `Python 3.13.9` (`C:\Users\Jazel\anaconda3\python.exe`); `pip 25.3` | Installed via Anaconda (outside default PowerShell `PATH`; invoke directly or via Anaconda Prompt). |
+| **DBeaver Community** | Installed | `26.2.5` (`C:\Program Files\DBeaver\dbeaver.exe`) | Ready for read-only PostgreSQL connections once LAN roles exist. |
+| **Coding Agent** | Active in IDE | Antigravity IDE (Gemini) | CLI tools (`codex`, `claude`, `gemini`, `gh`, `orca`) not installed on `PATH`. |
+| **Node.js / npm** | Not installed | `node` / `npm` not found | Optional — only needed if building a React UI for `monitoring/`. |
+| **PostgreSQL 18.7** | Local tiny labs only | `psql (PostgreSQL) 18.7` (`C:\Program Files\PostgreSQL\18\bin\psql.exe`) | Used **strictly** for tiny disposable learning labs (`coffee_learn`) and syntax verification (`listen_addresses = 'localhost'`). Per `AGENTS.md` Rule 11, **never** store the Gate 3 bulk dataset or a team DB copy on Windows 2. |
 
-### Windows PowerShell Setup Commands (for Python when ready)
-
-Install Python 3.12 (or 3.13) from <https://www.python.org/downloads/> (enable **"Add python.exe to PATH"** and the `py` launcher), then verify in a new PowerShell window:
+### Windows PowerShell Verification Commands
 
 ```powershell
-py -0p
-py -3 --version
 git --version
+& 'C:\Users\Jazel\anaconda3\python.exe' --version
+& 'C:\Users\Jazel\anaconda3\python.exe' -m pip --version
+& 'C:\Program Files\PostgreSQL\18\bin\psql.exe' --version
 ```
 
-When setting up the lightweight monitoring/benchmark runner environment in Gate 3 (no local PostgreSQL server needed):
+When setting up the lightweight Python monitoring/benchmark runner environment in Gate 3:
 
 ```powershell
-python -m venv .venv
+& 'C:\Users\Jazel\anaconda3\python.exe' -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip psycopg[binary]
 ```
 
 ---
 
-## 2. Benchmark Principles & Schema Alignment
+## 2. Benchmark Principles & Option B Schema Alignment
 
-1. **Zero fabricated results (`AGENTS.md` Rule 7):** Never use `sleep()`, hardcoded latency cards, or placeholder charts. All timings and buffer counts come directly from PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)`, `pg_stat_statements`, Locust CSV exports, and OS instrumentation.
-2. **Aligned with PR #11 (`site-docs/erd.md` & `schema/models.py`):**
-   - **Migration `0001` (Gate 1–2)** intentionally defines **only primary keys and `UNIQUE` constraints** (Decision `R5` in PR #11). Secondary composite indexes are deferred to **Gate 3 (`0003_*`)** so baseline runs measure genuine unindexed sequential scans and sort/join bottlenecks.
-   - All benchmark queries use **Tier 1 Core Pickup** tables first (`categories`, `products`, `option_groups`, `option_choices`, `product_option_groups`, `branches`, `branch_stock`, `pickup_orders`, `order_items`, `order_item_options`) and filter or tag synthetic rows via `is_synthetic = true`.
-3. **Coordinate index changes with Michell (#3):** JC designs and measures workloads; Michell deploys reviewed Alembic migrations on **Windows 3 (Michell)**.
-
----
-
-## 3. Measurable Scenarios Across Core Storefront Flows (Gate 1 Definition)
-
-Aligned with [PR #12 (`site-docs/api-contract.md`)](https://github.com/andreirtc/distributed-dbms-optimization/pull/12) and [PR #11 (`site-docs/erd.md`)](https://github.com/andreirtc/distributed-dbms-optimization/pull/11), every user flow has explicit measurable metrics distinguishing **Gate 2 (Tier 1 Pickup)** vs. **Gate 3/4 & Tier 2 extensions**:
-
-| Flow | How It Runs Today (Gate 2 Proposal) | Data / Tables Involved | Measurable Metrics |
-| --- | --- | --- | --- |
-| **1. Products / Search** | `GET /api/v1/catalog` fetches products, options, branches, and pickup slots; the storefront filters locally by text/category. Server-side SQL catalog + availability filtering is benchmarked in `workloads.sql` Scenario 3. | `categories`, `products`, `option_groups`, `option_choices`, `product_option_groups`, `branch_stock` | HTTP `GET /api/v1/catalog` `p50`/`p95`/`p99` latency & RPS (Locust), payload size, SQL `EXPLAIN (ANALYZE, BUFFERS)` join time & buffer hits, Gate 4 replica read split. |
-| **2. Carts** | Storefront builds/validates cart lines in browser state (`1–25` lines, qty `1–12`, option choices) before submitting to `POST /api/v1/orders`; no server-side `carts` table in Tier 1 (`0001`). | Client cart payload validated against `products`, `product_option_groups`, `option_choices` at checkout | Invalid-cart rejection rate (`422` count/latency in FastAPI/Locust) and server-side option validation time per checkout line item. |
-| **3. Inventory Checks** | Read availability via `branch_stock`; during checkout, lock target rows deterministically with `SELECT ... FROM branch_stock ... ORDER BY product_slug FOR UPDATE`. | `branches`, `branch_stock` (`PK (branch_code, product_slug)`, `CHECK (quantity >= 0)`) | `branch_stock` point-lookup time, row-lock wait time (`pg_stat_activity` / `lock_timeout` / `pg_locks`), and `409 Conflict` rate under concurrent Locust buyers. |
-| **4. Checkout** | Atomic transaction on `POST /api/v1/orders`: validate catalog/options, lock & debit `branch_stock`, insert `pickup_orders`, `order_items`, `order_item_options`, or return saved receipt on identical `order_id` + `request_hash` retry. | `pickup_orders`, `order_items`, `order_item_options`, `branch_stock` | `POST /api/v1/orders` TPS & `p95`/`p99` latency, transaction commit time, `409` conflict rate (stock exhaustion or hash mismatch), idempotent retry latency (no duplicate stock debit). |
-| **5. Order History** | **Gate 2:** Single-receipt lookup via `GET /api/v1/orders/{order_id}` + branch queue SQL (`workloads.sql` Scenario 1). **Post-Gate 2 (Tier 2):** Customer order history (`WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 20`) if `customers` is approved. | `pickup_orders`, `order_items`, `order_item_options`, `branches` (+ Tier 2 `customers` later) | `GET /api/v1/orders/{order_id}` `p95` latency & `404` rate; `pickup_orders` branch/customer history `EXPLAIN (ANALYZE, BUFFERS)` execution time, `Shared Hit/Read Blocks`, and Gate 4 replica lag (`replay_lag`). |
+1. **Zero fabricated results (`AGENTS.md` Rule 7):** Never use `sleep()`, hardcoded latency cards, or placeholder charts. All measurements come directly from PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)`, `pgbench` / `\timing`, `pg_stat_statements`, Locust CSV exports, and OS instrumentation.
+2. **Aligned with PR #11 Option B (`schema/models.py`, Revision `20261207_0001`):**
+   - **7 tables total:** 6 core replicated domain tables (`users`, `branches`, `products`, `branch_stock`, `pickup_orders`, `order_items`) + 1 Primary-only table (`user_sessions`).
+   - Flexible drink/pastry options live in `products.options_json` (`JSONB`) and `order_items.selected_options` (`JSONB`); `products.category` is a plain `TEXT` column (no `categories` or `option_*` lookup/junction tables).
+   - **Migration `20261207_0001` intentionally includes PKs and `UNIQUE` constraints ONLY.** Secondary composite indexes are deferred to **Gate 3 (`0002_*`)** so unindexed baseline plans can be measured honestly.
+3. **Coordinate index changes with Michell (#3) & Gate 4 Replicas (#4, #5):**
+   - JC designs and runs read-only benchmark workloads; Michell deploys reviewed Alembic migrations on **Windows 3 (Michell)**.
+   - **Gate 4 critical rule:** PostgreSQL logical replication copies data, **not indexes**. Every approved Gate 3 index migration (`0002_*`) **must** also be applied via Alembic on **Replica A (Diane)** and **Replica B (Rei)** before Gate 4 read-replica tests, or replicas would fall back to sequential scans.
 
 ---
 
-## 4. Draft SQL Benchmark Scenarios (Gate 1 Proposal for Gate 3 Execution)
+## 3. Measurable Scenarios Across Core Storefront Flows (Option B)
 
-Full SQL templates live in [`workloads.sql`](workloads.sql).
+| Flow | How It Runs (Option B Release 1) | Tool Used in Gate 3–4 | Tables Involved | Measurable Metrics |
+| --- | --- | --- | --- | --- |
+| **1. Products / Search** | `GET /api/v1/catalog` fetches full catalog + `options_json`; storefront filters client-side. Server-side category + stock filtering is benchmarked in SQL Scenario 4. | **Locust** (`GET /api/v1/catalog`) + **`pgbench` / `EXPLAIN`** (Scenario 4) | `products`, `branch_stock` | HTTP `p50`/`p95`/`p99` latency & RPS, payload size, SQL buffer hits, Gate 4 replica read split. |
+| **2. Carts** | Storefront builds/validates cart lines in browser state (`1–25` lines, qty `1–12`) before submitting to `POST /api/v1/orders`; FastAPI validates chosen options against `products.options_json`. | **Locust** (`POST /api/v1/orders` valid + invalid payloads) | `products` (`options_json`, `price_cents`) | Validation rejection rate (`422` count/latency) and option-check overhead per line item. |
+| **3. Inventory Checks** | Point lookup on `branch_stock`; checkout locks target rows in sorted order (`SELECT ... FROM branch_stock ... ORDER BY product_slug FOR UPDATE`). | **Locust** (concurrent checkout) + **`pg_locks` / `pg_stat_activity`** | `branches`, `branch_stock` | Row-lock wait time, deadlock count (expected `0`), and `409 Conflict` rate on depleted stock. |
+| **4. Checkout** | Atomic transaction on `POST /api/v1/orders`: validate `options_json`, lock & debit `branch_stock`, insert `pickup_orders` (nullable `user_id`) + `order_items` (`selected_options` JSONB), or return saved receipt on identical `order_id` + `request_hash` retry. | **Locust** (`POST /api/v1/orders` normal + retry + contention) | `pickup_orders`, `order_items`, `branch_stock`, `users` | Checkout TPS & `p95`/`p99` latency, commit duration, `409` conflict rate, idempotent retry latency (zero duplicate debit). |
+| **5. Order History** | **Release 1:** Logged-in `"My Order History"` (`GET /api/v1/me/orders` via server-side `user_sessions` cookie → `WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`), single receipt (`GET /api/v1/orders/{order_id}`), and branch pickup queue (SQL Scenario 2). | **`pgbench` / `EXPLAIN`** (Scenarios 1 & 2) + **Locust** (`GET /api/v1/me/orders`, `GET /api/v1/orders/{order_id}`) | `pickup_orders`, `branches`, `order_items`, `users`, `user_sessions` | `EXPLAIN (ANALYZE, BUFFERS)` scan type & buffers, `pgbench` median/p95 latency, Locust `p95`/RPS, Gate 4 `replay_lag`. |
 
-### Scenario 1 — Branch Pickup Queue & Recent Orders Lookup
-- **Target endpoint / feature:** Branch pickup operations & recent-order monitoring (`pickup_orders` joined with `branches`).
-- **Tables & data needed:** `pickup_orders`, `branches` at Gate 3 scale (`100K` → `1M+` synthetic orders across `sta-mesa`, `valenzuela`, `quezon-city` with realistic skew and time spread).
-- **SQL operation:** Filter by `branch_code = 'sta-mesa'` and a recent `created_at` window, `ORDER BY created_at DESC LIMIT 25`.
-- **Expected baseline bottleneck (`0001`):** `pickup_orders` only has `PK (order_id)` and no index on `(branch_code, created_at)`. PostgreSQL must perform a `Seq Scan` on `pickup_orders` followed by a `Sort` (`top-N heapsort`), reading large numbers of heap pages.
-- **Proposed Gate 3 optimization (`0003`):**
+---
+
+## 4. Draft SQL Benchmark Scenarios (`workloads.sql`)
+
+All four scenarios live in [`workloads.sql`](workloads.sql) and use **fixed `psql` variables** (`:'as_of'::timestamptz`, `:'target_branch'`, `:'target_user_id'::uuid`, `:'target_category'`) rather than sliding `NOW()` windows so identical row sets are queried across different days.
+
+### Scenario 1 — Customer Order History (`GET /api/v1/me/orders` — Primary Release 1 Workload)
+- **Tables & data needed:** `pickup_orders` (`100K` → `1M+` synthetic rows with realistic user skew), `branches` (`3` rows), `users`.
+- **SQL operation:** Filter `pickup_orders` by `user_id = :'target_user_id'::uuid`, join `branches` on `branch_code`, `ORDER BY created_at DESC LIMIT 20`.
+- **Expected baseline (`20261207_0001`):** `user_id` is unindexed, forcing a `Seq Scan` (or `Parallel Seq Scan` + `Gather Merge`) and `Top-N Sort` across all orders.
+- **Proposed Gate 3 index (`0002_*`):**
   ```sql
-  CREATE INDEX idx_pickup_orders_branch_created_at
-      ON pickup_orders (branch_code, created_at DESC);
+  CREATE INDEX idx_pickup_orders_user_created
+      ON pickup_orders (user_id, created_at DESC);
   ```
-  Expected plan shift: `Seq Scan` + `Sort` → `Index Scan` (or `Index Only Scan` with `INCLUDE`) stopping after 25 matching rows.
-- **Metrics captured:** `Execution Time` (ms), `Planning Time` (ms), `Shared Hit/Read Blocks`, scan node type, rows removed by filter.
+  Leading equality column `user_id` jumps straight to that customer's slice already ordered by `created_at DESC`, allowing `LIMIT 20` to stop immediately with no sort.
+- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` for plan/buffers + `pgbench` for repeated latency + Locust for `GET /api/v1/me/orders`.
 
-### Scenario 2 — Time-Windowed Product Sales & Revenue Aggregation
-- **Target endpoint / feature:** Storefront/admin sales summary across order lines (`order_items` + `pickup_orders` + `products` + `categories`).
-- **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `order_items` (`200K`–`2M+`), `products` (`29` → `120`), `categories` (`5`).
-- **SQL operation:** Aggregate total units sold (`SUM(oi.quantity)`) and total revenue (`SUM(oi.quantity * oi.unit_price_cents)`) grouped by product and category for a 30-day window at a specific branch (`sta-mesa`), ordered by revenue descending.
-- **Expected baseline bottleneck (`0001`):** Neither `pickup_orders(branch_code, created_at)` nor `order_items(product_slug)` has a secondary index in `0001`. PostgreSQL performs full sequential scans and large hash joins/aggregations across all historical rows, risking `temp_blks_written` if `work_mem` spills.
-- **Proposed Gate 3 optimization (`0003`):**
-  - Composite index on `pickup_orders (branch_code, created_at DESC)` to prune the branch + date slice.
-  - Covering/composite index on `order_items (order_id, product_slug) INCLUDE (quantity, unit_price_cents)` or `(product_slug, order_id)` depending on selectivity measured in `EXPLAIN`.
-- **Metrics captured:** `Execution Time`, `Shared Hit/Read Blocks`, `Temp Read/Written Blocks`, join strategy (`Hash Join` vs. `Nested Loop` / `Index Only Scan`), `pg_stat_statements` mean/stddev time.
+### Scenario 2 — Branch Pickup Queue & Recent Orders Lookup
+- **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `branches`.
+- **SQL operation:** Filter `pickup_orders` by `branch_code = :'target_branch'` inside a fixed 30-day window ending at `:'as_of'::timestamptz`, `ORDER BY created_at DESC LIMIT 25`.
+- **Expected baseline (`20261207_0001`):** `Seq Scan` (or `Parallel Seq Scan` + `Gather Merge`) and `Sort`.
+- **Proposed Gate 3 index (`0002_*`):**
+  ```sql
+  CREATE INDEX idx_pickup_orders_branch_created
+      ON pickup_orders (branch_code, created_at);
+  ```
+  *(B-tree indexes scan backward cleanly for `ORDER BY created_at DESC`.)*
+- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench`.
 
-### Scenario 3 — Branch Catalog Availability & Customization Lookup (`GET /api/v1/catalog` Read Path)
-- **Target endpoint / feature:** Storefront catalog + branch stock availability (`products`, `categories`, `product_option_groups`, `option_groups`, `option_choices`, `branch_stock`).
-- **Tables & data needed:** `29` → `120` products, `5` categories, `8` option groups, `22+` choices, `3` branches (`87` → `360` `branch_stock` rows).
-- **SQL operation:** Fetch ordered products in a category joined with current `branch_stock.quantity` for `'sta-mesa'` and allowed option groups/choices.
-- **What this measures (honest scope):** Because catalog tables stay small (`<= 120` products), this is **not** a big-table sequential scan demo. Instead, it measures **multi-table join efficiency, shared buffer hit ratio, and HTTP/DB behavior under concurrent Locust load**—and in **Gate 4**, serves as the primary **read-replica offload** query routed through HAProxy's read endpoint (`Diane`) across Replica A (`Diane`) and Replica B (`Rei`).
-- **Metrics captured:** `EXPLAIN (ANALYZE, BUFFERS)` execution/planning time, `pg_stat_statements` calls/mean time, Locust `GET /api/v1/catalog` `p50`/`p95`/`p99` latency and RPS, and Gate 4 read connection counts per replica.
+### Scenario 3 — Fixed-Window Product Sales & Revenue Aggregation
+- **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `order_items` (`200K`–`2M+`), `products` (`29` → `120`).
+- **SQL operation:** Aggregate `SUM(oi.quantity)` and `SUM(oi.quantity::bigint * oi.unit_price_cents::bigint)` grouped by `p.category, p.product_slug, p.name` for `:'target_branch'` over the fixed 30-day window ending at `:'as_of'::timestamptz`.
+- **Expected baseline (`20261207_0001`):** `Seq Scan` / `Parallel Seq Scan` on `pickup_orders` and `order_items` + `Hash Join` / `Hash Aggregate`.
+- **Proposed Gate 3 optimization (`0002_*`):** `pickup_orders (branch_code, created_at)` prunes the branch/date slice; `order_items` primary key `(order_id, line_number)` already supports joining by `order_id` without adding a redundant secondary index.
+- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench`.
 
-### Deferred Scenario 4 (Tier 2 — Only If Customer Accounts Are Approved Post-Gate 2)
-- **Query:** Customer order history (`SELECT ... FROM pickup_orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 20`).
-- **Status:** Deferred until Tier 2 `customers` and `pickup_orders.customer_id` are approved in a future migration (`0002+`).
+### Scenario 4 — Branch Stock Availability & Category Filter (Read-Replica Path)
+- **Tables & data needed:** `products` (`29` → `120`), `branch_stock` (`87` → `360`).
+- **Scope note:** Distinct from `GET /api/v1/catalog` (which fetches all products without branch stock). Directly queries `products.category`, `products.options_json`, and `branch_stock.quantity > 0` for `:'target_branch'` and `:'target_category'` with zero joins to dropped option tables.
+- **What it measures:** Small-table join efficiency, shared buffer hit ratio, and **Gate 4 read-replica offloading** through Diane's HAProxy read endpoint across Replica A and Replica B.
+- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench` (Gate 3/4) alongside Locust `GET /api/v1/catalog`.
 
 ---
 
 ## 5. Repeatable Measurement & `EXPLAIN (ANALYZE, BUFFERS)` Procedure
 
-1. **Pin environment metadata before every run:**
-   - Record Git commit hash, Alembic revision (`alembic current`), PostgreSQL version, seed (`20261128` or Gate 3 bulk seed), row counts per table, and host hardware/Wi-Fi state.
-2. **Isolate SQL runs from concurrent HTTP traffic:**
-   - Ensure Locust and browser traffic are stopped while running isolated `EXPLAIN (ANALYZE, BUFFERS)` trials.
-3. **Run warm-up + repeated trials (minimum 5 timed iterations per query):**
-   - Record **Run 0 (cold/initial)** separately from **Runs 1–5 (warm shared buffers)** and report **min / median / mean / p95 / max** instead of a single lucky run.
-4. **Export raw JSON plans directly from PostgreSQL:**
-   ```sql
-   EXPLAIN (ANALYZE, BUFFERS, VERBOSE, FORMAT JSON)
-   <query>;
-   ```
-   Save each run's JSON plan and `pg_stat_statements` snapshot with a run tag (e.g., `baseline_0001_run1.json` vs. `indexed_0003_run1.json`).
-5. **Reversibility check:**
-   - Verify after Michell's `alembic upgrade head` (`0003`) that `alembic downgrade -1` restores `0001` cleanly if baseline measurements must be re-run.
+1. **Pin environment & run metadata before every trial:**
+   - Record Git commit SHA, Alembic revision (`alembic current`), PostgreSQL version, synthetic seed, exact row counts, fixed `as_of` timestamp, and PostgreSQL planner settings (`SHOW max_parallel_workers_per_gather;`, `SHOW work_mem;`, `SHOW track_io_timing;`).
+2. **Refresh planner statistics & reset statement counters:**
+   - Run `ANALYZE;` after bulk loading (before baseline) and again immediately after creating Gate 3 indexes (`0002_*`).
+   - Run `SELECT pg_stat_statements_reset();` before each benchmark phase so baseline and indexed metrics never mix.
+3. **Separate plan inspection from latency timing:**
+   - Use **`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`** to inspect scan types, rows removed by filter, and `shared hit` / `shared read` / `temp` buffer blocks (note: `EXPLAIN ANALYZE` adds per-node timing overhead).
+   - Measure latency distributions with **`pgbench -n -f <scenario>.sql -T 60`** (or **20–30 repeated `\timing` runs**) so reported `median`, `p95`, and `p99` are statistically meaningful (never compute `p95` from 5 runs).
+4. **Report cache state honestly:**
+   - Restarting the Windows PostgreSQL service clears PostgreSQL `shared_buffers` but **does not** clear the Windows OS filesystem cache. Label the first run after service restart honestly as **"first run after service restart"** (not true cold disk cache unless the host is rebooted), and report warm-cache runs separately.
+5. **Safe baseline/indexed comparison & rollback:**
+   - Capture **all** unindexed baseline measurements on `20261207_0001` before applying `0002_*`.
+   - If baseline re-runs are needed later, test `DROP INDEX` / `CREATE INDEX` on a scratch copy or explicitly target `alembic downgrade 20261207_0001` (never blind `alembic downgrade -1`, and never downgrade Michell's shared Primary without approval + a `pg_dump -Fc` backup).
 
 ---
 
-## 6. DBMS Concepts (Defense Preparation)
+## 6. Why We Run `EXPLAIN (ANALYZE, BUFFERS)` Multiple Times Before and After an Index
 
-- **Query execution time vs. HTTP latency vs. throughput:**
-  - *SQL execution time* is only the time PostgreSQL spends planning and executing a query (`EXPLAIN ANALYZE`).
-  - *HTTP latency* (`p95`/`p99` in Locust) includes Wi-Fi/LAN round-trip time, FastAPI request parsing/validation, DB connection pool checkout, SQL execution, and JSON serialization.
-  - *Throughput* (requests/sec or TPS) is the total completed requests per unit time under concurrency; a single fast query can still suffer poor throughput under lock contention (`SELECT ... FOR UPDATE` on hot `branch_stock` rows) or connection-pool exhaustion.
-- **Why `BUFFERS` matters alongside `ANALYZE`:**
-  - Timings vary with CPU load and OS cache; `Shared Hit Blocks` vs. `Shared Read Blocks` proves *why* an index reduced I/O work.
+Running `EXPLAIN (ANALYZE, BUFFERS)` once can be misleading because the first execution often reads pages from disk (`shared read`) while later executions read cached pages from RAM (`shared hit`), and background OS activity adds timing noise. Repeating the exact same query on the exact same fixed-seed dataset both before and after adding an index—paired with `pgbench` / repeated timing runs—separates cache warmth from real algorithmic improvement, proving via reduced buffer reads and a plan change (`Seq Scan` → `Index Scan`) that the index itself caused the speedup.
+
+---
+
+## 7. DBMS Concepts (Defense Preparation)
+
+- **SQL execution time vs. HTTP latency vs. throughput:**
+  - *SQL execution time* (`EXPLAIN ANALYZE` / `pgbench`) measures only PostgreSQL planning and query execution.
+  - *HTTP latency* (`p95`/`p99` in Locust) includes Wi-Fi/LAN round-trip time, FastAPI validation, DB connection-pool checkout, SQL execution, and JSON serialization.
+  - *Throughput* (RPS/TPS) measures completed work per second under concurrent users and can drop under row-lock contention (`SELECT ... FOR UPDATE` on hot `branch_stock` rows) even when individual queries are fast.
+- **Leftmost prefix rule & index write tradeoff:**
+  - `CREATE INDEX ON pickup_orders (user_id, created_at DESC)` narrows directly to one user's rows already sorted newest-first; reversing the columns forces scanning across all users' recent dates. Every index also consumes disk/RAM and adds work to `INSERT`/`UPDATE` writes.

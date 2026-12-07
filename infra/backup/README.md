@@ -34,20 +34,31 @@ pg_restore --version
 From the repository root (`distributed-dbms-optimization`):
 
 ```powershell
+# First run (when no rei_backup_practice_* databases exist yet):
 .\infra\backup\verify_backup_restore.ps1
+
+# Re-run when practice databases already exist (explicitly drops & recreates them):
+.\infra\backup\verify_backup_restore.ps1 -Reset
 ```
 
+> **Rerun safety guard:** If **any** `rei_backup_practice_*` database already exists and you omit `-Reset`, the script stops immediately with a clear error message and **drops nothing**. Pass `-Reset` explicitly when you want to drop and recreate the practice databases.
+
 What this script does safely:
-1. Prompts securely for your local `postgres` password (held in memory for this run only; never saved to disk or history).
-2. Creates clean disposable databases (`rei_backup_practice_src`, `rei_backup_practice_restore_custom`, `rei_backup_practice_restore_sql`).
-3. Loads `infra/backup/practice_seed.sql` (5 synthetic items, 4 synthetic orders, PK/FK + `CHECK` constraints).
-4. Exports two backups outside Git in `$env:TEMP\pg_backup_practice\`:
+1. Enforces pre-flight guards: lowercase `rei_backup_practice_*` names (case-sensitive), three distinct database names, `localhost`-only target (blocks `PGHOSTADDR` and `PGSERVICE`), output folder strictly outside Git, and refuses to run if `pg_subscription` has any rows unless `-AllowOnReplica` is passed.
+2. Prompts securely for your local `postgres` password (held in memory for this run only; never saved to disk or history).
+3. Creates `rei_backup_practice_src` plus clean restore databases (`rei_backup_practice_restore_custom`, `rei_backup_practice_restore_sql`) using `TEMPLATE template0`.
+4. Loads `infra/backup/practice_seed.sql` (5 synthetic items, 4 synthetic orders, PK/FK + `CHECK` constraints).
+5. Exports two backups outside Git in `$env:TEMP\pg_backup_practice\`:
    - `rei_practice.dump` via `pg_dump -Fc` (compressed custom archive)
    - `rei_practice.sql` via `pg_dump -Fp` (plain SQL script)
-5. Restores each backup into its own clean database (`pg_restore` and `psql`).
-6. Verifies matching row counts (`5` items, `4` orders), monetary sum (`1095.00`), `0` orphaned foreign keys, and **exact matching representative row values** (`order_code`, `sku`, `item_name`, `quantity`, `total_php`) across source and both restored databases.
+6. Restores each backup **atomically** into its own clean database (`pg_restore --exit-on-error --single-transaction` and `psql -v ON_ERROR_STOP=1 --single-transaction`).
+7. Verifies exact parity across source and both restored databases:
+   - Row counts (`5` items, `4` orders), monetary sum (`1095.00`), and `0` orphaned foreign keys
+   - Whole-table MD5 hashes across **every column** (`practice_menu_items` and `practice_orders`)
+   - Exact `pg_constraint` definitions (PK, FK, `UNIQUE`, `CHECK`) so a missing constraint is caught immediately
+   - Representative joined row values (`order_code`, `sku`, `item_name`, `quantity`, `total_php`)
 
-When finished inspecting the databases, clean up both the practice databases and temp dump folder:
+When finished inspecting the databases, clean up the practice databases and temporary dump files (`-Cleanup` deletes **only** `rei_practice.dump` and `rei_practice.sql`, then removes the output folder **only if it is empty**):
 
 ```powershell
 .\infra\backup\verify_backup_restore.ps1 -Cleanup
@@ -81,28 +92,37 @@ pg_dump -U postgres -h localhost -p 5432 -Fp --no-owner --no-privileges -f "$bac
 Get-ChildItem $backupDir | Select-Object Name, Length, LastWriteTime
 ```
 
-### Step 3: Restore into clean databases
+### Step 3: Restore atomically into clean `template0` databases
 ```powershell
 # 3a. Restore custom archive with pg_restore
 psql -U postgres -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS rei_backup_practice_restore_custom WITH (FORCE);"
-psql -U postgres -h localhost -p 5432 -d postgres -c "CREATE DATABASE rei_backup_practice_restore_custom;"
+psql -U postgres -h localhost -p 5432 -d postgres -c "CREATE DATABASE rei_backup_practice_restore_custom TEMPLATE template0;"
 pg_restore -U postgres -h localhost -p 5432 -d rei_backup_practice_restore_custom --exit-on-error --single-transaction --no-owner --no-privileges "$backupDir\rei_practice.dump"
 
-# 3b. Restore plain SQL with psql
+# 3b. Restore plain SQL atomically with psql (--single-transaction + ON_ERROR_STOP=1)
 psql -U postgres -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS rei_backup_practice_restore_sql WITH (FORCE);"
-psql -U postgres -h localhost -p 5432 -d postgres -c "CREATE DATABASE rei_backup_practice_restore_sql;"
-psql -U postgres -h localhost -p 5432 -d rei_backup_practice_restore_sql -v ON_ERROR_STOP=1 -f "$backupDir\rei_practice.sql"
+psql -U postgres -h localhost -p 5432 -d postgres -c "CREATE DATABASE rei_backup_practice_restore_sql TEMPLATE template0;"
+psql -U postgres -h localhost -p 5432 -d rei_backup_practice_restore_sql -v ON_ERROR_STOP=1 --single-transaction -f "$backupDir\rei_practice.sql"
 ```
 
-### Step 4: Verify row counts, totals, FK integrity, and representative values
-Run against each restored database (`rei_backup_practice_restore_custom` and `rei_backup_practice_restore_sql`):
+### Step 4: Verify row counts, whole-table MD5 hashes, `pg_constraint` definitions, and representative values
+Run against source (`rei_backup_practice_src`) and each restored database (`rei_backup_practice_restore_custom` and `rei_backup_practice_restore_sql`):
 ```powershell
-$verifyCountsSql = @"
+$verifyCountsAndHashesSql = @"
 SELECT
     (SELECT COUNT(*) FROM practice_menu_items) AS menu_items,
     (SELECT COUNT(*) FROM practice_orders) AS orders,
     (SELECT SUM(total_php) FROM practice_orders) AS sum_total_php,
-    (SELECT COUNT(*) FROM practice_orders o LEFT JOIN practice_menu_items m ON m.item_id = o.item_id WHERE m.item_id IS NULL) AS orphan_fks;
+    (SELECT COUNT(*) FROM practice_orders o LEFT JOIN practice_menu_items m ON m.item_id = o.item_id WHERE m.item_id IS NULL) AS orphan_fks,
+    (SELECT md5(string_agg(t::text, '|' ORDER BY item_id)) FROM practice_menu_items t) AS menu_items_md5,
+    (SELECT md5(string_agg(t::text, '|' ORDER BY order_id)) FROM practice_orders t) AS orders_md5;
+"@
+
+$verifyConstraintsSql = @"
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid IN ('practice_orders'::regclass, 'practice_menu_items'::regclass)
+ORDER BY 1;
 "@
 
 $verifyRowsSql = @"
@@ -112,23 +132,31 @@ JOIN practice_menu_items m ON m.item_id = o.item_id
 ORDER BY o.order_code;
 "@
 
-psql -U postgres -h localhost -p 5432 -d rei_backup_practice_restore_custom -c $verifyCountsSql -c $verifyRowsSql
-psql -U postgres -h localhost -p 5432 -d rei_backup_practice_restore_sql -c $verifyCountsSql -c $verifyRowsSql
+foreach ($db in @("rei_backup_practice_src", "rei_backup_practice_restore_custom", "rei_backup_practice_restore_sql")) {
+    Write-Host "=== $db ==="
+    psql -U postgres -h localhost -p 5432 -d $db -c $verifyCountsAndHashesSql -c $verifyConstraintsSql -c $verifyRowsSql
+}
 ```
-*Expected output for both:*
-- Counts & integrity: `menu_items = 5`, `orders = 4`, `sum_total_php = 1095.00`, `orphan_fks = 0`.
+*Expected output for all three databases:*
+- Counts & integrity: `menu_items = 5`, `orders = 4`, `sum_total_php = 1095.00`, `orphan_fks = 0`, and identical `menu_items_md5` / `orders_md5` values.
+- Constraints: identical `pg_constraint` rows (all PK, FK, `UNIQUE`, and `CHECK` definitions present).
 - Representative rows:
   - `PRAC-ORD-1001 | PRAC-DRK-001 | Synthetic Espresso | 2 | 220.00`
   - `PRAC-ORD-1002 | PRAC-DRK-002 | Synthetic Iced Oat Latte | 1 | 165.00`
   - `PRAC-ORD-1003 | PRAC-PST-001 | Synthetic Butter Croissant | 3 | 360.00`
   - `PRAC-ORD-1004 | PRAC-DRK-003 | Synthetic Matcha Latte | 2 | 350.00`
 
-### Step 5: Clean up local practice artifacts
+### Step 5: Clean up local practice artifacts safely
 ```powershell
 psql -U postgres -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS rei_backup_practice_src WITH (FORCE);"
 psql -U postgres -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS rei_backup_practice_restore_custom WITH (FORCE);"
 psql -U postgres -h localhost -p 5432 -d postgres -c "DROP DATABASE IF EXISTS rei_backup_practice_restore_sql WITH (FORCE);"
-Remove-Item -Path (Join-Path $env:TEMP "pg_backup_practice") -Recurse -Force -ErrorAction SilentlyContinue
+
+$backupDir = Join-Path $env:TEMP "pg_backup_practice"
+Remove-Item -LiteralPath "$backupDir\rei_practice.dump", "$backupDir\rei_practice.sql" -Force -ErrorAction SilentlyContinue
+if ((Test-Path -LiteralPath $backupDir) -and (@(Get-ChildItem -LiteralPath $backupDir -Force)).Count -eq 0) {
+    Remove-Item -LiteralPath $backupDir
+}
 ```
 
 ---
@@ -144,7 +172,7 @@ Because `distributed-dbms-optimization` is a **public GitHub repository**, commi
 | `.env`, `pgpass.conf`, passwords, tokens, keys | Public visibility exposes secrets permanently in Git history | Local environment variables / interactive prompts only (`.env.example` placeholders in Git) |
 | Bulk generated CSVs / raw datasets | Too large for Git review and unnecessary when generator scripts are reproducible | Generated locally on roomy storage (Windows 3 / approved staging) |
 
-**Staging rule:** Always inspect `git status` and stage files explicitly (`git add infra/backup/<file>`). Do **not** run `git add .`, especially if `.gitignore` has not yet been merged on `main`. Note also that `verify_backup_restore.ps1` actively rejects any `-OutputDir` located inside the Git repository.
+**Staging rule:** Always inspect `git status` and stage files explicitly (`git add infra/backup/<file>`). Do **not** run `git add .`. As defense-in-depth, `infra/backup/.gitignore` ignores `*.dump`, `*.backup`, and `*.sql` (while explicitly keeping `!practice_seed.sql`), and `verify_backup_restore.ps1` actively rejects any `-OutputDir` located inside the Git repository.
 
 ---
 
@@ -179,13 +207,13 @@ See [REPLICA_B_PLAN.md](./REPLICA_B_PLAN.md) for the full Gate 4–5 preparation
 ## 7. Professor Q&A Prep
 
 1. **Why use `pg_dump -Fc` (custom archive) instead of only plain SQL (`.sql`)?**  
-   Custom format is compressed by default, supports selective object restoration, allows parallel restore (`pg_restore -j`), and integrates cleanly with `pg_restore --single-transaction --exit-on-error`.
+   Custom format is compressed by default and supports selective object restoration. With `pg_restore`, you can choose **either** parallel restore (`-j N`, faster for large databases) **or** atomic single-transaction restore (`--single-transaction --exit-on-error`)—note that `pg_restore` does **not** allow `-j` and `--single-transaction` together.
 2. **How does `pg_dump` stay consistent if someone writes to the database while a backup is running?**  
    `pg_dump` runs inside a `REPEATABLE READ` (snapshot-isolated) transaction using PostgreSQL MVCC, so it reads a consistent snapshot as of the moment the dump began without blocking concurrent reads or writes.
-3. **Why use `--single-transaction` and `--exit-on-error` (or `ON_ERROR_STOP=1`) when restoring?**  
-   Without them, a partial failure can leave a half-restored, inconsistent database. Together they ensure the restore either succeeds completely or rolls back cleanly on the first error.
-4. **Why verify representative row values, foreign keys, and monetary totals in addition to raw row counts?**  
-   Row counts alone can hide truncated/corrupted columns or broken constraints. Checking representative joined rows (`order_code`, `sku`, `item_name`, `quantity`, `total_php`), `SUM(total_php)`, and confirming `0` orphaned FKs proves both data fidelity and relational integrity survived the restore.
+3. **Why combine `--single-transaction` with `--exit-on-error` (in `pg_restore`) or `-v ON_ERROR_STOP=1` (in `psql`) when restoring?**  
+   `ON_ERROR_STOP=1` (and `--exit-on-error`) by itself only stops execution on the first error—it does **not** roll back statements that already ran, which can leave a half-restored database. Adding `--single-transaction` wraps the entire restore in one transaction so any error rolls back all prior statements cleanly.
+4. **Why verify whole-table MD5 hashes, `pg_constraint` definitions, and representative values in addition to raw row counts?**  
+   Row counts and orphan-FK queries alone can miss corrupted non-key columns or a missing `FOREIGN KEY`/`CHECK` constraint definition. Comparing `pg_constraint` definitions proves every constraint was recreated, whole-table MD5 hashes verify every column of every row, and representative rows confirm human-readable data fidelity.
 5. **Why can't we rely solely on Replica B as our "backup"?**  
    Replication copies logical changes—including an accidental `DELETE` or `TRUNCATE`—within seconds. Replication improves read scalability and availability, whereas versioned `pg_dump` snapshots protect against human error and accidental data deletion.
 

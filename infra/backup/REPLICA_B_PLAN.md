@@ -16,7 +16,7 @@
 In the target 6-laptop architecture ([`AGENTS.md`](../../AGENTS.md)):
 - **Windows 3 (Michell)** runs the authoritative **Primary PostgreSQL 18** server (all writes and critical reads).
 - **MacBook M2 (Diane)** runs **Replica A** and **HAProxy** (exposing separate TCP write and read endpoints).
-- **Windows 4 (Rei)** runs **Replica B**, receiving replicated table data from Windows 3 (Michell) via **PostgreSQL 18 logical replication**, serving **read-only** traffic balanced by HAProxy alongside Replica A, and demonstrating controlled local **backup and recovery**.
+- **Windows 4 (Rei)** runs **Replica B** (logical subscription **`sub_replica_b`**), receiving replicated table data from Windows 3 (Michell) via **PostgreSQL 18 logical replication**, serving **read-only** traffic balanced by HAProxy alongside Replica A, and demonstrating controlled local **backup and recovery** verification. **Authoritative recovery backups come from the Primary (Windows 3 — Michell)**—not Replica B—because a logical replica can lag behind Primary and does not hold non-replicated cluster/sequence state.
 
 ---
 
@@ -30,8 +30,8 @@ In the target 6-laptop architecture ([`AGENTS.md`](../../AGENTS.md)):
 | **Eventual Consistency** | Because logical replication is asynchronous by default, Replica B can briefly lag behind the primary. Therefore, **critical reads** (e.g., checkout stock validation, post-checkout verification, auth/writes) **must** go to the **Primary (Michell)**; only read-safe browsing/search/reporting queries go through HAProxy's read endpoint to Replicas A and B. |
 | **DDL Limitations** | PostgreSQL logical replication does **not** automatically replicate DDL (`CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, index changes). Any approved Alembic migration must be applied to **both** primary and subscribers in coordinated order before/during replication. |
 | **Sequence Behavior** | Sequence values (`IDENTITY` / `SERIAL` counters) are **not** automatically kept in sync with replicated row changes. Replica B cannot blindly accept writes without resynchronizing sequences first. |
-| **WAL Retention Risk** | While a logical replication slot exists on Windows 3 (Michell), disconnecting Replica B for days forces the primary to retain unconsumed WAL files and can fill primary disk space. Coordinate subscription teardown/pause cleanly when laptops are apart. |
-| **Replica ≠ Backup** | Logical replication copies human mistakes (`DELETE`, `TRUNCATE`, bad `UPDATE`) within seconds. Replicas provide read scale/availability; versioned `pg_dump` snapshots stored outside Git provide recovery from accidental data loss. |
+| **WAL Retention Risk** | While a logical replication slot exists on Windows 3 (Michell), disconnecting Replica B for days forces the primary to retain unconsumed WAL files and can fill primary disk space. Michell should configure **`max_slot_wal_keep_size`** in `postgresql.conf` as a disk-protection cap, and the team should drop/pause test slots cleanly when laptops are apart. |
+| **Replica ≠ Backup** | Logical replication copies human mistakes (`DELETE`, `TRUNCATE`, bad `UPDATE`) within seconds. Replicas provide read scale/availability; **authoritative recovery backups (`pg_dump -Fc`) must be taken from the Primary (Windows 3 — Michell)** and stored outside Git to recover from accidental data loss. |
 
 ---
 
@@ -52,7 +52,7 @@ When Gate 4 integration starts:
 ### With Michell — Windows 3 (Primary PostgreSQL Administrator)
 - [ ] **PostgreSQL 18.x major-version parity** verified across Windows 3 (Michell), MacBook M2 (Diane), and Windows 4 (Rei).
 - [ ] **Approved Gate 1 schema & Alembic migrations** locked and applied identically on Windows 3 and Windows 4 *before* creating the subscription.
-- [ ] **Primary `postgresql.conf` settings (Gate 4 only):** `wal_level = logical`, sufficient `max_wal_senders` and `max_replication_slots`, and `listen_addresses` scoped to the offline LAN interface (not public WAN).
+- [ ] **Primary `postgresql.conf` settings (Gate 4 only):** `wal_level = logical`, sufficient `max_wal_senders` and `max_replication_slots`, **`max_slot_wal_keep_size`** configured to cap WAL retention if a replica disconnects, and `listen_addresses` scoped to the offline LAN interface (not public WAN).
 - [ ] **Primary `pg_hba.conf` (Gate 4 only):** `host` entry restricted to the offline LAN subnet using `scram-sha-256` for the dedicated replication role (never `trust`).
 - [ ] **Primary publication created** covering the approved tables (tables must have primary keys or explicit `REPLICA IDENTITY` for `UPDATE`/`DELETE` replication).
 - [ ] **Migration & slot discipline agreed:** coordinate schema changes so subscribers apply matching DDL before conflicting DML arrives, and drop unused test slots after integration sessions.
@@ -62,7 +62,7 @@ When Gate 4 integration starts:
 - [ ] **Stable LAN addressing:** DHCP reservations or verified LAN IPs documented at integration time (never hardcoded as `192.168.1.x` in advance).
 - [ ] **Connectivity verified:** `ping` and TCP port `5432` reachability confirmed between Windows 4 (Rei), Windows 3 (Michell), and MacBook M2 (Diane).
 - [ ] **Windows Firewall (Gate 4 only):** inbound port `5432` rule on Windows 4 scoped strictly to the private LAN subnet (or Diane's HAProxy/monitoring IPs), not public networks.
-- [ ] **HAProxy read-endpoint coordination:** Diane configures HAProxy's TCP read endpoint to balance **new TCP connections** across Replica A (Diane) and Replica B (Rei) with health checks; Menard's FastAPI chooses read vs. write endpoints (HAProxy does not parse SQL).
+- [ ] **HAProxy read-endpoint & lag-based health check coordination:** Diane configures HAProxy's TCP read endpoint to balance **new TCP connections** across Replica A (Diane) and Replica B (Rei); Menard's FastAPI chooses read vs. write endpoints (HAProxy does not parse SQL). Note that HAProxy's basic `pgsql-check` only confirms PostgreSQL accepts connections—it does **not** detect a stalled or heavily lagged replica on its own, so plan a **lag-based health check** (or monitoring threshold on `pg_stat_subscription` / `pg_stat_replication` replay lag) to mark or remove a stale replica before serving outdated reads.
 - [ ] **Shared `infra/replication/` config:** finalize matching subscriber setup/verification scripts jointly with Diane in Gate 4.
 
 ### With JC (Windows 2 — Monitoring) & Menard (Windows 1 — FastAPI)
@@ -75,7 +75,7 @@ When Gate 4 integration starts:
 
 ### Gate 4 Validation Steps (Planned — Not Run Yet)
 1. Apply approved Gate 1 schema migrations on Windows 4 (Rei).
-2. Create logical subscription pointing to Windows 3 (Michell)'s publication and verify initial snapshot sync (`srsubstate = 'r'` in `pg_subscription_rel`).
+2. Create logical subscription **`sub_replica_b`** (matching Diane's `sub_replica_a` naming in `pg_stat_replication`) pointing to Windows 3 (Michell)'s publication and verify initial snapshot sync (`srsubstate = 'r'` in `pg_subscription_rel`).
 3. Insert/update a small test record on Primary and verify it replicates to Replica B with matching row counts and values.
 4. Confirm the read-only application role can `SELECT` from Replica B and is rejected on `INSERT`/`UPDATE`/`DELETE`.
 5. Record actual replication lag (`pg_stat_subscription` / `pg_stat_replication`) and verify live read connections arriving on **both** Replica A and Replica B during HAProxy tests.

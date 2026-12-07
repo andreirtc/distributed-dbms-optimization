@@ -1,8 +1,8 @@
-# Migration, Rollback & Distributed Schema Coordination Plan
+# Migration, Rollback & Distributed Schema Coordination Plan — Option B
 
-> **Status:** **PROPOSAL FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3)**  
+> **Status:** **UPDATED TO OPTION B FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3, aligned with Issue #15 & PR #11/#14 reviews)**  
 > **Owner:** Michell — **Windows 3 (Michell)** (Primary PostgreSQL 18 Administrator)  
-> **Scope:** Governs how Alembic migrations in `schema/` are reviewed, backed up, applied, rolled back, indexed in Gate 3, and synchronized across Replicas A & B in Gate 4.
+> **Scope:** Governs how Alembic migrations in `schema/` are reviewed, backed up, applied, rolled back, indexed in Gate 3 (with JC #14), and synchronized across Replicas A (Diane #13) & B (Rei #10) in Gate 4.
 
 ---
 
@@ -18,7 +18,7 @@ Per `AGENTS.md`:
 
 ## 2. Pre-Migration Backup Policy (Before Any Destructive Change or Upgrade)
 
-Before running `alembic upgrade` or `alembic downgrade` on a database containing data you care about, take a local `pg_dump -Fc` snapshot **outside the Git repository** (never commit `.dump` or `.sql` backups):
+Before running `alembic upgrade` or `alembic downgrade` on a database containing data you want to keep, take a local `pg_dump -Fc` snapshot **strictly outside the Git repository** (aligned with Rei's `infra/backup/README.md`; never commit `.dump` or `.sql` backups):
 
 ```powershell
 $backupDir = Join-Path $env:TEMP "pg_primary_backups"
@@ -68,50 +68,72 @@ $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 ```
 
 ### 3.3 Rollback Migration (`downgrade`)
-Every migration in `schema/migrations/versions/` **must** implement a tested `downgrade()` function dropping objects in reverse foreign-key dependency order:
+Every migration in `schema/migrations/versions/` implements a tested `downgrade()` dropping objects in reverse foreign-key dependency order:
 
 ```powershell
-# Roll back one step
-.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini downgrade -1
+# Target an explicit revision (safer than blind -1 when optional revisions exist)
+.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini downgrade 20261207_0001
 
-# Or roll back completely to empty schema (dev/test databases only!)
+# Or roll back completely to empty schema (disposable local dev/test DBs ONLY!)
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini downgrade base
 ```
 
-> **Rollback safety note:** `downgrade base` executes `DROP TABLE` statements and **permanently destroys table rows** in the target database. Always take a `pg_dump -Fc` backup first (Section 2) and never run `downgrade base` on a database containing unbacked-up Gate 3 benchmark data.
+> **Rollback safety note:** `downgrade base` executes `DROP TABLE` and **permanently destroys table rows**. Always take a `pg_dump -Fc` backup first (Section 2), and never downgrade a shared primary database without team approval. For repeatable Gate 3 index baseline/after comparisons, prefer taking all unindexed baselines first or testing `DROP INDEX` / `CREATE INDEX` on a scratch copy or targeting the exact pre-index revision explicitly.
 
 ---
 
-## 4. Planned Migration Sequence & Intentional Gate 3 Index Deferral
+## 4. Planned Migration Sequence, Gate 3 Index Deferral & Primary Monitoring Prep
 
 | Revision | Gate | Contents | Index Policy |
 |---|---|---|---|
-| `20261207_0001` *(this PR proposal)* | **Gate 1–2** | Tier 1 Core Pickup schema (10 tables, PKs, FKs, `UNIQUE`, `CHECK` constraints) | **PKs and `UNIQUE` constraints ONLY.** No secondary composite benchmark indexes yet! |
-| `0002_*` *(future reviewed PR)* | **Gate 2–3 (optional)** | Any team-approved Tier 2 extensions (`customers`, `payments`, `inventory_movements`, `loyalty_ledger`, `customer_favorites`) | Still hold benchmark-targeted secondary indexes until baseline runs finish. |
-| `0003_*` *(future reviewed PR with JC)* | **Gate 3 (Optimization)** | Approved secondary indexes after JC captures unindexed baseline `EXPLAIN (ANALYZE, BUFFERS)` plans | Examples to test with JC: `pickup_orders(branch_code, created_at DESC)`, `order_items(product_slug, order_id)`, `pickup_orders(customer_id, created_at DESC)` if accounts are added. |
+| `20261207_0001` *(this PR proposal)* | **Gate 1–2** | Option B Release 1 schema (7 tables: `users`, `user_sessions`, `branches`, `products`, `branch_stock`, `pickup_orders`, `order_items`) | **PKs and `UNIQUE` constraints ONLY.** No secondary composite benchmark indexes yet! |
+| `0002_*` *(future reviewed PR, coordinated with JC #14)* | **Gate 3 (Optimization)** | Approved secondary indexes **after** JC captures unindexed baseline `EXPLAIN (ANALYZE, BUFFERS)` plans and repeated timings | Candidate indexes to test with JC: `pickup_orders(branch_code, created_at)`, `pickup_orders(user_id, created_at)` (customer order history), and any approved catalog/item indexes. |
+| `0003_*` *(optional post-Release 1)* | **Post-Release 1** | Only if the team later approves deferred features (favorites, loyalty, payments, inventory ledger) | Reviewed separately via PR. |
 
 ### Why Secondary Indexes Are Intentionally Held for Gate 3
-Our DBMS grading objective is to demonstrate **real, measurable before-and-after SQL optimization**. If Migration `0001` pre-indexed every query path up front, JC (#1) would not be able to capture a genuine unindexed sequential-scan baseline on bulk synthetic data. Deferring secondary indexes to an explicit, versioned Gate 3 Alembic migration lets us:
-1. Run JC's baseline SQL workloads on `0001` (recording actual `EXPLAIN (ANALYZE, BUFFERS)` plans and repeated timings).
-2. Apply the reviewed Gate 3 index migration (`alembic upgrade head`).
-3. Re-run the exact same SQL workloads and compare real buffer hits, scan types (`Seq Scan` → `Index Scan` / `Index Only Scan`), and execution times.
-4. Roll back cleanly (`alembic downgrade -1`) to repeat baseline trials whenever needed.
+Our DBMS grading objective is to demonstrate **real, measurable before-and-after SQL optimization**. Keeping Migration `0001` free of secondary benchmark indexes lets JC (#14):
+1. Load bulk synthetic data on `20261207_0001`, run `ANALYZE`, and capture genuine unindexed baseline plans (`EXPLAIN (ANALYZE, BUFFERS)`) + repeated timings (`pgbench` / `\timing`).
+2. Coordinate with Michell to apply the approved Gate 3 index migration and run `ANALYZE`.
+3. Re-run the identical fixed-date SQL workloads and compare real buffer hits, scan types (`Seq Scan` / `Parallel Seq Scan` → `Index Scan`), and measured latency.
+
+### Primary Node Monitoring Prerequisites (Gate 3–4 — Coordinated with JC #14)
+When transitioning to Gate 3 benchmarks and Gate 4 monitoring on **Windows 3 (Michell)** *(not enabled yet in Gate 1)*:
+1. **`pg_stat_statements`:** Requires adding `pg_stat_statements` to `shared_preload_libraries` in `postgresql.conf`, restarting the `postgresql-x64-18` service, and running `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` inside `coffee_db`.
+2. **Least-privilege monitoring role (`jc_monitor`):** Create a dedicated read-only login role for JC's dashboard granted `pg_monitor` membership (plus `SELECT` only where needed) so JC can inspect `pg_stat_statements`, `pg_stat_replication`, and `pg_replication_slots` without ever sharing the `postgres` superuser password.
 
 ---
 
-## 5. Gate 4 Distributed DDL Coordination (Primary + Replica A + Replica B)
+## 5. Gate 4 Distributed DDL & Logical Replication Coordination (Primary + Replica A + Replica B)
 
-Per PostgreSQL 18 documentation ([Logical Replication Restrictions](https://www.postgresql.org/docs/18/logical-replication-restrictions.html)) and Rei's `infra/backup/REPLICA_B_PLAN.md`:
+Per PostgreSQL 18 documentation ([Logical Replication Restrictions](https://www.postgresql.org/docs/18/logical-replication-restrictions.html)), Rei's `infra/backup/REPLICA_B_PLAN.md`, and Rei's PR #11/#14 review feedback:
 
-- **PostgreSQL logical replication does NOT replicate DDL (`CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`, `CREATE INDEX`) or sequence values automatically.**
-- Therefore, once live logical replication is enabled in **Gate 4**, Michell (Primary), Diane (Replica A), and Rei (Replica B) must follow this coordinated rollout procedure for any approved migration:
+- **PostgreSQL logical replication copies row-level DML data ONLY — it does NOT replicate DDL (`CREATE TABLE`, `ALTER TABLE`, `DROP TABLE`), indexes (`CREATE INDEX`), or sequence state automatically.**
 
-1. **Additive changes (new table, new nullable column, new index):**
-   - Pause/verify no incompatible application writes are running.
-   - Apply the exact same Alembic revision on **Replica A (Diane)** and **Replica B (Rei)** **FIRST**, then apply it on **Primary (Michell)** — so subscribers already have the new column/table before replicated DML referencing it arrives!
-   - If a new table should be replicated, add it to the primary publication (`ALTER PUBLICATION ... ADD TABLE ...`) and run `ALTER SUBSCRIPTION ... REFRESH PUBLICATION` on both subscribers.
+### 5.1 Explicit Publication Table List (NEVER Use `FOR ALL TABLES`!)
+When creating the Gate 4 publication on **Windows 3 (Michell)**, **ALWAYS list the 6 approved domain tables explicitly**:
+
+```sql
+-- Gate 4 ONLY (do not run in Gates 1–3):
+CREATE PUBLICATION coffee_pub FOR TABLE
+    users,
+    branches,
+    products,
+    branch_stock,
+    pickup_orders,
+    order_items;
+```
+
+**Why this rule is mandatory (Rei's PR #11 catch):**
+1. **Excludes `alembic_version`:** Each database node runs Alembic locally. If `FOR ALL TABLES` replicated `alembic_version`, applying an additive migration on Replicas A & B before Primary would immediately cause a primary-key / row conflict on `alembic_version` when Primary runs `alembic upgrade head`, halting logical replication!
+2. **Excludes `user_sessions` (Primary-only):** Login sessions are written, checked, and deleted on Primary (`Windows 3`); excluding `user_sessions` avoids replicating ephemeral auth tokens to read replicas.
+
+### 5.2 Coordinated DDL & Index Rollout Across All 3 DB Nodes
+1. **Additive schema & index migrations (including Gate 3 indexes!):**
+   - **Critical (Rei's PR #14 catch):** Because logical replication does **not** replicate indexes, **every Gate 3 secondary index migration MUST also be applied via Alembic on Replica A (Diane) and Replica B (Rei)** before running Gate 4 read-replica benchmarks—otherwise replicas would perform slow sequential scans while Primary uses indexes, making read scaling look like a regression!
+   - Apply the exact same Alembic revision on **Replica A (Diane)** and **Replica B (Rei) FIRST**, then on **Primary (Michell)** so subscribers understand new tables/columns before replicated DML arrives.
+   - If a new domain table is added in a future migration, add it explicitly (`ALTER PUBLICATION coffee_pub ADD TABLE <new_table>;`) and run `ALTER SUBSCRIPTION ... REFRESH PUBLICATION;` on both replicas.
 2. **Destructive changes (dropping/renaming columns or tables):**
    - Take local `pg_dump -Fc` backups first.
-   - Stop writes from Menard's FastAPI server, wait for `pg_stat_replication` replay lag to reach zero, apply the migration on Primary and both Replicas, and verify matching `alembic current` revision across all three database nodes before resuming traffic.
-3. **Never leave abandoned replication slots open:**
-   - If Replica A or Replica B will be powered off between team integration sessions, coordinate disabling/dropping test subscriptions and slots so unconsumed WAL does not fill disk space on **Windows 3 (Michell)**.
+   - Stop writes from Menard's FastAPI server, wait for `pg_stat_replication` replay lag to reach zero, apply the migration on Primary and both Replicas, and verify matching `alembic current` revision across all three nodes before resuming traffic.
+3. **Replication slot hygiene (WAL disk protection):**
+   - Monitor `pg_replication_slots` (`confirmed_flush_lsn` and retained WAL) on Primary. Never leave disconnected test subscriptions/slots lingering for days between integration sessions, or retained WAL will fill SSD space on **Windows 3 (Michell)**.

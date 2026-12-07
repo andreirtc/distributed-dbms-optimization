@@ -1,112 +1,100 @@
-# Synthetic Data Domain & Source-to-Table Mapping Proposal
+# Synthetic Data Domain & Source-to-Table Mapping Proposal — Option B
 
-> **Status:** **PROPOSAL FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3)**  
-> **Owner:** Michell — **Windows 3 (Michell)** (coordinated with Ralph — Chromebook #6/#9, Menard — Windows 1 #2, JC — Windows 2 #1)  
-> **Domain Policy (`AGENTS.md`):** Coffee shop & bakehouse with **reproducible, fixed-seed synthetic data**. Kaggle Instacart CSV files are **not** used. Synthetic records are clearly labeled and never represented as real customer transactions.
+> **Status:** **UPDATED TO OPTION B FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3, aligned with Issue #15)**  
+> **Owner:** Michell — **Windows 3 (Michell)** (coordinated with Ralph — Chromebook #6/#9, Menard — Windows 1 #2/#12, JC — Windows 2 #1/#14)  
+> **Domain Policy (`AGENTS.md`):** Coffee shop & bakehouse with **reproducible, fixed-seed synthetic data**. Kaggle Instacart CSV files are **not** used. Synthetic records are clearly labeled (`is_synthetic = true`) and never represented as real customer transactions.
 
 ---
 
-## 1. Distinction Across All Seven Data Domains
+## 1. Release 1 vs. Deferred Data Domains (Per Issue #15)
 
-Issue #3 requires clearly distinguishing each data category so the team agrees on **what enters Gate 2** vs. **what belongs to later approved migrations and Gate 3 scaling**:
-
-| Domain | Tier / Gate | Tables | Source of Truth / Provenance | Expected Scale (Gate 1 → Gate 3) |
+| Domain | Scope / Gate | Option B Tables | Source of Truth / Provenance | Expected Scale (Gate 1 → Gate 3) |
 |---|---|---|---|---|
-| **1. Catalog & Options** | **Tier 1 (Gate 1–2)** | `categories`, `products`, `option_groups`, `option_choices`, `product_option_groups` | Seeded from Ralph's approved `catalog.json` fixture (originally 29 flagship items; expanding to ~100–120 in batches under Issue #9). | Small & stable: 5 categories, 8 option groups, 22 choices, 29 → 120 products. |
-| **2. Branch & Inventory** | **Tier 1 (Gate 1–2)** + Tier 2 ledger | `branches`, `branch_stock` *(Tier 1)*; `inventory_movements` *(Tier 2 proposed)* | Branches (`sta-mesa`, `valenzuela`, `quezon-city`) and initial stock (`30` units/SKU in tiny fixture) seeded deterministically; decremented atomically on checkout. | `branches`: 3 rows; `branch_stock`: 87 → 360 rows; `inventory_movements` *(Tier 2)* scales with orders + restocks. |
-| **3. Pickup Orders & Receipts** | **Tier 1 (Gate 1–2)** | `pickup_orders`, `order_items`, `order_item_options` | Interactive guest pickup checkout (`is_synthetic = false`) OR fixed-seed synthetic generator (`is_synthetic = true`). | **Primary Gate 3 scaling target:** 3–10 rows (Gate 1) → 100K → 1M+ rows (Gate 3). |
-| **4. Customer / Accounts** | **Tier 2 (Proposed Post-Gate 2)** | `customers`, `customer_favorites`, nullable `pickup_orders.customer_id` | Synthetic demo users with hashed passwords (Argon2/bcrypt; never plaintext) + `is_synthetic = true`. Guest pickup continues working with `customer_id IS NULL`. | Deferred until team approves account routes; e.g., 5K–50K synthetic customers in Gate 3 if approved. |
-| **5. Payments (Simulated)** | **Tier 2 (Proposed Post-Gate 2)** | `payments` | Simulated payment records (`pay_at_pickup`, `demo_card`, `demo_ewallet`); **no real payment gateway**. Prototype defaults to pay-at-pickup. | Deferred until approved; 1:1 (or 1:N with retries/refunds) with orders. |
-| **6. Loyalty / Rewards** | **Tier 2 (Proposed Post-Gate 2)** | `loyalty_ledger` *(plus optional `promotions` & `recipes` if approved later per `WEBSITE_DESIGN_BRIEF.md`)* | Append-only synthetic points earn/redeem ledger linked to `customers` and `pickup_orders`. | Deferred until accounts + rewards rules are approved. |
-| **7. Synthetic History** | **Gate 1 tiny fixture → Gate 3 bulk** | Primarily `pickup_orders`, `order_items`, `order_item_options` (+ approved Tier 2 ledgers) | Deterministic seeded Python generator (`--seed 20261128` for Gate 1 fixture; streaming `COPY` loader in Gate 3 run on **Windows 3 (Michell)**). | Progressive steps: Tiny (3–10 orders) → 100K → 1M+ rows after measuring disk, WAL, and timings. |
+| **1. Catalog & Options** | **Release 1 (Gate 1–2)** | `products` (`category` text, `options_json` JSONB, `presentation` JSONB) | Mapped from Ralph's approved `catalog.json` (29 flagship items → ~100–120 in Issue #9 batches). | Small & stable: 7 items (Gate 1 sample) → 29 → 120 products. |
+| **2. Branches & Stock** | **Release 1 (Gate 1–2)** | `branches`, `branch_stock` | 3 branches (`sta-mesa`, `valenzuela`, `quezon-city`); initial stock seeded deterministically (`30` units/SKU in tiny fixture), decremented atomically on checkout. | `branches`: 3 rows; `branch_stock`: 21 (sample) → 87 → 360 rows. |
+| **3. Local Accounts & Sessions** | **Release 1 (Gate 1–2)** | `users`, `user_sessions` | Local registration (`Argon2`/`bcrypt` password hash; never plaintext; zero cloud auth) OR seeded synthetic demo users (`is_synthetic = true`). Guest checkout works with `pickup_orders.user_id IS NULL`. | Tiny sample: 2 demo users; Gate 3: ~5K–50K synthetic users (enabling JC's customer order-history benchmark). |
+| **4. Pickup Orders & Receipts** | **Release 1 (Gate 1–2)** | `pickup_orders`, `order_items` (`selected_options` JSONB) | Interactive checkout (`is_synthetic = false`) OR fixed-seed synthetic generator (`is_synthetic = true`). | **Primary Gate 3 scaling target:** 3 rows (Gate 1) → 100K → 1M+ rows. |
+| **5. Deferred Post-Release 1 Features** | **Deferred (Not in `0001`)** | Favorites, loyalty/rewards, simulated payments ledger, inventory movements ledger, recipes, promotions | Explicitly excluded from Release 1 per Issue #15; require new reviewed Alembic migrations (`0002+`) if approved later. | N/A in Gate 1–2. |
 
 ---
 
-## 2. Source-to-Table Mapping (Aligned with Ralph's PR #8 Prototype)
+## 2. Source-to-Table Mapping (Option B Aligned with Ralph's `catalog.json` & Menard's PR #12)
 
-This mapping aligns Michell's proposed `schema/` migrations directly with Ralph's working local pickup prototype (`experiments/kro-local/catalog.json`, `db.py`, `pickup_fixture.py`, `main.py`).
+### 2.1 Catalog Fixture (`catalog.json` → `products`)
 
-### 2.1 Catalog & Option Fixture (`catalog.json` → Tier 1 Tables)
-
-| Source Field (`catalog.json` / Seed) | Target Table.Column | Transformation & Validation Rule |
+| Source Field (`catalog.json`) | Target Column (`products`) | Transformation & Validation Rule |
 |---|---|---|
-| `categories[index]` (array index `0..4` & string name) | `categories.id`, `categories.name`, `categories.position` | Index `0..4` maps to `id` and `position`; string maps to `name` (`Coffee`, `Matcha Series`, `Non-Coffee`, `Frappés`, `Bakehouse`). |
-| `products[index].id` | `products.slug` | Must be unique non-empty slug (e.g., `spanish`, `croissant`, `tiramisu`). |
-| `products[index].category` | `products.category` | Must match an existing `categories.id` (`FK -> categories(id)`). |
-| Array index `0..N-1` of `products` | `products.position` | Unique non-negative `smallint` preserving menu order. |
-| `products[index].name` | `products.name` | Non-empty display name. |
-| `products[index].price` (whole PHP pesos) | `products.price_cents` | Multiply by `100` (`price * 100`, integer `> 0`). Example: `₱95` → `9500`. |
-| Remaining display keys in `products[index]` | `products.presentation` | Stored as `JSONB` (visual assets/specs only; excludes `id`, `category`, `name`, `price`, `groups`). |
-| `options.<group_code>` key, `.label`, `.multi` | `option_groups.code`, `.label`, `.multiple` | `multi` defaults to `false` when omitted (`toppings` is `true`). |
-| `options.<group_code>.values[idx]` (`[label, peso_surcharge]`) | `option_choices.group_code`, `.choice_number`, `.label`, `.surcharge_cents` | `idx` (`0..k`) → `choice_number`; `peso_surcharge * 100` → `surcharge_cents` (`>= 0`). |
-| `products[i].groups[pos]` | `product_option_groups.product_slug`, `.group_code`, `.position` | Preserves allowed groups per product and studio ordering (`0..m`). Zero rows allowed for non-customizable pastries (e.g., `tiramisu`). |
+| `products[i].id` | `product_slug` | Unique non-empty slug (`spanish`, `seasalt`, `matcha`, `croissant`, `tiramisu`, etc.). |
+| `categories[products[i].category]` | `category` | Plain lowercase text slug/label (`coffee`, `matcha-series`, `non-coffee`, `frappes`, `bakehouse`). No `categories` lookup table needed. |
+| Array index `0..N-1` | `position` | Unique non-negative `smallint` preserving menu shelf order. |
+| `products[i].name` | `name` | Non-empty display name. |
+| `products[i].price` (PHP pesos) | `price_cents` | Multiply by `100` (`price * 100`, exact integer `> 0`). Example: `₱95` → `9500`. |
+| `products[i].groups` joined with `catalog.options[group]` | `options_json` | JSONB object mapping each allowed group code to `{"label": ..., "multi": bool, "values": [[choice_label, surcharge_cents], ...]}` (surcharges converted to integer centavos `pesos * 100`). Pastries with `groups: []` (e.g., `tiramisu`) store `'{}'::jsonb`. |
+| Remaining display keys in `products[i]` | `presentation` | JSONB object for storefront visuals/assets (excludes `id`, `category`, `name`, `price`, `groups`); defaults to `'{}'::jsonb`. |
 
-### 2.2 Branches & Initial Stock
+### 2.2 Branches & Stock
 
 | Source Field | Target Table.Column | Transformation & Validation Rule |
 |---|---|---|
-| Seeded branch list (`sta-mesa`, `valenzuela`, `quezon-city`) | `branches.code`, `branches.name`, `branches.position` | 3 initial branches (`Sta. Mesa`, `Valenzuela`, `Quezon City`) at positions `0, 1, 2`. |
-| Cartesian product `branches × products` | `branch_stock.branch_code`, `.product_slug`, `.quantity` | Every `(branch, product)` pair has an explicit stock row (default `30` in Gate 1 tiny fixture; `quantity >= 0`). |
+| Seeded branches (`sta-mesa`, `valenzuela`, `quezon-city`) | `branches.branch_code`, `.name`, `.position` | 3 branches at positions `0, 1, 2`. |
+| `branches × products` | `branch_stock.branch_code`, `.product_slug`, `.quantity` | Explicit row per `(branch_code, product_slug)` with `quantity >= 0` (`30` initial units in small fixtures). |
 
-### 2.3 Pickup Order Payload & Fixed-Seed Generator (`pickup_fixture.py` / `POST /api/v1/orders`)
+### 2.3 Local Accounts & Sessions (`POST /api/v1/auth/*` → `users`, `user_sessions`)
 
 | Source Event / Field | Target Table.Column | Transformation & Validation Rule |
 |---|---|---|
-| `request.order_id` (`uuid5` in fixture or `uuid4` in storefront) | `pickup_orders.order_id` | Primary key & idempotency token. Identical retry returns existing receipt; differing payload returns HTTP `409`. |
-| Canonical JSON of request excluding `order_id` | `pickup_orders.request_hash` | `SHA-256` lowercase hex digest (`length = 64`). |
-| `request.branch` | `pickup_orders.branch_code` | Must exist in `branches(code)`. |
-| `request.slot` (`asap`, `30m`, `60m`) | `pickup_orders.pickup_at` | `created_at + INTERVAL '0 / 30 / 60 minutes'`; PostgreSQL enforces `CHECK (pickup_at >= created_at)`. |
-| Sum of `order_items.quantity * unit_price_cents` | `pickup_orders.total_cents` | Computed server-side inside transaction (never trusted from client). |
-| Fixture/generator vs. live interactive order | `pickup_orders.is_synthetic` | `true` for fixed-seed fixtures & Gate 3 bulk history; `false` for live demo orders. |
-| Line index `0..L-1`, `product_id`, `quantity` | `order_items.line_number`, `.product_slug`, `.quantity` | `quantity BETWEEN 1 AND 12`; line snapshots `products.name` → `product_name` and `base + surcharges` → `unit_price_cents`. |
-| Validated `item.options` | `order_item_options(order_id, line_number, group_code, choice_number, choice_label, surcharge_cents)` | Hot drinks (`temperature = 1`) omit `ice`. Single-select groups allow at most 1 choice. Snapshots `choice_label` and `surcharge_cents` at purchase time. |
+| Registration email, password, full name | `users.user_id`, `.email`, `.password_hash`, `.full_name`, `.is_synthetic` | Generate `uuid4` (`uuid5` for synthetic fixtures); lowercase/trim `email`; hash password with Argon2 or bcrypt (never plaintext or SHA-256). |
+| Login (`POST /api/v1/auth/login`) | `user_sessions.session_id`, `.user_id`, `.token_hash`, `.expires_at` | Generate 32-byte random cookie token (`secrets.token_urlsafe(32)`), store its 64-char SHA-256 hex digest in `token_hash`, set `HttpOnly; SameSite=Lax` cookie, enforce `expires_at > created_at`. |
+| Logout (`POST /api/v1/auth/logout`) | `user_sessions` | Delete matching row by `token_hash` and clear cookie. |
+
+### 2.4 Pickup Orders & Receipts (`POST /api/v1/orders` → `pickup_orders`, `order_items`)
+
+| Source Event / Field | Target Table.Column | Transformation & Validation Rule |
+|---|---|---|
+| `request.order_id` (`uuid4` or deterministic `uuid5`) | `pickup_orders.order_id` | PK & idempotency key. Identical retry returns saved receipt; conflicting payload returns `409`. |
+| Canonical JSON of request excluding `order_id` | `pickup_orders.request_hash` | 64-char lowercase SHA-256 hex digest. |
+| Authenticated session user (server cookie) OR guest | `pickup_orders.user_id` | Resolved **only** from server-side `user_sessions` (never trusted from request body); `NULL` for guest checkout. |
+| `request.branch` | `pickup_orders.branch_code` | Must exist in `branches(branch_code)`. |
+| `request.slot` (`asap` = 0m, `30m` = 30m, `60m` = 60m) | `pickup_orders.created_at`, `pickup_orders.pickup_at` | **Single-Clock Rule (Codex P2 & Rei review):** For live checkout over LAN, compute **both** columns using Primary PostgreSQL's transaction clock (`now()` and `now() + make_interval(mins => :slot_minutes)` via `schema.models.pickup_order_timestamps`) so Windows 1 ↔ Windows 3 clock skew can never reject valid ASAP orders. For historical synthetic backfills, pass **both** columns explicitly from the same timestamp variable (`pickup_at = created_at + timedelta(minutes=slot_minutes)`). **Never** mix Python application time for `pickup_at` with `DEFAULT now()` for `created_at`. |
+| Server-calculated sum of `quantity * unit_price_cents` | `pickup_orders.total_cents` | Computed server-side inside the checkout transaction from `products.price_cents` and `products.options_json`. |
+| Fixture/generator vs. interactive demo | `pickup_orders.is_synthetic` | `true` for synthetic fixtures & Gate 3 loads; `false` for live interactive checkout. |
+| 1-based line position (`1..L`), `product_slug`, `quantity` | `order_items.line_number`, `.product_slug`, `.product_name`, `.quantity`, `.unit_price_cents` | `line_number >= 1`; `quantity BETWEEN 1 AND 12`; snapshot `products.name` and server-calculated `unit_price_cents` (base + surcharges) at purchase time. |
+| FastAPI-validated option selections | `order_items.selected_options` | JSONB snapshot of chosen option labels (e.g., `{"temperature": "Hot", "size": "Regular 12 oz", "toppings": ["Caramel drizzle", "Cookie crumble"]}` or `'{}'::jsonb` for uncustomized pastries). Hot drinks (`temperature = "Hot"`) must omit `"ice"`. |
 
 ---
 
-## 3. Fixed-Seed Sample Fixture & Integrity-Check Contract (Coordinated with Ralph)
+## 3. Gate 1 Fixed-Seed Sample Fixture & Integrity-Check Contract
 
-### 3.1 Gate 1 Tiny SQL Fixture (`schema/fixtures/sample_pickup_seed.sql`)
-To verify the Alembic migration on **Windows 3 (Michell)** independently of the HTTP layer while staying 100% compatible with Ralph's `catalog.json` and `pickup_fixture.py`:
+### 3.1 Tiny Option B SQL Fixture (`schema/fixtures/sample_pickup_seed.sql`)
+- **2 synthetic demo users (`is_synthetic = true`):** `ana.demo@example.com` and `ben.demo@example.com` (using clearly marked synthetic Argon2id-formatted placeholder hashes — not usable real passwords) + **1 sample `user_sessions` row** for Ana.
+- **3 branches:** `sta-mesa` (`Sta. Mesa`), `valenzuela` (`Valenzuela`), `quezon-city` (`Quezon City`).
+- **7 representative products** across all 5 categories (`spanish`, `seasalt`, `matcha`, `chocolate`, `ube-frappe`, `croissant`, `tiramisu`) with embedded `options_json` JSONB (centavo surcharges matching Ralph's `catalog.json`; `tiramisu` has `{}`).
+- **21 `branch_stock` rows** (`3 × 7`, starting at 30 minus exact order quantities).
+- **3 deterministic synthetic pickup orders (`is_synthetic = true`):**
+  1. **Order 1 (Logged-in user Ana, `sta-mesa`, `30m`):** 1× Iced `spanish` (`20000`) + 2× Warmed `croissant` (`9500 × 2`) = **`39000` cents (`₱390.00`)**.
+  2. **Order 2 (Guest checkout `user_id IS NULL`, `valenzuela`, `asap`):** 1× Hot `matcha` with 2 toppings and **no `ice`** (`20000`) = **`20000` cents (`₱200.00`)**.
+  3. **Order 3 (Logged-in user Ben, `quezon-city`, `60m`):** 1× `tiramisu` (`{}` options, `17500`) + 1× `ube-frappe` (`17500`) = **`35000` cents (`₱350.00`)**.
+- **5 `order_items` rows** (`line_number` 1-based: 2 lines on Order 1, 1 line on Order 2, 2 lines on Order 3).
 
-- **Catalog slice:** All **5 categories** (`0..4`), all **8 option groups** and **22 option choices** (exact labels and centavo surcharges from Ralph's `catalog.json`), and **7 representative products** covering every category and edge case:
-  1. `spanish` (Coffee — 6 option groups including `temperature` + `ice`)
-  2. `seasalt` (Coffee — 7 option groups including multi-select `toppings`)
-  3. `matcha` (Matcha Series — hot/iced + toppings)
-  4. `chocolate` (Non-Coffee — hot/iced + toppings)
-  5. `ube-frappe` (Frappés — no `temperature`/`ice`)
-  6. `croissant` (Bakehouse — single `serving` group)
-  7. `tiramisu` (Bakehouse — **0 option groups**, testing uncustomized pastries)
-- **Branches & Stock:** All **3 branches** (`sta-mesa`, `valenzuela`, `quezon-city`) × 7 products = **21 `branch_stock` rows** (starting from 30 units, decremented by the exact synthetic order quantities below).
-- **3 Deterministic Synthetic Orders (`is_synthetic = true`, fixed Gate 1 SQL fixture UUIDs `11111111-2026-4112-8001-000000000001..003`):**
-  *(For standalone SQL verification on `coffee_db`; in Gate 2 HTTP testing, Ralph's `pickup_fixture.py --seed 20261128 --orders 8` generates `uuid5` order requests against the same schema.)*
-  - **Order 1 (`sta-mesa`, `11111111-2026-4112-8001-000000000001`):** 1× Iced `spanish` (Upsize `+2500`, Oat milk `+2500`, Extra shot `+3500`, Regular ice, 100% → `20000` cents) + 2× `croissant` (Warmed → `9500` × 2 = `19000` cents) = **`39000` cents (`₱390.00`)**.
-  - **Order 2 (`valenzuela`, `11111111-2026-4112-8001-000000000002`):** 1× Hot `matcha` (`temperature = 1`, **no `ice` option**, Regular 12 oz, Whole milk, 50%, Caramel drizzle `+2000`, Cookie crumble `+2500` → `20000` cents) = **`20000` cents (`₱200.00`)** — validates both multi-select toppings and the hot-drink-no-ice rule.
-  - **Order 3 (`quezon-city`, `11111111-2026-4112-8001-000000000003`):** 1× `tiramisu` (0 options → `17500` cents) + 1× `ube-frappe` (Regular 12 oz, Soy milk `+2000`, 100% → `17500` cents) = **`35000` cents (`₱350.00`)**.
+### 3.2 Read-Only Integrity Audit (`schema/scripts/verify_integrity.sql`)
+All **6 checks** must report **`violations = 0`** after seeding, interactive checkout, or Gate 3 bulk loading:
 
-> When Ralph's 8-order fixture (`pickup_fixture.py --seed 20261128 --orders 8`) runs against the approved Gate 2 FastAPI server on `coffee_db`, all 29 products from `catalog.json` will be seeded and validated by the same integrity SQL checks.
-
-### 3.2 Shared Integrity-Check Contract (`schema/scripts/verify_integrity.sql`)
-Every check below is **read-only** and must return **`0` violations** after seeding, interactive checkout, or Gate 3 bulk loading:
-
-| Check Name | What It Verifies | Aligned With |
-|---|---|---|
-| `receipt_total_or_missing_lines` | Every `pickup_orders` row has at least 1 `order_items` row and `total_cents = SUM(quantity * unit_price_cents)` (using **saved receipt prices**, not live menu prices). | Ralph `verify_pickup_integrity.sql` |
-| `pickup_before_creation` | Zero orders where `pickup_at < created_at`. | Ralph + DDL `CHECK` |
-| `option_not_allowed_for_product` | Every selected `order_item_options.group_code` is permitted for that line's `product_slug` in `product_option_groups`. | Ralph `verify_pickup_integrity.sql` |
-| `multiple_choices_in_single_select_group` | No order line selects > 1 choice from an `option_groups` where `multiple = false`. | Ralph `verify_pickup_integrity.sql` |
-| `missing_or_negative_stock` | Every `(branch, product)` pair exists in `branch_stock` with `quantity >= 0`. | Ralph `verify_pickup_integrity.sql` |
-| `hot_drink_with_ice_option` | No order line with `temperature = 1` (`Hot`) also records an `ice` choice. | Ralph `checkout.py` business rule |
+| Check Name | What It Verifies |
+|---|---|
+| `receipt_total_or_missing_lines` | Every `pickup_orders` row has ≥ 1 `order_items` row and `total_cents = SUM(quantity * unit_price_cents)` using saved receipt prices. |
+| `pickup_before_creation` | Zero orders with `pickup_at < created_at`. |
+| `missing_or_negative_stock` | Every `(branch_code, product_slug)` pair exists in `branch_stock` with `quantity >= 0`. |
+| `invalid_selected_options_json` | Every `order_items.selected_options` is a JSON object, and any selected option group key exists in the product's `options_json`. |
+| `hot_drink_with_ice_option` | No line with `selected_options ->> 'temperature' = 'Hot'` also contains an `'ice'` key. |
+| `non_hashed_or_blank_password` | Every `users.password_hash` starts with `$argon2` or `$2` (bcrypt) — catches accidental plaintext passwords. |
 
 ---
 
 ## 4. Gate 3 Bulk Synthetic Generation & Loading Rules (Preview Only — Not Executed Yet)
 
-1. **Where bulk generation/loading runs:** **Windows 3 (Michell)** (Primary PostgreSQL node) or approved storage-rich staging — **never** store bulk datasets on Chromebook (Ralph) or Windows 2 (JC), and **never** commit generated bulk CSVs/dumps to Git.
-2. **Progressive scaling steps:** Tiny Gate 1 fixture → `100,000` synthetic orders → `1,000,000+` order items/options (only after recording disk usage, WAL growth, load duration, and passing all 6 integrity checks at each step).
-3. **Realistic skewed distributions (for meaningful JC benchmarks):**
-   - Branch skew (e.g., `sta-mesa` 55%, `valenzuela` 27%, `quezon-city` 18%, matching `pickup_fixture.py`).
-   - Product popularity skew (best-sellers like `spanish`, `seasalt`, `croissant` ordered more frequently than niche items).
-   - Realistic time-series spread across months with morning/afternoon coffee-shop peak hours (enabling real time-range and branch-filtering SQL queries for JC's `EXPLAIN (ANALYZE, BUFFERS)` tests).
-4. **Parent-before-child streaming `COPY` order:**
-   `categories` → `option_groups` → `option_choices` → `products` → `product_option_groups` → `branches` → `branch_stock` → `pickup_orders` → `order_items` → `order_item_options`.
-5. **Reproducibility:** Pin the seed and generator commit hash; mark all bulk historical rows `is_synthetic = true`; record row counts and run `verify_integrity.sql` after every batch commit.
+1. **Where bulk generation/loading runs:** **Windows 3 (Michell)** (Primary PostgreSQL node) or approved storage-rich staging — **never** on Chromebook (Ralph) or Windows 2 (JC), and **never** commit bulk CSVs or DB dumps to Git.
+2. **Progressive scaling:** Tiny fixture → `100,000` synthetic orders → `1,000,000+` order items (with ~10K–50K synthetic users so JC's customer order-history query `WHERE user_id = ... ORDER BY created_at DESC` has realistic selectivity!).
+3. **Parent-before-child streaming `COPY` order (only 6 tables!):**
+   `users` → `branches` → `products` → `branch_stock` → `pickup_orders` → `order_items`.
+4. **Realistic skew & fixed date ranges:** Skewed branch weights (`sta-mesa` 55%, `valenzuela` 27%, `quezon-city` 18%), realistic product popularity, and fixed deterministic timestamp spans (e.g., 6 months up to a documented `as_of` date so JC's benchmark queries stay repeatable on any day!).
+5. **Post-load discipline:** Run `ANALYZE` and `schema/scripts/verify_integrity.sql` (`0` violations) before capturing JC's Gate 3 baseline plans.

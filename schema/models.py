@@ -1,15 +1,17 @@
-"""SQLAlchemy 2.x ORM models for the Gate 1–2 Core Pickup Schema Proposal (Issue #3).
+"""SQLAlchemy 2.x ORM models for the Option B Release 1 Schema Proposal (Issue #3 / Issue #15).
 
-Status: PROPOSAL FOR TEAM & PROJECT-LEAD REVIEW.
-Aligns with site-docs/erd.md and Ralph's local pickup prototype in PR #8
-(experiments/kro-local/migrations/001_initial.sql), adding:
-  - normalized `categories` lookup table (3NF)
-  - DDL `CHECK (pickup_at >= created_at)` on `pickup_orders`
-  - `is_synthetic` provenance flag on `pickup_orders`
-  - explicit constraint naming conventions and `ON DELETE RESTRICT`
+Status: UPDATED TO OPTION B FOR TEAM & PROJECT-LEAD REVIEW.
+Aligns with site-docs/erd.md, Issue #15 (site-docs/learn/02-option-b-schema-and-sql.md),
+and review feedback from Rei (PR #11/#14) and Codex (P2 ASAP single-clock note):
+  - 6 core replicated domain tables: `users`, `branches`, `products`, `branch_stock`,
+    `pickup_orders`, `order_items`
+  - 1 Primary-only local cookie session table: `user_sessions`
+  - Flexible drink/pastry options stored in JSONB (`products.options_json`,
+    `order_items.selected_options`) rather than 5 over-normalized option/category tables
+  - Explicit constraint naming conventions, explicit PKs on every table, zero sequences
 
 Secondary composite indexes for SQL benchmarking are intentionally deferred to Gate 3
-(coordinated with JC — Issue #1) so unindexed baseline plans can be measured honestly.
+(coordinated with JC — Issue #1 / PR #14) so unindexed baseline plans can be measured honestly.
 """
 
 from __future__ import annotations
@@ -24,16 +26,18 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
-    ForeignKeyConstraint,
     Integer,
     MetaData,
     SmallInteger,
     Text,
     UniqueConstraint,
+    bindparam,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.sql.elements import ColumnElement
 
 
 NAMING_CONVENTION: dict[str, str] = {
@@ -45,129 +49,89 @@ NAMING_CONVENTION: dict[str, str] = {
 }
 
 
+def pickup_order_timestamps(
+    slot_minutes: int,
+) -> tuple[ColumnElement[Any], ColumnElement[Any]]:
+    """Return SQL expressions `(created_at, pickup_at)` from Primary PostgreSQL's single clock.
+
+    PostgreSQL's `now()` is `transaction_timestamp()` (constant throughout the transaction),
+    so `created_at = now()` and `pickup_at = now() + make_interval(mins => :slot_minutes)`
+    guarantee that ASAP orders (`slot_minutes = 0`) always satisfy
+    `CHECK (pickup_at >= created_at)` even with LAN clock skew between Windows 1 and Windows 3.
+    """
+    if type(slot_minutes) is not int or slot_minutes < 0:
+        raise ValueError("slot_minutes must be a non-negative integer (e.g. 0, 30, 60).")
+    offset_expr = text("make_interval(mins => :slot_minutes)").bindparams(
+        bindparam("slot_minutes", value=slot_minutes, type_=Integer)
+    )
+    return func.now(), func.now() + offset_expr
+
+
 class Base(DeclarativeBase):
     """Shared declarative base with deterministic PostgreSQL constraint names."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-class Category(Base):
-    """Normalized catalog category lookup (0..4 matching catalog.json)."""
+class User(Base):
+    """Release 1 local customer account (no cloud identity provider)."""
 
-    __tablename__ = "categories"
+    __tablename__ = "users"
     __table_args__ = (
-        UniqueConstraint("name"),
-        UniqueConstraint("position"),
-        CheckConstraint("id >= 0", name="id_non_negative"),
-        CheckConstraint("position >= 0", name="position_non_negative"),
+        UniqueConstraint("email"),
+        CheckConstraint("length(trim(email)) > 0", name="email_non_empty"),
+        CheckConstraint("length(password_hash) >= 20", name="password_hash_min_len"),
+        CheckConstraint("length(trim(full_name)) > 0", name="full_name_non_empty"),
     )
 
-    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-
-    products: Mapped[list[Product]] = relationship(back_populates="category_ref")
-
-
-class Product(Base):
-    """Coffee-shop or bakehouse menu item."""
-
-    __tablename__ = "products"
-    __table_args__ = (
-        UniqueConstraint("position"),
-        CheckConstraint("category >= 0", name="category_non_negative"),
-        CheckConstraint("position >= 0", name="position_non_negative"),
-        CheckConstraint("price_cents > 0", name="price_positive"),
-    )
-
-    slug: Mapped[str] = mapped_column(Text, primary_key=True)
-    category: Mapped[int] = mapped_column(
-        SmallInteger,
-        ForeignKey("categories.id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
-    presentation: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-
-    category_ref: Mapped[Category] = relationship(back_populates="products")
-    option_group_links: Mapped[list[ProductOptionGroup]] = relationship(
-        back_populates="product"
-    )
-    branch_stocks: Mapped[list[BranchStock]] = relationship(back_populates="product")
-
-
-class OptionGroup(Base):
-    """Named customization group (e.g., temperature, size, milk, toppings)."""
-
-    __tablename__ = "option_groups"
-
-    code: Mapped[str] = mapped_column(Text, primary_key=True)
-    label: Mapped[str] = mapped_column(Text, nullable=False)
-    multiple: Mapped[bool] = mapped_column(
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    full_name: Mapped[str] = mapped_column(Text, nullable=False)
+    is_synthetic: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         server_default=text("false"),
     )
-
-    choices: Mapped[list[OptionChoice]] = relationship(back_populates="group")
-    product_links: Mapped[list[ProductOptionGroup]] = relationship(
-        back_populates="group"
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
     )
 
+    sessions: Mapped[list[UserSession]] = relationship(back_populates="user")
+    orders: Mapped[list[PickupOrder]] = relationship(back_populates="user")
 
-class OptionChoice(Base):
-    """Selectable option choice and centavo surcharge within an OptionGroup."""
 
-    __tablename__ = "option_choices"
+class UserSession(Base):
+    """Primary-only local HttpOnly session cookie record (excluded from logical replication)."""
+
+    __tablename__ = "user_sessions"
     __table_args__ = (
-        CheckConstraint("choice_number >= 0", name="choice_number_non_negative"),
-        CheckConstraint("surcharge_cents >= 0", name="surcharge_non_negative"),
+        UniqueConstraint("token_hash"),
+        CheckConstraint("length(token_hash) = 64", name="token_hash_len"),
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
     )
 
-    group_code: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("option_groups.code", ondelete="RESTRICT"),
-        primary_key=True,
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
     )
-    choice_number: Mapped[int] = mapped_column(
-        SmallInteger,
-        primary_key=True,
-        autoincrement=False,
-    )
-    label: Mapped[str] = mapped_column(Text, nullable=False)
-    surcharge_cents: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    group: Mapped[OptionGroup] = relationship(back_populates="choices")
-
-
-class ProductOptionGroup(Base):
-    """Junction table listing allowed customization groups per product."""
-
-    __tablename__ = "product_option_groups"
-    __table_args__ = (
-        CheckConstraint("position >= 0", name="position_non_negative"),
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
     )
 
-    product_slug: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("products.slug", ondelete="RESTRICT"),
-        primary_key=True,
-    )
-    group_code: Mapped[str] = mapped_column(
-        Text,
-        ForeignKey("option_groups.code", ondelete="RESTRICT"),
-        primary_key=True,
-    )
-    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-
-    product: Mapped[Product] = relationship(back_populates="option_group_links")
-    group: Mapped[OptionGroup] = relationship(back_populates="product_links")
+    user: Mapped[User] = relationship(back_populates="sessions")
 
 
 class Branch(Base):
-    """Physical pickup branch."""
+    """Physical pickup branch (`sta-mesa`, `valenzuela`, `quezon-city`)."""
 
     __tablename__ = "branches"
     __table_args__ = (
@@ -175,7 +139,7 @@ class Branch(Base):
         CheckConstraint("position >= 0", name="position_non_negative"),
     )
 
-    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    branch_code: Mapped[str] = mapped_column(Text, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
@@ -183,8 +147,40 @@ class Branch(Base):
     orders: Mapped[list[PickupOrder]] = relationship(back_populates="branch")
 
 
+class Product(Base):
+    """Coffee-shop or bakehouse menu item with JSONB option definitions."""
+
+    __tablename__ = "products"
+    __table_args__ = (
+        UniqueConstraint("position"),
+        CheckConstraint("length(trim(category)) > 0", name="category_non_empty"),
+        CheckConstraint("position >= 0", name="position_non_negative"),
+        CheckConstraint("price_cents > 0", name="price_positive"),
+        CheckConstraint("jsonb_typeof(options_json) = 'object'", name="options_json_object"),
+        CheckConstraint("jsonb_typeof(presentation) = 'object'", name="presentation_object"),
+    )
+
+    product_slug: Mapped[str] = mapped_column(Text, primary_key=True)
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    options_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )
+    presentation: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )
+
+    branch_stocks: Mapped[list[BranchStock]] = relationship(back_populates="product")
+
+
 class BranchStock(Base):
-    """Current lockable inventory count per (branch, product)."""
+    """Current lockable inventory balance per `(branch_code, product_slug)`."""
 
     __tablename__ = "branch_stock"
     __table_args__ = (
@@ -193,12 +189,12 @@ class BranchStock(Base):
 
     branch_code: Mapped[str] = mapped_column(
         Text,
-        ForeignKey("branches.code", ondelete="RESTRICT"),
+        ForeignKey("branches.branch_code", ondelete="RESTRICT"),
         primary_key=True,
     )
     product_slug: Mapped[str] = mapped_column(
         Text,
-        ForeignKey("products.slug", ondelete="RESTRICT"),
+        ForeignKey("products.product_slug", ondelete="RESTRICT"),
         primary_key=True,
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -208,20 +204,28 @@ class BranchStock(Base):
 
 
 class PickupOrder(Base):
-    """Idempotent guest pickup order header and materialized receipt total."""
+    """Idempotent pickup order header (supports logged-in users and guest checkout)."""
 
     __tablename__ = "pickup_orders"
     __table_args__ = (
         CheckConstraint("length(request_hash) = 64", name="request_hash_len"),
         CheckConstraint("total_cents >= 0", name="total_non_negative"),
+        # Single-clock rule (Codex P2 & Rei review): live checkout must derive created_at and
+        # pickup_at from Primary PostgreSQL's `now()` (e.g. pickup_order_timestamps(slot_mins))
+        # so LAN clock skew cannot reject ASAP orders; synthetic backfills pass both explicitly.
         CheckConstraint("pickup_at >= created_at", name="pickup_not_before_created"),
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     request_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     branch_code: Mapped[str] = mapped_column(
         Text,
-        ForeignKey("branches.code", ondelete="RESTRICT"),
+        ForeignKey("branches.branch_code", ondelete="RESTRICT"),
         nullable=False,
     )
     pickup_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -237,18 +241,23 @@ class PickupOrder(Base):
         server_default=text("now()"),
     )
 
+    user: Mapped[User | None] = relationship(back_populates="orders")
     branch: Mapped[Branch] = relationship(back_populates="orders")
     items: Mapped[list[OrderItem]] = relationship(back_populates="order")
 
 
 class OrderItem(Base):
-    """Order line item with purchase-time product name and unit price snapshot."""
+    """Receipt line item with purchase-time product, price, and JSONB option snapshots."""
 
     __tablename__ = "order_items"
     __table_args__ = (
-        CheckConstraint("line_number >= 0", name="line_number_non_negative"),
+        CheckConstraint("line_number >= 1", name="line_number_positive"),
         CheckConstraint("quantity BETWEEN 1 AND 12", name="quantity_range"),
         CheckConstraint("unit_price_cents > 0", name="unit_price_positive"),
+        CheckConstraint(
+            "jsonb_typeof(selected_options) = 'object'",
+            name="selected_options_object",
+        ),
     )
 
     order_id: Mapped[uuid.UUID] = mapped_column(
@@ -263,50 +272,16 @@ class OrderItem(Base):
     )
     product_slug: Mapped[str] = mapped_column(
         Text,
-        ForeignKey("products.slug", ondelete="RESTRICT"),
+        ForeignKey("products.product_slug", ondelete="RESTRICT"),
         nullable=False,
     )
     product_name: Mapped[str] = mapped_column(Text, nullable=False)
     quantity: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+    selected_options: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'{}'::jsonb"),
+    )
 
     order: Mapped[PickupOrder] = relationship(back_populates="items")
-    selected_options: Mapped[list[OrderItemOption]] = relationship(
-        back_populates="order_item"
-    )
-
-
-class OrderItemOption(Base):
-    """Selected customization option with purchase-time label and surcharge snapshot."""
-
-    __tablename__ = "order_item_options"
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["order_id", "line_number"],
-            ["order_items.order_id", "order_items.line_number"],
-            ondelete="RESTRICT",
-        ),
-        ForeignKeyConstraint(
-            ["group_code", "choice_number"],
-            ["option_choices.group_code", "option_choices.choice_number"],
-            ondelete="RESTRICT",
-        ),
-        CheckConstraint("surcharge_cents >= 0", name="surcharge_non_negative"),
-    )
-
-    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    line_number: Mapped[int] = mapped_column(
-        SmallInteger,
-        primary_key=True,
-        autoincrement=False,
-    )
-    group_code: Mapped[str] = mapped_column(Text, primary_key=True)
-    choice_number: Mapped[int] = mapped_column(
-        SmallInteger,
-        primary_key=True,
-        autoincrement=False,
-    )
-    choice_label: Mapped[str] = mapped_column(Text, nullable=False)
-    surcharge_cents: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    order_item: Mapped[OrderItem] = relationship(back_populates="selected_options")

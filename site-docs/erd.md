@@ -1,349 +1,224 @@
-# Entity-Relationship Diagram (ERD) & Normalization Proposal — Coffee Shop & Bakehouse DBMS
+# Entity-Relationship Diagram (ERD) & Schema Proposal — Option B (Coffee Shop & Bakehouse DBMS)
 
-> **Status:** **PROPOSAL FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3)**  
+> **Status:** **UPDATED TO OPTION B FOR TEAM & PROJECT-LEAD REVIEW (Gate 1 — Issue #3, aligned with Issue #15)**  
 > **Author / Primary DB Admin:** Michell — **Windows 3 (Michell)**  
-> **Reviewers Required:** Project Lead / JC (#1), Menard (#2), Rei (#4), Diane (#5), Ralph (#6 / #8)  
-> **Important Rule (`AGENTS.md`):** This schema is **not** locked or deployed to any shared node until all six members review it alongside Menard's API contract (#2) and the project lead approves it.
+> **Reviewers Required:** Project Lead / JC (#1 / #14), Menard (#2 / #12), Rei (#4 / #10), Diane (#5 / #13), Ralph (#6 / #8 / #9), and Repo Lead (`andreirtc` — #15)  
+> **Important Rule (`AGENTS.md`):** This schema is **not** locked or deployed to any shared database until all six members review it alongside Menard's updated API contract (#12) and JC's updated benchmark workloads (#14), and the project lead approves it.
 
 ---
 
-## 1. Design Strategy & Review Decisions
+## 1. Why Option B (6 Core Tables + `user_sessions`) Instead of 10 Tables?
 
-To align with Ralph's working 29-product local pickup prototype in [PR #8](https://github.com/andreirtc/distributed-dbms-optimization/pull/8) (`experiments/kro-local/`) and Issue #3's scope (*"Cover the pickup flow first and label any proposed account, payment, loyalty, or history extensions"*), this proposal separates the schema into two explicit tiers:
+Following our professor's guidance to **avoid unnecessary over-normalization** and the team decision recorded in **[Issue #15](https://github.com/andreirtc/distributed-dbms-optimization/issues/15)** (`site-docs/learn/02-option-b-schema-and-sql.md`), PR #11 has been simplified from 10 tables to **Option B (7 tables total: 6 core domain tables + 1 local `user_sessions` table)**:
 
-- **Tier 1 — Core Pickup Schema (Migration `0001`, Gate 1–2):** 10 tables covering the full end-to-end guest pickup flow (catalog browsing/search, customization options, branch availability, transactional stock deduction, idempotent checkout, and immutable receipts).
-- **Tier 2 — Proposed Future Extensions (Migrations `0002+`, Post-Gate 2):** 5 clearly labeled extension tables (plus an optional nullable FK on `pickup_orders`) for customer accounts, favorites, simulated payments, inventory movement ledger, and loyalty points.
+- **Removed 5 extra lookup/junction tables:** `categories`, `option_groups`, `option_choices`, `product_option_groups`, and `order_item_options`.
+- **Moved flexible drink/pastry options into PostgreSQL `JSONB`:**
+  - `products.options_json` stores allowed option groups, choices, and centavo surcharges per product.
+  - `order_items.selected_options` stores the immutable snapshot of options chosen at purchase time.
+  - `products.category` is a plain `text` column (`'coffee'`, `'matcha-series'`, `'non-coffee'`, `'frappes'`, `'bakehouse'`) — avoiding an extra join on catalog/category filters.
+- **Added Release 1 Local Accounts (while preserving Guest Checkout):**
+  - `users` supports local `register`, `login/logout`, and **My Order History** (`WHERE user_id = <logged-in user>`).
+  - `user_sessions` supports local `HttpOnly` cookie authentication without any cloud auth provider.
+  - `pickup_orders.user_id` is **nullable** (`NULL` = guest pickup checkout still works end-to-end).
+- **Explicit Tradeoff (Defense-Ready):**
+  - *Benefits:* Fewer joins on catalog/receipt queries, faster bulk synthetic loading (`COPY` in Gate 3), simpler logical replication across 3 laptops in Gate 4, and easier for every teammate to explain clearly in defense.
+  - *Tradeoff:* Because options live inside `JSONB` rather than normalized lookup tables, **FastAPI** validates requested drink/pastry choices against `products.options_json` in Python before saving, while PostgreSQL enforces structural `jsonb_typeof(...) = 'object'` checks and read-only SQL audits verify order integrity.
 
-### Key Items Highlighted for Group Review
+### Key Review Decisions Incorporated (Including Feedback from Rei, Codex & Issue #15)
 
-| # | Proposal Item | Rationale | Team Coordination |
+| ID | Decision | Rationale | Coordinate With |
 |---|---|---|---|
-| **R1** | Add normalized **`categories`** lookup table (`0..4`) with FK from `products.category` | In PR #8, `products.category` is a bare `smallint` with no parent table. Adding `categories` enforces referential integrity and 3NF while preserving the exact `0..4` IDs in Ralph's `catalog.json`. | Confirm with Ralph (#6/#9) & Menard (#2) |
-| **R2** | Enforce `CHECK (pickup_at >= created_at)` directly on `pickup_orders` | Promotes one of Ralph's read-only audit rules into an active PostgreSQL DDL constraint so invalid pickup timestamps cannot be committed. | Confirm with Menard (#2) & Ralph (#6) |
-| **R3** | Add `is_synthetic boolean NOT NULL DEFAULT false` on `pickup_orders` | Enforces `AGENTS.md` Rule 8 provenance labeling directly on transactional rows so synthetic fixtures/Gate 3 loads are distinguishable from interactive demo checkouts. | Confirm with Ralph (#6/#9) & JC (#1) |
-| **R4** | Use `ON DELETE RESTRICT` across operational foreign keys | Prevents accidentally deleting a category, product, branch, or option choice that is referenced by historical receipts or stock rows. | Confirm with Menard (#2) & Rei (#4) |
-| **R5** | **Defer secondary composite benchmark indexes to Gate 3** | Migration `0001` intentionally includes only primary keys and `UNIQUE` constraints so JC (#1) can measure genuine unindexed baseline plans (`EXPLAIN (ANALYZE, BUFFERS)`) before applying approved index migrations. | Coordinate with JC (#1) |
-| **R6** | Every Tier 1 table has an explicit `PRIMARY KEY` (no sequences needed for core pickup) | Satisfies PostgreSQL 18 logical replication requirements (updates/deletes require a PK or `REPLICA IDENTITY`) and avoids sequence drift across Replicas A & B in Gate 4. | Coordinate with Rei (#4) & Diane (#5) |
+| **R1** | **Option B 7-table schema** (`users`, `user_sessions`, `branches`, `products`, `branch_stock`, `pickup_orders`, `order_items`) | Follows professor guidance against over-normalization and aligns exact column names (`branch_code`, `product_slug`, `options_json`, `selected_options`, nullable `user_id`, `line_number >= 1`) with Issue #15, Module 02, PR #12, and PR #14. | All 6 members (#15) |
+| **R2** | **`CHECK (pickup_at >= created_at)` + Single-Clock Rule** *(Codex P2 & Rei review)* | Prevents invalid timestamps at the DB layer **without** rejecting valid ASAP orders over an offline LAN: live checkout MUST compute both `created_at` and `pickup_at` from **Primary PostgreSQL's single transaction clock** (`now()` and `now() + make_interval(mins => :slot_minutes)` via `schema.models.pickup_order_timestamps`), never mixing Windows 1 Python time with Windows 3 `DEFAULT now()`. Synthetic backfills pass both timestamps explicitly from one variable. | Menard (#12), Ralph (#8/#9), Rei (#10) |
+| **R3** | **`is_synthetic boolean NOT NULL DEFAULT false`** on `users` and `pickup_orders` | Enforces `AGENTS.md` Rule 8 provenance labeling so synthetic fixtures and Gate 3 bulk datasets are clearly distinguished from interactive demo records. | Ralph (#6/#9), JC (#14) |
+| **R4** | **`ON DELETE RESTRICT` on domain/history FKs** (`ON DELETE CASCADE` only on ephemeral `user_sessions`) | Protects historical receipts, customers with orders, branches, and products from accidental deletion; deleting a user cleans up only transient login sessions if no orders exist. | Menard (#12), Rei (#10) |
+| **R5** | **Defer secondary composite benchmark indexes to Gate 3** | Migration `0001` keeps PKs & `UNIQUE` constraints only so JC (#14) can measure genuine unindexed sequential-scan baselines (`EXPLAIN (ANALYZE, BUFFERS)`) before applying reviewed Gate 3 index migrations (e.g., `pickup_orders(user_id, created_at)` and `pickup_orders(branch_code, created_at)`). | JC (#14) |
+| **R6** | **Gate 4 Logical Replication Readiness** *(Rei PR #11 & PR #14 reviews)* | Every table has an explicit `PRIMARY KEY` and **zero `SERIAL`/`IDENTITY` sequences** (no sequence drift). Gate 4 publication uses an **explicit 6-table list** (`users, branches, products, branch_stock, pickup_orders, order_items`) — strictly **excluding `alembic_version`** and keeping `user_sessions` Primary-only. | Rei (#10), Diane (#13) |
 
 ---
 
-## 2. Mermaid ERD — Tier 1: Core Pickup Schema (Gate 1–2 Proposal)
+## 2. Mermaid ERD — Option B Release 1 Schema (Migration `0001`)
 
 ```mermaid
 erDiagram
-    categories ||--o{ products : "classifies"
-    products ||--o{ product_option_groups : "allows"
-    option_groups ||--o{ product_option_groups : "assigned_to"
-    option_groups ||--|{ option_choices : "defines"
-
+    users ||--o{ user_sessions : "authenticates_via"
+    users ||--o{ pickup_orders : "places (user_id nullable for guests)"
     branches ||--o{ branch_stock : "holds"
     products ||--o{ branch_stock : "stocked_at"
-
     branches ||--o{ pickup_orders : "fulfills"
     pickup_orders ||--|{ order_items : "contains"
     products ||--o{ order_items : "ordered_as"
-    order_items ||--o{ order_item_options : "customized_with"
-    option_choices ||--o{ order_item_options : "selected_from"
 
-    categories {
-        smallint id PK "0..4 matching catalog.json"
-        text name UK "NOT NULL"
+    users {
+        uuid user_id PK "Release 1 local account ID"
+        text email UK "NOT NULL (unique login email)"
+        text password_hash "NOT NULL (Argon2/bcrypt hash, len >= 20)"
+        text full_name "NOT NULL"
+        boolean is_synthetic "NOT NULL, DEFAULT false"
+        timestamptz created_at "NOT NULL, DEFAULT now()"
+    }
+
+    user_sessions {
+        uuid session_id PK "Primary-only local HttpOnly session"
+        uuid user_id FK "NOT NULL -> users.user_id (ON DELETE CASCADE)"
+        text token_hash UK "NOT NULL, length = 64 (SHA-256 of cookie token)"
+        timestamptz expires_at "NOT NULL, > created_at"
+        timestamptz created_at "NOT NULL, DEFAULT now()"
+    }
+
+    branches {
+        text branch_code PK "e.g. sta-mesa, valenzuela, quezon-city"
+        text name "NOT NULL"
         smallint position UK "NOT NULL, >= 0"
     }
 
     products {
-        text slug PK "Stable URL/catalog ID"
-        smallint category FK "NOT NULL -> categories.id"
+        text product_slug PK "Stable menu slug (e.g. spanish, croissant)"
+        text category "NOT NULL (coffee, matcha-series, bakehouse, ...)"
         smallint position UK "NOT NULL, >= 0"
         text name "NOT NULL"
-        integer price_cents "NOT NULL, > 0 (centavos)"
-        jsonb presentation "NOT NULL (UI visual metadata only)"
-    }
-
-    option_groups {
-        text code PK "e.g. temperature, size, milk, toppings"
-        text label "NOT NULL"
-        boolean multiple "NOT NULL, DEFAULT false"
-    }
-
-    option_choices {
-        text group_code PK,FK "-> option_groups.code"
-        smallint choice_number PK ">= 0, 0-based order"
-        text label "NOT NULL"
-        integer surcharge_cents "NOT NULL, >= 0"
-    }
-
-    product_option_groups {
-        text product_slug PK,FK "-> products.slug"
-        text group_code PK,FK "-> option_groups.code"
-        smallint position "NOT NULL, >= 0"
-    }
-
-    branches {
-        text code PK "e.g. sta-mesa, valenzuela, quezon-city"
-        text name "NOT NULL"
-        smallint position UK "NOT NULL, >= 0"
+        integer price_cents "NOT NULL, > 0 (integer centavos)"
+        jsonb options_json "NOT NULL, DEFAULT '{}' (allowed options & surcharges)"
+        jsonb presentation "NOT NULL, DEFAULT '{}' (storefront visual metadata)"
     }
 
     branch_stock {
-        text branch_code PK,FK "-> branches.code"
-        text product_slug PK,FK "-> products.slug"
-        integer quantity "NOT NULL, >= 0"
+        text branch_code PK,FK "-> branches.branch_code (ON DELETE RESTRICT)"
+        text product_slug PK,FK "-> products.product_slug (ON DELETE RESTRICT)"
+        integer quantity "NOT NULL, >= 0 (row-locked via FOR UPDATE)"
     }
 
     pickup_orders {
         uuid order_id PK "Client-supplied idempotency UUID"
         text request_hash "NOT NULL, length = 64 (SHA-256 hex)"
-        text branch_code FK "NOT NULL -> branches.code"
-        timestamptz pickup_at "NOT NULL, >= created_at"
-        bigint total_cents "NOT NULL, >= 0"
+        uuid user_id FK "NULLABLE -> users.user_id (NULL = guest)"
+        text branch_code FK "NOT NULL -> branches.branch_code"
+        timestamptz pickup_at "NOT NULL, >= created_at (single-clock rule)"
+        bigint total_cents "NOT NULL, >= 0 (centavos)"
         boolean is_synthetic "NOT NULL, DEFAULT false"
         timestamptz created_at "NOT NULL, DEFAULT now()"
     }
 
     order_items {
-        uuid order_id PK,FK "-> pickup_orders.order_id"
-        smallint line_number PK ">= 0"
-        text product_slug FK "NOT NULL -> products.slug"
-        text product_name "NOT NULL (purchase snapshot)"
+        uuid order_id PK,FK "-> pickup_orders.order_id (ON DELETE RESTRICT)"
+        smallint line_number PK ">= 1 (1-based receipt line)"
+        text product_slug FK "NOT NULL -> products.product_slug"
+        text product_name "NOT NULL (purchase-time snapshot)"
         smallint quantity "NOT NULL, 1..12"
         integer unit_price_cents "NOT NULL, > 0 (base + surcharges snapshot)"
-    }
-
-    order_item_options {
-        uuid order_id PK,FK "-> order_items(order_id, line_number)"
-        smallint line_number PK,FK "-> order_items(order_id, line_number)"
-        text group_code PK,FK "-> option_choices(group_code, choice_number)"
-        smallint choice_number PK,FK "-> option_choices(group_code, choice_number)"
-        text choice_label "NOT NULL (purchase snapshot)"
-        integer surcharge_cents "NOT NULL, >= 0 (purchase snapshot)"
+        jsonb selected_options "NOT NULL, DEFAULT '{}' (chosen options snapshot)"
     }
 ```
 
----
-
-## 3. Mermaid ERD — Tier 2: Proposed Extensions (Post-Gate 2, Deferred to Migrations `0002+`)
-
-> **Important:** None of the tables below are created in Migration `0001`. They are documented here so the team can approve how accounts, simulated payments, inventory movement history, loyalty, and favorites connect cleanly to Tier 1 without breaking guest pickup checkout.
-
-```mermaid
-erDiagram
-    customers ||--o{ pickup_orders : "optional_owner"
-    customers ||--o{ customer_favorites : "saves"
-    products ||--o{ customer_favorites : "favorited_by"
-
-    pickup_orders ||--o{ payments : "settled_by"
-    branches ||--o{ inventory_movements : "tracks"
-    products ||--o{ inventory_movements : "moves"
-    pickup_orders ||--o{ inventory_movements : "triggered_by"
-
-    customers ||--o{ loyalty_ledger : "earns_or_redeems"
-    pickup_orders ||--o{ loyalty_ledger : "linked_to"
-
-    customers {
-        uuid customer_id PK "Proposed Tier 2"
-        text email UK "NOT NULL (demo accounts only)"
-        text password_hash "NOT NULL (Argon2/bcrypt hash)"
-        text display_name "NOT NULL"
-        boolean is_synthetic "NOT NULL, DEFAULT false"
-        timestamptz created_at "NOT NULL, DEFAULT now()"
-    }
-
-    customer_favorites {
-        uuid customer_id PK,FK "-> customers.customer_id"
-        text product_slug PK,FK "-> products.slug"
-        timestamptz created_at "NOT NULL, DEFAULT now()"
-    }
-
-    branches {
-        text code PK "Existing Tier 1 table"
-    }
-
-    products {
-        text slug PK "Existing Tier 1 table"
-    }
-
-    pickup_orders {
-        uuid order_id PK "Existing Tier 1 table"
-        uuid customer_id FK "NULLABLE -> customers.customer_id (guest = NULL)"
-    }
-
-    payments {
-        uuid payment_id PK "Proposed Tier 2 (simulated only)"
-        uuid order_id FK "NOT NULL -> pickup_orders.order_id"
-        text method "NOT NULL (pay_at_pickup, demo_card, demo_ewallet)"
-        text status "NOT NULL (pending, paid, voided, refunded)"
-        bigint amount_cents "NOT NULL, >= 0"
-        boolean is_synthetic "NOT NULL, DEFAULT false"
-        timestamptz recorded_at "NOT NULL, DEFAULT now()"
-    }
-
-    inventory_movements {
-        bigint movement_id PK "GENERATED ALWAYS AS IDENTITY (note Gate 4 seq rule)"
-        text branch_code FK "NOT NULL -> branches.code"
-        text product_slug FK "NOT NULL -> products.slug"
-        uuid order_id FK "NULLABLE -> pickup_orders.order_id"
-        integer delta_qty "NOT NULL, <> 0"
-        text reason "NOT NULL (seed_initial, order_checkout, restock, adjustment)"
-        boolean is_synthetic "NOT NULL, DEFAULT false"
-        timestamptz created_at "NOT NULL, DEFAULT now()"
-    }
-
-    loyalty_ledger {
-        bigint ledger_id PK "GENERATED ALWAYS AS IDENTITY (note Gate 4 seq rule)"
-        uuid customer_id FK "NOT NULL -> customers.customer_id"
-        uuid order_id FK "NULLABLE -> pickup_orders.order_id"
-        integer points_delta "NOT NULL, <> 0"
-        text reason "NOT NULL (order_earn, reward_redeem, adjustment)"
-        boolean is_synthetic "NOT NULL, DEFAULT false"
-        timestamptz created_at "NOT NULL, DEFAULT now()"
-    }
-```
-
-> **Optional Post-Gate 2 Entities Noted in `WEBSITE_DESIGN_BRIEF.md`:** Ingredient-level **recipes** (bill-of-materials for drinks/pastries) and **promotions** (promo codes / discount rules) are intentionally deferred as optional Tier 2+ extensions — they can be added via separate reviewed Alembic migrations only if the team approves them for storefront/checkout scope.
+### Explicitly Deferred Beyond Release 1 (Per Issue #15)
+Favorites (`customer_favorites`), loyalty/rewards (`loyalty_ledger`), simulated payment events (`payments`), inventory movement ledgers (`inventory_movements`), ingredient recipes, and promotions are **explicitly deferred** out of Release 1 and are **not** created in Migration `0001`. Any future extension requires a new reviewed Alembic migration (`0002+`).
 
 ---
 
-## 4. Tier 1 Table & Column Data Dictionary (Migration `0001`)
+## 3. Option B Data Dictionary (Migration `0001` — 7 Tables)
 
-### 4.1 `categories` *(Catalog Domain — Proposed 3NF Lookup)*
+### 3.1 `users` *(Release 1 Local Accounts Domain)*
 | Column | PostgreSQL Type | Constraints | Notes |
 |---|---|---|---|
-| `id` | `smallint` | `PRIMARY KEY`, `CHECK (id >= 0)` | Matches 0-based category IDs in `catalog.json` (`0..4`). |
-| `name` | `text` | `NOT NULL`, `UNIQUE` | Display label (`Coffee`, `Matcha Series`, `Non-Coffee`, `Frappés`, `Bakehouse`). |
-| `position` | `smallint` | `NOT NULL`, `UNIQUE`, `CHECK (position >= 0)` | Deterministic display sort order. |
+| `user_id` | `uuid` | `PRIMARY KEY` | UUID avoids sequence drift across replicas in Gate 4. |
+| `email` | `text` | `NOT NULL`, `UNIQUE`, `CHECK (length(trim(email)) > 0)` | Normalized lowercase by FastAPI; never shared with any cloud auth service. |
+| `password_hash` | `text` | `NOT NULL`, `CHECK (length(password_hash) >= 20)` | Argon2 or bcrypt salted hash only; **never plaintext or raw SHA-256**. |
+| `full_name` | `text` | `NOT NULL`, `CHECK (length(trim(full_name)) > 0)` | Customer display name. |
+| `is_synthetic` | `boolean` | `NOT NULL`, `DEFAULT false` | `true` for seeded demo/benchmark accounts; `false` for manual registration. |
+| `created_at` | `timestamptz` | `NOT NULL`, `DEFAULT now()` | UTC-aware registration timestamp. |
 
-### 4.2 `products` *(Catalog Domain)*
+### 3.2 `user_sessions` *(Release 1 Local Cookie Auth — Primary-Only)*
 | Column | PostgreSQL Type | Constraints | Notes |
 |---|---|---|---|
-| `slug` | `text` | `PRIMARY KEY` | Stable product identifier (e.g., `spanish`, `croissant`, `tiramisu`). |
-| `category` | `smallint` | `NOT NULL`, `FK -> categories(id) ON DELETE RESTRICT`, `CHECK (category >= 0)` | Column name kept as `category` for compatibility with PR #8 queries. |
-| `position` | `smallint` | `NOT NULL`, `UNIQUE`, `CHECK (position >= 0)` | Menu shelf display order (`0..28` initially, expandable to `0..119`). |
+| `session_id` | `uuid` | `PRIMARY KEY` | Unique session record ID. |
+| `user_id` | `uuid` | `NOT NULL`, `FK -> users(user_id) ON DELETE CASCADE` | Owning user; cleared automatically if a user without orders is removed. |
+| `token_hash` | `text` | `NOT NULL`, `UNIQUE`, `CHECK (length(token_hash) = 64)` | SHA-256 hex digest of the random `HttpOnly` session cookie token. |
+| `expires_at` | `timestamptz` | `NOT NULL`, `CHECK (expires_at > created_at)` | Session expiration timestamp. |
+| `created_at` | `timestamptz` | `NOT NULL`, `DEFAULT now()` | Login timestamp. |
+
+> **Gate 4 Note:** Auth/session writes and checks always hit **Primary (Windows 3 — Michell)**; `user_sessions` is excluded from logical replication so transient cookies don't create unnecessary replica write traffic.
+
+### 3.3 `branches` *(Branch Domain)*
+| Column | PostgreSQL Type | Constraints | Notes |
+|---|---|---|---|
+| `branch_code` | `text` | `PRIMARY KEY` | Stable slug (`sta-mesa`, `valenzuela`, `quezon-city`). |
+| `name` | `text` | `NOT NULL` | Display name (`Sta. Mesa`, `Valenzuela`, `Quezon City`). |
+| `position` | `smallint` | `NOT NULL`, `UNIQUE`, `CHECK (position >= 0)` | Deterministic branch display order. |
+
+### 3.4 `products` *(Catalog Domain)*
+| Column | PostgreSQL Type | Constraints | Notes |
+|---|---|---|---|
+| `product_slug` | `text` | `PRIMARY KEY` | Stable product ID (`spanish`, `croissant`, `tiramisu`, etc.). |
+| `category` | `text` | `NOT NULL`, `CHECK (length(trim(category)) > 0)` | Plain text category (`coffee`, `matcha-series`, `non-coffee`, `frappes`, `bakehouse`) — no join needed for category filters. |
+| `position` | `smallint` | `NOT NULL`, `UNIQUE`, `CHECK (position >= 0)` | Menu shelf order (`0..28` initially, expandable to `0..119`). |
 | `name` | `text` | `NOT NULL` | Current menu display name. |
-| `price_cents` | `integer` | `NOT NULL`, `CHECK (price_cents > 0)` | Base price in exact integer centavos (`₱95` = `9500`). Avoids float rounding bugs. |
-| `presentation` | `jsonb` | `NOT NULL` | Storefront visual/cutout metadata (images, descriptions, 3D/card presentation). Not queried for pricing or joins. |
+| `price_cents` | `integer` | `NOT NULL`, `CHECK (price_cents > 0)` | Base price in exact integer centavos (`₱95` = `9500`). |
+| `options_json` | `jsonb` | `NOT NULL`, `DEFAULT '{}'::jsonb`, `CHECK (jsonb_typeof(options_json) = 'object')` | Allowed customization groups, choices, and centavo surcharges (empty `{}` for non-customizable pastries like `tiramisu`). |
+| `presentation` | `jsonb` | `NOT NULL`, `DEFAULT '{}'::jsonb`, `CHECK (jsonb_typeof(presentation) = 'object')` | Storefront visual/cutout metadata (images, descriptions); never used for pricing or joins. |
 
-### 4.3 `option_groups` *(Catalog Customization Domain)*
+### 3.5 `branch_stock` *(Inventory Domain)*
 | Column | PostgreSQL Type | Constraints | Notes |
 |---|---|---|---|
-| `code` | `text` | `PRIMARY KEY` | Group key (`temperature`, `size`, `milk`, `shots`, `ice`, `sweetness`, `toppings`, `serving`). |
-| `label` | `text` | `NOT NULL` | UI group title (e.g., `Cup size`, `Milk choice`). |
-| `multiple` | `boolean` | `NOT NULL`, `DEFAULT false` | `false` = single choice required; `true` = 0..N choices allowed (e.g., `toppings`). |
+| `branch_code` | `text` | `PRIMARY KEY (part 1)`, `FK -> branches(branch_code) ON DELETE RESTRICT` | Branch holding the stock. |
+| `product_slug` | `text` | `PRIMARY KEY (part 2)`, `FK -> products(product_slug) ON DELETE RESTRICT` | Product stocked at the branch. |
+| `quantity` | `integer` | `NOT NULL`, `CHECK (quantity >= 0)` | Live inventory balance; locked with `SELECT ... FOR UPDATE ORDER BY product_slug` during checkout to prevent overselling and deadlocks. |
 
-### 4.4 `option_choices` *(Catalog Customization Domain)*
+### 3.6 `pickup_orders` *(Order & Receipt Header Domain)*
 | Column | PostgreSQL Type | Constraints | Notes |
 |---|---|---|---|
-| `group_code` | `text` | `PRIMARY KEY (part 1)`, `FK -> option_groups(code) ON DELETE RESTRICT` | Parent customization group. |
-| `choice_number` | `smallint` | `PRIMARY KEY (part 2)`, `CHECK (choice_number >= 0)` | 0-based index within the group (matches storefront selection payload). |
-| `label` | `text` | `NOT NULL` | Current choice label (e.g., `Oat milk`, `Upsize 16 oz`, `Warmed`). |
-| `surcharge_cents` | `integer` | `NOT NULL`, `CHECK (surcharge_cents >= 0)` | Additional charge in centavos (`0` for free options; `2500` for `+₱25`). |
+| `order_id` | `uuid` | `PRIMARY KEY` | Client-supplied idempotency UUID. |
+| `request_hash` | `text` | `NOT NULL`, `CHECK (length(request_hash) = 64)` | Canonical SHA-256 hex digest detecting conflicting payload reuse (`409 Conflict`). |
+| `user_id` | `uuid` | `NULLABLE`, `FK -> users(user_id) ON DELETE RESTRICT` | Logged-in owner (`GET /api/v1/me/orders`) or `NULL` for guest checkout. |
+| `branch_code` | `text` | `NOT NULL`, `FK -> branches(branch_code) ON DELETE RESTRICT` | Pickup branch. |
+| `pickup_at` | `timestamptz` | `NOT NULL`, `CHECK (pickup_at >= created_at)` | Derived from the **same clock** as `created_at` (see R2 single-clock rule). |
+| `total_cents` | `bigint` | `NOT NULL`, `CHECK (total_cents >= 0)` | Server-computed order total in centavos (`bigint` prevents 32-bit overflow). |
+| `is_synthetic` | `boolean` | `NOT NULL`, `DEFAULT false` | `true` for fixtures & Gate 3 synthetic loads; `false` for live demo orders. |
+| `created_at` | `timestamptz` | `NOT NULL`, `DEFAULT now()` | UTC-aware order creation timestamp. |
 
-### 4.5 `product_option_groups` *(Catalog Customization Junction)*
+### 3.7 `order_items` *(Order Line Items Domain)*
 | Column | PostgreSQL Type | Constraints | Notes |
 |---|---|---|---|
-| `product_slug` | `text` | `PRIMARY KEY (part 1)`, `FK -> products(slug) ON DELETE RESTRICT` | Product permitting this option group. |
-| `group_code` | `text` | `PRIMARY KEY (part 2)`, `FK -> option_groups(code) ON DELETE RESTRICT` | Allowed option group for the product. |
-| `position` | `smallint` | `NOT NULL`, `CHECK (position >= 0)` | Display order of option groups in the product studio. |
-
-> Note: Pastries with no customization (e.g., `tiramisu`, `basque-cheesecake`, `vanilla-puff`) simply have zero rows in `product_option_groups`.
-
-### 4.6 `branches` *(Branch Domain)*
-| Column | PostgreSQL Type | Constraints | Notes |
-|---|---|---|---|
-| `code` | `text` | `PRIMARY KEY` | Stable branch slug (`sta-mesa`, `valenzuela`, `quezon-city`). |
-| `name` | `text` | `NOT NULL` | Human-readable branch name (`Sta. Mesa`, `Valenzuela`, `Quezon City`). |
-| `position` | `smallint` | `NOT NULL`, `UNIQUE`, `CHECK (position >= 0)` | Branch picker sort order. |
-
-### 4.7 `branch_stock` *(Inventory Domain)*
-| Column | PostgreSQL Type | Constraints | Notes |
-|---|---|---|---|
-| `branch_code` | `text` | `PRIMARY KEY (part 1)`, `FK -> branches(code) ON DELETE RESTRICT` | Branch holding the stock. |
-| `product_slug` | `text` | `PRIMARY KEY (part 2)`, `FK -> products(slug) ON DELETE RESTRICT` | Product stocked at the branch. |
-| `quantity` | `integer` | `NOT NULL`, `CHECK (quantity >= 0)` | Available units; locked with `SELECT ... FOR UPDATE` in `ORDER BY product_slug` order during checkout to prevent overselling and deadlocks. |
-
-### 4.8 `pickup_orders` *(Order & Receipt Domain)*
-| Column | PostgreSQL Type | Constraints | Notes |
-|---|---|---|---|
-| `order_id` | `uuid` | `PRIMARY KEY` | Client-supplied idempotency key; prevents duplicate charges/stock deductions on retries. |
-| `request_hash` | `text` | `NOT NULL`, `CHECK (length(request_hash) = 64)` | Canonical SHA-256 hex digest of the order payload (detects conflicting payload reuse with HTTP `409`). |
-| `branch_code` | `text` | `NOT NULL`, `FK -> branches(code) ON DELETE RESTRICT` | Pickup branch. |
-| `pickup_at` | `timestamptz` | `NOT NULL`, `CHECK (pickup_at >= created_at)` | Scheduled pickup timestamp (`asap`, `+30m`, `+60m`). |
-| `total_cents` | `bigint` | `NOT NULL`, `CHECK (total_cents >= 0)` | Final order total in centavos (`bigint` prevents 32-bit overflow on large/aggregated sums). |
-| `is_synthetic` | `boolean` | `NOT NULL`, `DEFAULT false` | Provenance flag (`true` for seeded fixtures & Gate 3 synthetic loads; `false` for interactive checkout). |
-| `created_at` | `timestamptz` | `NOT NULL`, `DEFAULT now()` | Order creation timestamp in UTC-aware `timestamptz`. |
-
-### 4.9 `order_items` *(Order Line Items Domain)*
-| Column | PostgreSQL Type | Constraints | Notes |
-|---|---|---|---|
-| `order_id` | `uuid` | `PRIMARY KEY (part 1)`, `FK -> pickup_orders(order_id) ON DELETE RESTRICT` | Parent order. |
-| `line_number` | `smallint` | `PRIMARY KEY (part 2)`, `CHECK (line_number >= 0)` | 0-based item index within the order. |
-| `product_slug` | `text` | `NOT NULL`, `FK -> products(slug) ON DELETE RESTRICT` | Catalog reference for analytics & FK integrity. |
-| `product_name` | `text` | `NOT NULL` | **Intentional snapshot:** name at purchase time. |
-| `quantity` | `smallint` | `NOT NULL`, `CHECK (quantity BETWEEN 1 AND 12)` | Units on this line (matches checkout Pydantic guardrail `1..12`). |
-| `unit_price_cents` | `integer` | `NOT NULL`, `CHECK (unit_price_cents > 0)` | **Intentional snapshot:** base price + selected option surcharges at purchase time. |
-
-### 4.10 `order_item_options` *(Selected Customizations Domain)*
-| Column | PostgreSQL Type | Constraints | Notes |
-|---|---|---|---|
-| `order_id` | `uuid` | `PRIMARY KEY (part 1)`, composite FK -> `order_items(order_id, line_number) ON DELETE RESTRICT` | Parent order. |
-| `line_number` | `smallint` | `PRIMARY KEY (part 2)`, composite FK -> `order_items(order_id, line_number) ON DELETE RESTRICT` | Parent line item. |
-| `group_code` | `text` | `PRIMARY KEY (part 3)`, composite FK -> `option_choices(group_code, choice_number) ON DELETE RESTRICT` | Selected option group. |
-| `choice_number` | `smallint` | `PRIMARY KEY (part 4)`, composite FK -> `option_choices(group_code, choice_number) ON DELETE RESTRICT` | Selected choice index within the group. |
-| `choice_label` | `text` | `NOT NULL` | **Intentional snapshot:** choice text at purchase time. |
-| `surcharge_cents` | `integer` | `NOT NULL`, `CHECK (surcharge_cents >= 0)` | **Intentional snapshot:** choice surcharge at purchase time. |
+| `order_id` | `uuid` | `PRIMARY KEY (part 1)`, `FK -> pickup_orders(order_id) ON DELETE RESTRICT` | Parent pickup order. |
+| `line_number` | `smallint` | `PRIMARY KEY (part 2)`, `CHECK (line_number >= 1)` | 1-based receipt line number (`1, 2, ...`). |
+| `product_slug` | `text` | `NOT NULL`, `FK -> products(product_slug) ON DELETE RESTRICT` | Catalog reference for FK integrity and analytics. |
+| `product_name` | `text` | `NOT NULL` | **Intentional snapshot:** product name at purchase time. |
+| `quantity` | `smallint` | `NOT NULL`, `CHECK (quantity BETWEEN 1 AND 12)` | Units on this receipt line. |
+| `unit_price_cents` | `integer` | `NOT NULL`, `CHECK (unit_price_cents > 0)` | **Intentional snapshot:** base price + option surcharges at purchase time. |
+| `selected_options` | `jsonb` | `NOT NULL`, `DEFAULT '{}'::jsonb`, `CHECK (jsonb_typeof(selected_options) = 'object')` | **Intentional snapshot:** chosen customization labels/values at purchase time (e.g., `{"temperature": "Hot", "size": "Regular 12 oz", "toppings": ["Caramel drizzle", "Cookie crumble"]}`). |
 
 ---
 
-## 5. Normalization Analysis (1NF, 2NF, 3NF) & Intentional Denormalization
+## 4. Pragmatic Normalization Analysis (1NF, 2NF, 3NF) & Intentional Denormalization
 
-### First Normal Form (1NF)
-- Every table has an explicit primary key and atomic relational columns.
-- Repeating groups are eliminated: an order does not store comma-separated product lists (`order_items`), and a line item does not store concatenated option strings (`order_item_options`).
-- **Scope note on `products.presentation` (`JSONB`):** `presentation` stores strictly non-relational UI asset/visual metadata (e.g., cutout asset paths, display subtitles, beverage layer hints) that is returned wholesale to the storefront and **never** participates in relational joins, foreign keys, inventory checks, or price calculations. All relational attributes (`slug`, `category`, `position`, `name`, `price_cents`, option mappings) are first-class typed columns.
+### Where Option B Stays Normalized
+- **Core Entities Separated Cleanly:** `users`, `branches`, `products`, `branch_stock`, `pickup_orders`, and `order_items` each model one distinct business concept with explicit primary keys and foreign keys.
+- **No Partial Dependencies (2NF on Composite Keys):**
+  - `branch_stock(branch_code, product_slug)` → `quantity` depends on *both* the branch and the product.
+  - `order_items(order_id, line_number)` → `product_slug`, `product_name`, `quantity`, `unit_price_cents`, and `selected_options` depend on *both* the order and line number.
+- **No Transitive Dependencies Across Operational Lookups (3NF):**
+  - Branch display names live only in `branches(branch_code, name)`, not repeated on `pickup_orders` or `branch_stock`.
+  - Customer email/name live only in `users`, not repeated on every `pickup_orders` row.
 
-### Second Normal Form (2NF)
-- All single-column PK tables (`categories`, `products`, `option_groups`, `branches`, `pickup_orders`) automatically satisfy 2NF.
-- In every composite-PK table, every non-key attribute depends on the **entire** composite primary key, not a subset:
-  - `option_choices(group_code, choice_number)` → `label` and `surcharge_cents` depend on both the group and choice number.
-  - `product_option_groups(product_slug, group_code)` → `position` is the display position of *that specific group* on *that specific product*.
-  - `branch_stock(branch_code, product_slug)` → `quantity` depends on both the branch and the product.
-  - `order_items(order_id, line_number)` → `product_slug`, `product_name`, `quantity`, `unit_price_cents` depend on the specific line of that specific order.
-  - `order_item_options(order_id, line_number, group_code, choice_number)` → `choice_label` and `surcharge_cents` depend on the full 4-column key.
-
-### Third Normal Form (3NF)
-- Operational lookup tables eliminate transitive dependencies:
-  - `categories(id, name, position)` removes category names from `products` (`products.category -> categories.id`).
-  - `branches(code, name, position)` removes branch names from `pickup_orders` and `branch_stock`.
-  - `option_groups(code, label, multiple)` removes group metadata from `option_choices` and `product_option_groups`.
-- No non-key column in catalog or inventory tables determines another non-key column.
-
-### Intentional, Documented Denormalization (3 Justified Exceptions)
-In real transactional OLTP systems, strict 3NF is intentionally relaxed in three bounded places for **audit correctness** and **concurrency performance**:
-
-1. **Historical Receipt Snapshots (`order_items.product_name`, `order_items.unit_price_cents`, `order_item_options.choice_label`, `order_item_options.surcharge_cents`):**
-   - *Why:* Menu prices and product/option labels change over time. If historical orders computed totals via live joins to `products.price_cents` and `option_choices.surcharge_cents`, editing a drink's price later would silently corrupt every historical receipt.
-   - *Safeguard:* Foreign keys (`product_slug`, `(group_code, choice_number)`) are still enforced for referential integrity and analytics while snapshot columns preserve immutable financial history.
-2. **Materialized Order Total (`pickup_orders.total_cents`):**
-   - *Why:* Avoids re-aggregating `order_items` for receipt lookups, order-history lists, and future payment reconciliation.
-   - *Safeguard:* Computed inside the same ACID checkout transaction and verified continuously by `schema/scripts/verify_integrity.sql` (`orders.total_cents = SUM(quantity * unit_price_cents)`).
-3. **Current Stock Counter (`branch_stock.quantity`):**
-   - *Why:* Allows fast row-level concurrency control (`SELECT ... FOR UPDATE ORDER BY product_slug`) during simultaneous checkouts without scanning a growing `inventory_movements` ledger on every purchase.
-   - *Safeguard:* Protected by `CHECK (quantity >= 0)` and row locks inside the checkout transaction; when Tier 2 `inventory_movements` is added later, stock mutations update both in one transaction.
+### Four Intentional, Documented Denormalization / Pragmatic Choices
+1. **Semi-Structured Options in `JSONB` (`products.options_json`, `order_items.selected_options`):**
+   - *Why:* Per professor guidance, normalizing drink/pastry modifiers into 4 extra tables (`option_groups`, `option_choices`, `product_option_groups`, `order_item_options`) adds join complexity and migration overhead without helping our core DBMS benchmarking/replication goals.
+   - *Safeguard:* PostgreSQL verifies `jsonb_typeof(...) = 'object'`; FastAPI validates allowed options and computes prices server-side against `products.options_json`; `schema/scripts/verify_integrity.sql` checks JSONB structure and hot-drink ice rules.
+2. **Plain Text `products.category`:**
+   - *Why:* Avoids an extra 5-row `categories` join for every catalog query and simplifies JC's Scenario 3 benchmark query.
+3. **Historical Receipt Snapshots (`order_items.product_name`, `order_items.unit_price_cents`, `order_items.selected_options`):**
+   - *Why:* Menu prices and product names change over time; snapshotting purchase-time values guarantees past receipts remain financially accurate.
+4. **Materialized `pickup_orders.total_cents` & Lockable `branch_stock.quantity`:**
+   - *Why:* Fast receipt display (`total_cents`, verified against `SUM(quantity * unit_price_cents)`) and atomic row-level checkout locking (`SELECT ... FOR UPDATE ORDER BY product_slug` on `branch_stock`).
 
 ---
 
-## 6. Referential Integrity, Business Rules & Gate 4 Logical Replication Readiness
+## 5. Referential Integrity, Offline-LAN Clock Safety & Gate 4 Replication Readiness
 
-### Database-Enforced Constraints vs. Transaction/Audit Rules
 | Rule | Enforcement Layer | Why Here? |
 |---|---|---|
-| Valid category, product, branch, option choice references | PostgreSQL `FOREIGN KEY ... ON DELETE RESTRICT` | Cannot be bypassed by any client or bulk loader; protects historical integrity. |
-| Positive prices (`> 0`), non-negative surcharges/stock/totals (`>= 0`), line qty `1..12`, 64-char SHA-256 hash, `pickup_at >= created_at` | PostgreSQL `CHECK` constraints | Fast single-row invariants enforced unconditionally at commit time. |
-| No overselling under concurrent requests + deadlock prevention | Checkout transaction (`SELECT ... FROM branch_stock ... ORDER BY product_slug FOR UPDATE`) | Sorting locked rows by `product_slug` enforces a deterministic lock acquisition order across concurrent transactions. |
-| Idempotent order retries (`order_id` + `request_hash`) | Primary key `ON CONFLICT (order_id) DO NOTHING` + `request_hash` comparison | Guarantees duplicate submissions return the exact receipt without deducting stock twice. |
-| Product-option compatibility, single-select cardinality (`multiple = false`), and hot drinks having no `ice` option | Checkout validation (`checkout.py`) + read-only SQL audit (`schema/scripts/verify_integrity.sql`) | Cross-table/multi-row business rules cleanly validated in app logic and verified by SQL audits (zero violations). |
-
-### Gate 4 Logical Replication Readiness (Coordinated with Rei #4 & Diane #5)
-1. **Primary keys everywhere:** PostgreSQL 18 logical replication requires a `PRIMARY KEY` (or explicit `REPLICA IDENTITY`) to replicate `UPDATE` and `DELETE` operations. Every single Tier 1 table has an explicit PK.
-2. **No sequence drift in Tier 1:** Because `pickup_orders` uses client-supplied UUIDs and catalog/branch tables use explicit slugs/IDs, Tier 1 has **zero PostgreSQL sequences** that could fall out of sync between Primary (Michell) and Replicas A/B (Diane/Rei).
-3. **Tier 2 sequence awareness:** When Tier 2 tables using `GENERATED ALWAYS AS IDENTITY` (`inventory_movements`, `loyalty_ledger`) are introduced in later migrations, logical replication will **not** automatically synchronize sequence values—Rei's Gate 5 recovery runbook (`infra/backup/REPLICA_B_PLAN.md`) documents resynchronizing sequences before any emergency manual promotion.
+| Valid user, branch, product, order references | PostgreSQL `FOREIGN KEY ... ON DELETE RESTRICT` (`CASCADE` on `user_sessions` only) | Cannot be bypassed by any client or bulk loader; protects financial/order history. |
+| Positive prices (`> 0`), non-negative stock/totals (`>= 0`), `quantity BETWEEN 1 AND 12`, `line_number >= 1`, 64-char SHA-256 hashes, JSON object checks | PostgreSQL `CHECK` constraints | Fast single-row invariants enforced unconditionally on every `INSERT`/`UPDATE`. |
+| **ASAP pickup timestamp safety across LAN laptops (R2)** | PostgreSQL `CHECK (pickup_at >= created_at)` **+** single-clock SQL (`now()` + `make_interval(mins => :mins)`) | Eliminates clock-skew rejections between Windows 1 (Menard) and Windows 3 (Michell) on an offline LAN without internet NTP sync. |
+| No overselling + deadlock prevention | Checkout transaction (`SELECT ... FROM branch_stock ... ORDER BY product_slug FOR UPDATE`) | Deterministic lock order across concurrent transactions. |
+| Idempotent checkout retries | PK `ON CONFLICT (order_id) DO NOTHING` + `request_hash` check | Duplicate submissions return the exact receipt without double-deducting stock. |
+| Gate 4 logical replication safety | Explicit PKs on all 7 tables, **zero sequences**, and explicit 6-table `CREATE PUBLICATION` **excluding `alembic_version` and `user_sessions`** | Prevents `alembic_version` PK collisions during Replica-first DDL rollouts and avoids sequence drift. |

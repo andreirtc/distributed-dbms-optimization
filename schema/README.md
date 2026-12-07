@@ -1,8 +1,8 @@
-# Schema & Alembic Migrations — Windows 3 (Michell)
+# Schema & Alembic Migrations — Option B (`Windows 3 — Michell`)
 
-> **Status:** **Gate 1 Proposal (Issue #3)** — ready for team & project-lead review.  
+> **Status:** **Gate 1 Option B Proposal (Issue #3 / Issue #15)** — ready for team & project-lead review.  
 > **Owner:** Michell — **Windows 3 (Michell)** (Primary PostgreSQL 18 Administrator)  
-> **Related Docs:** [ERD & Normalization](../site-docs/erd.md) · [Data Mapping](../site-docs/data-mapping.md) · [Migration & Rollback Plan](../site-docs/migration-plan.md)
+> **Related Docs:** [Option B ERD & Normalization](../site-docs/erd.md) · [Data Mapping](../site-docs/data-mapping.md) · [Migration & Rollback Plan](../site-docs/migration-plan.md)
 
 ---
 
@@ -14,18 +14,18 @@ schema/
 ├── README.md                                        # This guide
 ├── __init__.py
 ├── alembic.ini                                      # Alembic config (NO hardcoded passwords)
-├── models.py                                        # SQLAlchemy 2.x ORM models (Tier 1 Core Pickup)
+├── models.py                                        # SQLAlchemy 2.x ORM models (Option B — 7 tables)
 ├── requirements.txt                                 # SQLAlchemy 2.x, Alembic, psycopg[binary]
 ├── migrations/
-│   ├── env.py                                       # Reads DATABASE_URL; localhost-only guardrail
+│   ├── env.py                                       # Reads PG* or DATABASE_URL; localhost-only guardrail
 │   ├── script.py.mako
 │   └── versions/
-│       └── 20261207_0001_initial_pickup_schema.py   # Initial 10-table Tier 1 migration & downgrade
+│       └── 20261207_0001_initial_pickup_schema.py   # Initial Option B 7-table migration & downgrade
 ├── fixtures/
-│   └── sample_pickup_seed.sql                       # Tiny fixed-seed synthetic pickup fixture
+│   └── sample_pickup_seed.sql                       # Tiny deterministic Option B synthetic fixture
 └── scripts/
     ├── verify_integrity.sql                         # 6 read-only zero-violation integrity checks
-    └── verify_constraints.sql                       # 8 negative-constraint PostgreSQL tests
+    └── verify_constraints.sql                       # 10 negative constraint tests + 1 ASAP single-clock test
 ```
 
 ---
@@ -49,7 +49,7 @@ python -m venv schema\.venv
 Inspect the exact PostgreSQL 18 DDL that Alembic generates before touching any database:
 
 ```powershell
-# Preview CREATE TABLE / constraint DDL
+# Preview Option B CREATE TABLE / constraint DDL
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade head --sql
 
 # Preview DROP TABLE rollback DDL
@@ -58,15 +58,13 @@ Inspect the exact PostgreSQL 18 DDL that Alembic generates before touching any d
 
 ---
 
-## 4. Local PostgreSQL 18 Verification on `coffee_db` (Windows PowerShell)
+## 4. Live PostgreSQL 18 Verification on a Fresh Local Database (Windows PowerShell)
 
 ### Step 1: Set local PostgreSQL environment variables for this PowerShell session only
 Using `PG*` environment variables (with a masked password prompt) works for **both** Alembic and `psql`, never prints your password on screen, and safely handles special characters like `@`, `#`, or `%` without URL-encoding:
 
 ```powershell
-# Remove DATABASE_URL if set earlier
 Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
-
 $env:PGHOST = "localhost"
 $env:PGPORT = "5432"
 $env:PGUSER = "postgres"
@@ -75,40 +73,44 @@ $secure = Read-Host -Prompt "Enter local postgres password" -AsSecureString
 $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 ```
 
-*(Alternatively, you may set `$env:DATABASE_URL = "postgresql+psycopg://postgres:PASSWORD@localhost:5432/coffee_db"`, remembering to URL-encode `@` as `%40` if your password contains `@`.)*
+### Step 2: Start from a fresh local `coffee_db` (especially if upgrading from the earlier 10-table draft)
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS coffee_db WITH (FORCE);" -c "CREATE DATABASE coffee_db;"
+```
 
-### Step 2: Apply Migration `20261207_0001` (`upgrade head`)
+### Step 3: Apply Option B Migration `20261207_0001` (`upgrade head`)
 ```powershell
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade head
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini current
 ```
 *Expected output:* `20261207_0001 (head)`
 
-### Step 3: Load the tiny fixed-seed synthetic fixture
+### Step 4: Load the tiny deterministic Option B synthetic fixture
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -v ON_ERROR_STOP=1 -f schema\fixtures\sample_pickup_seed.sql
 ```
-*Expected row counts:* `categories = 5`, `option_groups = 8`, `option_choices = 22`, `products = 7`, `product_option_groups = 30`, `branches = 3`, `branch_stock = 21`, `pickup_orders = 3`, `order_items = 5`, `order_item_options = 16`.
+*Expected row counts (7 tables):* `branch_stock = 21`, `branches = 3`, `order_items = 5`, `pickup_orders = 3`, `products = 7`, `user_sessions = 1`, `users = 2`.  
+*(Re-running the command returns `INSERT 0 0` across all 7 tables with identical counts.)*
 
-### Step 4: Run the 6 read-only integrity checks (must all report `0` violations)
+### Step 5: Run the 6 read-only integrity checks (must all report `0` violations)
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -v ON_ERROR_STOP=1 -f schema\scripts\verify_integrity.sql
 ```
 
-### Step 5: Run the 8 negative-constraint tests (proves PK/FK/CHECK/`ON DELETE RESTRICT` work)
+### Step 6: Run the 11 constraint & ASAP single-clock tests
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -v ON_ERROR_STOP=1 -f schema\scripts\verify_constraints.sql
 ```
-*Expected output:* `PASS Test 1` through `PASS Test 8` followed by `ALL 8 NEGATIVE CONSTRAINT TESTS PASSED.` and `ROLLBACK`.
+*Expected output:* `PASS Test 1` through `PASS Test 11`, `ALL 11 CONSTRAINT & ASAP SINGLE-CLOCK TESTS PASSED.`, and `ROLLBACK`.
 
-### Step 6: Verify clean rollback (`downgrade base`) and re-upgrade (`upgrade head`)
+### Step 7: Verify clean rollback (`downgrade base`) and re-upgrade (`upgrade head`)
 ```powershell
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini downgrade base
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade head
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini current
 ```
 
-### Step 7: Clear the password from your PowerShell session when finished
+### Step 8: Clear the password from your PowerShell session when finished
 ```powershell
 Remove-Item Env:PGPASSWORD, Env:DATABASE_URL -ErrorAction SilentlyContinue
 ```

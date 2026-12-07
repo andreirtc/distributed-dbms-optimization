@@ -1,5 +1,4 @@
--- Read-only relational & business-rule integrity audit (Gate 1–3).
--- Aligned with Ralph's experiments/kro-local/verify_pickup_integrity.sql plus hot-drink ice audit.
+-- Read-only relational, JSONB & security integrity audit for Option B (Gate 1–3).
 -- Expected result: EVERY check_name reports violations = 0. Modifies zero rows.
 
 WITH totals AS (
@@ -22,43 +21,35 @@ violations AS (
     WHERE pickup_at < created_at
 
     UNION ALL
-    SELECT 'option_not_allowed_for_product', count(*)
-    FROM order_item_options AS selected
-    JOIN order_items AS item USING (order_id, line_number)
-    LEFT JOIN product_option_groups AS allowed
-      ON allowed.product_slug = item.product_slug
-     AND allowed.group_code = selected.group_code
-    WHERE allowed.group_code IS NULL
-
-    UNION ALL
-    SELECT 'multiple_choices_in_single_select_group', count(*)
-    FROM (
-        SELECT selected.order_id, selected.line_number, selected.group_code
-        FROM order_item_options AS selected
-        JOIN option_groups AS groups ON groups.code = selected.group_code
-        WHERE NOT groups.multiple
-        GROUP BY selected.order_id, selected.line_number, selected.group_code
-        HAVING count(*) > 1
-    ) AS repeated
-
-    UNION ALL
     SELECT 'missing_or_negative_stock', count(*)
     FROM branches
     CROSS JOIN products
     LEFT JOIN branch_stock AS stock
-      ON stock.branch_code = branches.code
-     AND stock.product_slug = products.slug
+      ON stock.branch_code = branches.branch_code
+     AND stock.product_slug = products.product_slug
     WHERE stock.quantity IS NULL OR stock.quantity < 0
 
     UNION ALL
+    SELECT 'invalid_selected_options_json', count(*)
+    FROM order_items AS item
+    JOIN products AS prod ON prod.product_slug = item.product_slug
+    WHERE jsonb_typeof(item.selected_options) <> 'object'
+       OR EXISTS (
+           SELECT 1
+           FROM jsonb_object_keys(item.selected_options) AS chosen_key
+           WHERE NOT (prod.options_json ? chosen_key)
+       )
+
+    UNION ALL
     SELECT 'hot_drink_with_ice_option', count(*)
-    FROM order_item_options AS temp_sel
-    JOIN order_item_options AS ice_sel
-      ON ice_sel.order_id = temp_sel.order_id
-     AND ice_sel.line_number = temp_sel.line_number
-    WHERE temp_sel.group_code = 'temperature'
-      AND temp_sel.choice_number = 1
-      AND ice_sel.group_code = 'ice'
+    FROM order_items
+    WHERE selected_options ->> 'temperature' = 'Hot'
+      AND selected_options ? 'ice'
+
+    UNION ALL
+    SELECT 'non_hashed_or_blank_password', count(*)
+    FROM users
+    WHERE password_hash !~ '^\$(argon2|2[aby]\$)'
 )
 SELECT check_name, violations
 FROM violations

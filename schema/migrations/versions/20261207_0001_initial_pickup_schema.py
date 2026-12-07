@@ -181,6 +181,7 @@ def upgrade() -> None:
         sa.Column("order_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("request_hash", sa.Text(), nullable=False),
         sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column("guest_receipt_token_hash", sa.Text(), nullable=True),
         sa.Column("branch_code", sa.Text(), nullable=False),
         sa.Column("pickup_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("total_cents", sa.BigInteger(), nullable=False),
@@ -199,6 +200,10 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "length(request_hash) = 64",
             name=op.f("ck_pickup_orders_request_hash_len"),
+        ),
+        sa.CheckConstraint(
+            "guest_receipt_token_hash IS NULL OR length(guest_receipt_token_hash) = 64",
+            name=op.f("ck_pickup_orders_guest_receipt_token_hash_len"),
         ),
         sa.CheckConstraint(
             "total_cents >= 0",

@@ -209,6 +209,10 @@ class PickupOrder(Base):
     __tablename__ = "pickup_orders"
     __table_args__ = (
         CheckConstraint("length(request_hash) = 64", name="request_hash_len"),
+        CheckConstraint(
+            "guest_receipt_token_hash IS NULL OR length(guest_receipt_token_hash) = 64",
+            name="guest_receipt_token_hash_len",
+        ),
         CheckConstraint("total_cents >= 0", name="total_non_negative"),
         # Single-clock rule (Codex P2 & Rei review): live checkout must derive created_at and
         # pickup_at from Primary PostgreSQL's `now()` (e.g. pickup_order_timestamps(slot_mins))
@@ -223,6 +227,7 @@ class PickupOrder(Base):
         ForeignKey("users.user_id", ondelete="RESTRICT"),
         nullable=True,
     )
+    guest_receipt_token_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     branch_code: Mapped[str] = mapped_column(
         Text,
         ForeignKey("branches.branch_code", ondelete="RESTRICT"),

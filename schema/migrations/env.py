@@ -3,9 +3,11 @@
 - Offline mode (`alembic -c schema/alembic.ini upgrade head --sql`):
   Generates PostgreSQL 18 DDL without connecting to a live database or needing credentials.
 - Online mode (`alembic -c schema/alembic.ini upgrade head`):
-  Reads either:
-    1. `DATABASE_URL` (standard SQLAlchemy URL; URL-encode special chars like `@` as `%40`), OR
-    2. Standard PostgreSQL environment variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`,
+  Resolves connection settings in priority order:
+    1. `MIGRATION_DATABASE_URL` (preferred for Gate 2+ so the Alembic migration role stays
+       separate from FastAPI's least-privilege `DATABASE_URL` app role),
+    2. `DATABASE_URL` (fallback SQLAlchemy URL; URL-encode special chars like `@` as `%40`),
+    3. Standard PostgreSQL environment variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`,
        `PGDATABASE`) — recommended when your password contains `@`, `#`, `%`, or spaces.
   Enforces a localhost-only guardrail during Gates 1–3 (override in Gate 4 LAN integration
   with `ALLOW_NON_LOCALHOST_MIGRATION=1`).
@@ -34,7 +36,11 @@ OFFLINE_DEFAULT_URL = "postgresql+psycopg://"
 
 
 def _resolve_database_url(*, offline: bool) -> URL | str:
-    raw_url = os.environ.get("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
+    raw_url = (
+        os.environ.get("MIGRATION_DATABASE_URL")
+        or os.environ.get("DATABASE_URL")
+        or config.get_main_option("sqlalchemy.url")
+    )
     if raw_url:
         parsed = make_url(raw_url)
     elif os.environ.get("PGDATABASE") or os.environ.get("PGPASSWORD"):
@@ -56,8 +62,9 @@ def _resolve_database_url(*, offline: bool) -> URL | str:
             return OFFLINE_DEFAULT_URL
         raise RuntimeError(
             "Database connection settings are required for online migrations. "
-            "Set PGHOST/PGPORT/PGUSER/PGDATABASE/PGPASSWORD (recommended if your password "
-            "contains special characters like '@'), or set DATABASE_URL."
+            "Set MIGRATION_DATABASE_URL (preferred), DATABASE_URL, or "
+            "PGHOST/PGPORT/PGUSER/PGDATABASE/PGPASSWORD (recommended if your password "
+            "contains special characters like '@')."
         )
 
     if not parsed.drivername.startswith("postgresql"):
@@ -71,9 +78,9 @@ def _resolve_database_url(*, offline: bool) -> URL | str:
         if parsed.host not in LOCAL_HOSTS and not allow_remote:
             if parsed.host and "@" in parsed.host:
                 raise RuntimeError(
-                    "Invalid DATABASE_URL host detected (looks like an unescaped '@' inside "
-                    "your password). Use PGPASSWORD with PGDATABASE=coffee_db instead "
-                    "(see schema/README.md), or URL-encode '@' as '%40' in DATABASE_URL."
+                    "Invalid migration database URL host detected (looks like an unescaped '@' "
+                    "inside your password). Use PGPASSWORD with PGDATABASE=coffee_db instead "
+                    "(see schema/README.md), or URL-encode '@' as '%40' in the URL."
                 )
             raise RuntimeError(
                 f"Refusing to migrate non-local host '{parsed.host}' during Gates 1–3. "

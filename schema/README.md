@@ -17,7 +17,7 @@ schema/
 ├── models.py                                        # SQLAlchemy 2.x ORM models (Option B — 7 tables)
 ├── requirements.txt                                 # SQLAlchemy 2.x, Alembic, psycopg[binary]
 ├── migrations/
-│   ├── env.py                                       # Reads PG* or DATABASE_URL; localhost-only guardrail
+│   ├── env.py                                       # Resolves MIGRATION_DATABASE_URL -> DATABASE_URL -> PG*; localhost guardrail
 │   ├── script.py.mako
 │   └── versions/
 │       └── 20261207_0001_initial_pickup_schema.py   # Initial Option B 7-table migration & downgrade
@@ -25,7 +25,7 @@ schema/
 │   └── sample_pickup_seed.sql                       # Tiny deterministic Option B synthetic fixture
 └── scripts/
     ├── verify_integrity.sql                         # 6 read-only zero-violation integrity checks
-    └── verify_constraints.sql                       # 10 negative constraint tests + 1 ASAP single-clock test
+    └── verify_constraints.sql                       # 11 negative constraint tests + 1 ASAP single-clock test
 ```
 
 ---
@@ -64,7 +64,7 @@ Inspect the exact PostgreSQL 18 DDL that Alembic generates before touching any d
 Using `PG*` environment variables (with a masked password prompt) works for **both** Alembic and `psql`, never prints your password on screen, and safely handles special characters like `@`, `#`, or `%` without URL-encoding:
 
 ```powershell
-Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:MIGRATION_DATABASE_URL, Env:DATABASE_URL -ErrorAction SilentlyContinue
 $env:PGHOST = "localhost"
 $env:PGPORT = "5432"
 $env:PGUSER = "postgres"
@@ -72,6 +72,8 @@ $env:PGDATABASE = "coffee_db"
 $secure = Read-Host -Prompt "Enter local postgres password" -AsSecureString
 $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 ```
+
+*(Alternatively, set `$env:MIGRATION_DATABASE_URL` — preferred in Gate 2+ to keep Alembic's migration role separate from FastAPI's least-privilege `DATABASE_URL` app role — or `$env:DATABASE_URL`, URL-encoding `@` as `%40` if your password contains `@`.)*
 
 ### Step 2: Start from a fresh local `coffee_db` (especially if upgrading from the earlier 10-table draft)
 ```powershell
@@ -97,11 +99,11 @@ $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -v ON_ERROR_STOP=1 -f schema\scripts\verify_integrity.sql
 ```
 
-### Step 6: Run the 11 constraint & ASAP single-clock tests
+### Step 6: Run the 12 constraint & ASAP single-clock tests
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -v ON_ERROR_STOP=1 -f schema\scripts\verify_constraints.sql
 ```
-*Expected output:* `PASS Test 1` through `PASS Test 11`, `ALL 11 CONSTRAINT & ASAP SINGLE-CLOCK TESTS PASSED.`, and `ROLLBACK`.
+*Expected output:* `PASS Test 1` through `PASS Test 12`, `ALL 12 CONSTRAINT & ASAP SINGLE-CLOCK TESTS PASSED.`, and `ROLLBACK`.
 
 ### Step 7: Verify clean rollback (`downgrade base`) and re-upgrade (`upgrade head`)
 ```powershell
@@ -112,5 +114,5 @@ $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 
 ### Step 8: Clear the password from your PowerShell session when finished
 ```powershell
-Remove-Item Env:PGPASSWORD, Env:DATABASE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:PGPASSWORD, Env:MIGRATION_DATABASE_URL, Env:DATABASE_URL -ErrorAction SilentlyContinue
 ```

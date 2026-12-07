@@ -135,34 +135,40 @@ CROSS JOIN products AS p
 ON CONFLICT (branch_code, product_slug) DO NOTHING;
 
 -- 6. Three deterministic synthetic pickup orders (2 logged-in user orders + 1 guest order)
-INSERT INTO pickup_orders (order_id, request_hash, user_id, branch_code, pickup_at, total_cents, is_synthetic, created_at) VALUES
-    -- Order 1: Logged-in user Ana at Sta. Mesa (30m pickup)
+INSERT INTO pickup_orders (
+    order_id, request_hash, user_id, guest_receipt_token_hash,
+    branch_code, pickup_at, total_cents, is_synthetic, created_at
+) VALUES
+    -- Order 1: Logged-in user Ana at Sta. Mesa (30m pickup; guest_receipt_token_hash IS NULL)
     (
         '11111111-2026-4112-8001-000000000001'::uuid,
         encode(sha256('gate1-option-b-order-1'::bytea), 'hex'),
         '11111111-1111-4111-8111-000000000001'::uuid,
+        NULL,
         'sta-mesa',
         '2026-11-28T08:30:00+08:00'::timestamptz,
         39000,
         true,
         '2026-11-28T08:00:00+08:00'::timestamptz
     ),
-    -- Order 2: Guest checkout (user_id IS NULL) at Valenzuela (ASAP: pickup_at = created_at)
+    -- Order 2: Guest checkout (user_id IS NULL, 64-char SHA-256 guest_receipt_token_hash, ASAP)
     (
         '11111111-2026-4112-8001-000000000002'::uuid,
         encode(sha256('gate1-option-b-order-2'::bytea), 'hex'),
         NULL,
+        encode(sha256('gate1-option-b-guest-token-order-2'::bytea), 'hex'),
         'valenzuela',
         '2026-11-28T09:15:00+08:00'::timestamptz,
         20000,
         true,
         '2026-11-28T09:15:00+08:00'::timestamptz
     ),
-    -- Order 3: Logged-in user Ben at Quezon City (60m pickup)
+    -- Order 3: Logged-in user Ben at Quezon City (60m pickup; guest_receipt_token_hash IS NULL)
     (
         '11111111-2026-4112-8001-000000000003'::uuid,
         encode(sha256('gate1-option-b-order-3'::bytea), 'hex'),
         '11111111-1111-4111-8111-000000000002'::uuid,
+        NULL,
         'quezon-city',
         '2026-11-28T15:00:00+08:00'::timestamptz,
         35000,

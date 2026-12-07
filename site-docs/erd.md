@@ -92,6 +92,7 @@ erDiagram
         uuid order_id PK "Client-supplied idempotency UUID"
         text request_hash "NOT NULL, length = 64 (SHA-256 hex)"
         uuid user_id FK "NULLABLE -> users.user_id (NULL = guest)"
+        text guest_receipt_token_hash "NULLABLE, length = 64 (SHA-256 of X-Guest-Receipt-Token)"
         text branch_code FK "NOT NULL -> branches.branch_code"
         timestamptz pickup_at "NOT NULL, >= created_at (single-clock rule)"
         bigint total_cents "NOT NULL, >= 0 (centavos)"
@@ -169,6 +170,7 @@ Favorites (`customer_favorites`), loyalty/rewards (`loyalty_ledger`), simulated 
 | `order_id` | `uuid` | `PRIMARY KEY` | Client-supplied idempotency UUID. |
 | `request_hash` | `text` | `NOT NULL`, `CHECK (length(request_hash) = 64)` | Canonical SHA-256 hex digest detecting conflicting payload reuse (`409 Conflict`). |
 | `user_id` | `uuid` | `NULLABLE`, `FK -> users(user_id) ON DELETE RESTRICT` | Logged-in owner (`GET /api/v1/me/orders`) or `NULL` for guest checkout. |
+| `guest_receipt_token_hash` | `text` | `NULLABLE`, `CHECK (guest_receipt_token_hash IS NULL OR length(guest_receipt_token_hash) = 64)` | SHA-256 hex digest of Menard's `X-Guest-Receipt-Token` header so guests can securely retrieve/retry only their own receipts without exposing receipts by UUID alone. Account orders and synthetic fixtures may leave it `NULL`. |
 | `branch_code` | `text` | `NOT NULL`, `FK -> branches(branch_code) ON DELETE RESTRICT` | Pickup branch. |
 | `pickup_at` | `timestamptz` | `NOT NULL`, `CHECK (pickup_at >= created_at)` | Derived from the **same clock** as `created_at` (see R2 single-clock rule). |
 | `total_cents` | `bigint` | `NOT NULL`, `CHECK (total_cents >= 0)` | Server-computed order total in centavos (`bigint` prevents 32-bit overflow). |

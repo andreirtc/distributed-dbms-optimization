@@ -54,6 +54,7 @@
 | `request.order_id` (`uuid4` or deterministic `uuid5`) | `pickup_orders.order_id` | PK & idempotency key. Identical retry returns saved receipt; conflicting payload returns `409`. |
 | Canonical JSON of request excluding `order_id` | `pickup_orders.request_hash` | 64-char lowercase SHA-256 hex digest. |
 | Authenticated session user (server cookie) OR guest | `pickup_orders.user_id` | Resolved **only** from server-side `user_sessions` (never trusted from request body); `NULL` for guest checkout. |
+| Guest receipt secret (`X-Guest-Receipt-Token` header, Option 1 agreed in PR #12) | `pickup_orders.guest_receipt_token_hash` | Nullable 64-char SHA-256 hex digest (`CHECK (guest_receipt_token_hash IS NULL OR length(guest_receipt_token_hash) = 64)`). Stored on interactive guest checkouts so guests can retrieve/retry only their own receipts without relying on `order_id` alone; `NULL` for logged-in user orders (and optional for synthetic history rows). |
 | `request.branch` | `pickup_orders.branch_code` | Must exist in `branches(branch_code)`. |
 | `request.slot` (`asap` = 0m, `30m` = 30m, `60m` = 60m) | `pickup_orders.created_at`, `pickup_orders.pickup_at` | **Single-Clock Rule (Codex P2 & Rei review):** For live checkout over LAN, compute **both** columns using Primary PostgreSQL's transaction clock (`now()` and `now() + make_interval(mins => :slot_minutes)` via `schema.models.pickup_order_timestamps`) so Windows 1 ↔ Windows 3 clock skew can never reject valid ASAP orders. For historical synthetic backfills, pass **both** columns explicitly from the same timestamp variable (`pickup_at = created_at + timedelta(minutes=slot_minutes)`). **Never** mix Python application time for `pickup_at` with `DEFAULT now()` for `created_at`. |
 | Server-calculated sum of `quantity * unit_price_cents` | `pickup_orders.total_cents` | Computed server-side inside the checkout transaction from `products.price_cents` and `products.options_json`. |
@@ -72,7 +73,7 @@
 - **21 `branch_stock` rows** (`3 × 7`, starting at 30 minus exact order quantities).
 - **3 deterministic synthetic pickup orders (`is_synthetic = true`):**
   1. **Order 1 (Logged-in user Ana, `sta-mesa`, `30m`):** 1× Iced `spanish` (`20000`) + 2× Warmed `croissant` (`9500 × 2`) = **`39000` cents (`₱390.00`)**.
-  2. **Order 2 (Guest checkout `user_id IS NULL`, `valenzuela`, `asap`):** 1× Hot `matcha` with 2 toppings and **no `ice`** (`20000`) = **`20000` cents (`₱200.00`)**.
+  2. **Order 2 (Guest checkout `user_id IS NULL`, `valenzuela`, `asap`):** 1× Hot `matcha` with 2 toppings and **no `ice`** (`20000`) = **`20000` cents (`₱200.00`)**, with a synthetic 64-char `guest_receipt_token_hash` (while logged-in Orders 1 & 3 leave it `NULL`).
   3. **Order 3 (Logged-in user Ben, `quezon-city`, `60m`):** 1× `tiramisu` (`{}` options, `17500`) + 1× `ube-frappe` (`17500`) = **`35000` cents (`₱350.00`)**.
 - **5 `order_items` rows** (`line_number` 1-based: 2 lines on Order 1, 1 line on Order 2, 2 lines on Order 3).
 

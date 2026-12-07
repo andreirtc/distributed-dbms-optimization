@@ -1,7 +1,7 @@
 -- Repeatable constraint & ASAP single-clock verification script for Option B (PostgreSQL 18).
 -- Run AFTER applying migration 20261207_0001 and loading schema/fixtures/sample_pickup_seed.sql.
--- Tests 1–10 assert PostgreSQL rejects invalid writes with the exact expected SQLSTATE.
--- Test 11 asserts a guest ASAP order using single-clock SQL (`now() + make_interval(mins => 0)`
+-- Tests 1–11 assert PostgreSQL rejects invalid writes with the exact expected SQLSTATE.
+-- Test 12 asserts a guest ASAP order using single-clock SQL (`now() + make_interval(mins => 0)`
 -- with `created_at DEFAULT now()`) SUCCEEDS cleanly. Ends with ROLLBACK so zero rows change.
 
 BEGIN;
@@ -142,22 +142,49 @@ BEGIN
         RAISE NOTICE 'PASS Test 10: ON DELETE RESTRICT protected referenced product (SQLSTATE %)', SQLSTATE;
     END;
 
-    -- Test 11 (Positive single-clock ASAP test — Codex P2 & Rei review):
+    -- Test 11: CHECK constraint rejects non-64-char guest_receipt_token_hash when provided
+    BEGIN
+        INSERT INTO pickup_orders (
+            order_id, request_hash, user_id, guest_receipt_token_hash,
+            branch_code, pickup_at, total_cents, is_synthetic, created_at
+        )
+        VALUES (
+            '99999999-2026-4112-8001-000000000010'::uuid,
+            repeat('e', 64),
+            NULL,
+            'too-short-guest-token',
+            'sta-mesa',
+            '2026-11-28T08:30:00+08:00'::timestamptz,
+            9500,
+            true,
+            '2026-11-28T08:00:00+08:00'::timestamptz
+        );
+        RAISE EXCEPTION 'FAIL Test 11: expected check_violation for invalid guest_receipt_token_hash length';
+    EXCEPTION WHEN check_violation THEN
+        RAISE NOTICE 'PASS Test 11: invalid guest_receipt_token_hash length rejected (SQLSTATE %)', SQLSTATE;
+    END;
+
+    -- Test 12 (Positive single-clock ASAP test — Codex P2 & Rei review):
     -- Guest ASAP order omitting created_at (DEFAULT now()) while computing pickup_at
-    -- from Primary PostgreSQL's transaction-constant now() + make_interval(mins => 0).
-    INSERT INTO pickup_orders (order_id, request_hash, user_id, branch_code, pickup_at, total_cents, is_synthetic)
+    -- from Primary PostgreSQL's transaction-constant now() + make_interval(mins => 0),
+    -- with a valid 64-char guest_receipt_token_hash.
+    INSERT INTO pickup_orders (
+        order_id, request_hash, user_id, guest_receipt_token_hash,
+        branch_code, pickup_at, total_cents, is_synthetic
+    )
     VALUES (
         '99999999-2026-4112-8001-000000000011'::uuid,
         repeat('f', 64),
         NULL,
+        repeat('d', 64),
         'sta-mesa',
         now() + make_interval(mins => 0),
         9500,
         true
     );
-    RAISE NOTICE 'PASS Test 11: single-clock guest ASAP order accepted (now() + 0m == DEFAULT now())';
+    RAISE NOTICE 'PASS Test 12: single-clock guest ASAP order with 64-char guest token hash accepted (now() + 0m == DEFAULT now())';
 
-    RAISE NOTICE 'ALL 11 CONSTRAINT & ASAP SINGLE-CLOCK TESTS PASSED.';
+    RAISE NOTICE 'ALL 12 CONSTRAINT & ASAP SINGLE-CLOCK TESTS PASSED.';
 END $$;
 
 ROLLBACK;

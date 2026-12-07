@@ -1,0 +1,2682 @@
+{
+  "schema_version": "option-b-0001",
+  "branches": [
+    {
+      "branch_code": "sta-mesa",
+      "name": "Sta. Mesa",
+      "position": 0
+    },
+    {
+      "branch_code": "valenzuela",
+      "name": "Valenzuela",
+      "position": 1
+    },
+    {
+      "branch_code": "quezon-city",
+      "name": "Quezon City",
+      "position": 2
+    }
+  ],
+  "options": {
+    "temperature": {
+      "label": "Temperature",
+      "multi": false,
+      "values": [
+        [
+          "Iced",
+          0
+        ],
+        [
+          "Hot",
+          0
+        ]
+      ]
+    },
+    "size": {
+      "label": "Cup size",
+      "multi": false,
+      "values": [
+        [
+          "Regular 12 oz",
+          0
+        ],
+        [
+          "Upsize 16 oz",
+          2500
+        ]
+      ]
+    },
+    "milk": {
+      "label": "Milk choice",
+      "multi": false,
+      "values": [
+        [
+          "Whole milk",
+          0
+        ],
+        [
+          "Oat milk",
+          2500
+        ],
+        [
+          "Soy milk",
+          2000
+        ],
+        [
+          "Almond milk",
+          2500
+        ]
+      ]
+    },
+    "shots": {
+      "label": "Espresso shots",
+      "multi": false,
+      "values": [
+        [
+          "Standard",
+          0
+        ],
+        [
+          "Extra shot",
+          3500
+        ],
+        [
+          "Decaf",
+          0
+        ]
+      ]
+    },
+    "ice": {
+      "label": "Ice level",
+      "multi": false,
+      "values": [
+        [
+          "Less ice",
+          0
+        ],
+        [
+          "Regular ice",
+          0
+        ],
+        [
+          "Extra ice",
+          0
+        ]
+      ]
+    },
+    "sweetness": {
+      "label": "Sweetness",
+      "multi": false,
+      "values": [
+        [
+          "50%",
+          0
+        ],
+        [
+          "100%",
+          0
+        ],
+        [
+          "120%",
+          0
+        ]
+      ]
+    },
+    "toppings": {
+      "label": "Toppings & add-ons",
+      "multi": true,
+      "values": [
+        [
+          "Extra sea-salt cream",
+          3000
+        ],
+        [
+          "Caramel drizzle",
+          2000
+        ],
+        [
+          "Cookie crumble",
+          2500
+        ]
+      ]
+    },
+    "serving": {
+      "label": "Serving preference",
+      "multi": false,
+      "values": [
+        [
+          "As served",
+          0
+        ],
+        [
+          "Warmed",
+          0
+        ]
+      ]
+    }
+  },
+  "products": [
+    {
+      "product_slug": "spanish",
+      "category": "coffee",
+      "name": "Spanish Condensed Latte",
+      "price_cents": 11500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 0,
+        "description": "Double ristretto and condensed milk",
+        "ingredients": [
+          "Espresso",
+          "Whole milk",
+          "Condensed milk"
+        ],
+        "milk": true,
+        "shots": true
+      }
+    },
+    {
+      "product_slug": "americano",
+      "category": "coffee",
+      "name": "Iced Americano",
+      "price_cents": 11000,
+      "groups": [
+        "temperature",
+        "size",
+        "shots",
+        "ice"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 1,
+        "description": "Dark espresso poured over ice",
+        "ingredients": [
+          "Espresso",
+          "Water",
+          "Ice"
+        ],
+        "shots": true
+      }
+    },
+    {
+      "product_slug": "seasalt",
+      "category": "coffee",
+      "name": "Seasalt Brown Sugar Latte",
+      "price_cents": 14500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 2,
+        "description": "Dark muscovado and sea-salt cream",
+        "ingredients": [
+          "Espresso",
+          "Whole milk",
+          "Dark muscovado",
+          "Sea-salt cream"
+        ],
+        "milk": true,
+        "shots": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "coldbrew",
+      "category": "coffee",
+      "name": "Iced Cold Brew",
+      "price_cents": 12000,
+      "groups": [
+        "size",
+        "ice"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 3,
+        "description": "Slow-steeped coffee over ice",
+        "ingredients": [
+          "Cold brew",
+          "Water",
+          "Ice"
+        ]
+      }
+    },
+    {
+      "product_slug": "pistachio-latte",
+      "category": "coffee",
+      "name": "Pistachio Cream Latte",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 10,
+        "description": "Espresso, milk and a pistachio cream cap",
+        "ingredients": [
+          "Espresso",
+          "Whole milk",
+          "Pistachio cream",
+          "Ice"
+        ],
+        "milk": true,
+        "shots": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "strawberry-latte",
+      "category": "coffee",
+      "name": "Strawberry Cold Foam Latte",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 11,
+        "description": "Iced espresso with pink strawberry cold foam",
+        "ingredients": [
+          "Espresso",
+          "Whole milk",
+          "Strawberry cold foam",
+          "Ice"
+        ],
+        "milk": true,
+        "shots": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "matcha",
+      "category": "matcha-series",
+      "name": "Classic Matcha Latte",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 4,
+        "description": "Jade matcha whisked with milk",
+        "ingredients": [
+          "Matcha",
+          "Whole milk",
+          "Ice"
+        ],
+        "milk": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "mango",
+      "category": "matcha-series",
+      "name": "Mango Matcha",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 5,
+        "description": "Matcha, milk and mango purée",
+        "ingredients": [
+          "Matcha",
+          "Whole milk",
+          "Mango purée",
+          "Ice"
+        ],
+        "milk": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "yuzu",
+      "category": "matcha-series",
+      "name": "Yuzu Honey Matcha",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 6,
+        "description": "Bright yuzu, honey and matcha",
+        "ingredients": [
+          "Matcha",
+          "Yuzu",
+          "Honey",
+          "Water",
+          "Ice"
+        ]
+      }
+    },
+    {
+      "product_slug": "strawberry-matcha",
+      "category": "matcha-series",
+      "name": "Strawberry Matcha Latte",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 9,
+        "description": "Strawberry purée, cold milk and jade matcha",
+        "ingredients": [
+          "Matcha",
+          "Whole milk",
+          "Strawberry purée",
+          "Ice"
+        ],
+        "milk": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "chocolate",
+      "category": "non-coffee",
+      "name": "Iced Dark Chocolate",
+      "price_cents": 13000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "ice",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 7,
+        "description": "Dark cacao stirred into cold milk",
+        "ingredients": [
+          "Dark cacao",
+          "Whole milk",
+          "Ice"
+        ],
+        "milk": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "croissant",
+      "category": "bakehouse",
+      "name": "Butter Croissant",
+      "price_cents": 9500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Golden, flaky butter layers",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Yeast"
+        ]
+      }
+    },
+    {
+      "product_slug": "pain",
+      "category": "bakehouse",
+      "name": "Pain au Chocolat",
+      "price_cents": 12000,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Flaky pastry with dark chocolate",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Dark chocolate"
+        ]
+      }
+    },
+    {
+      "product_slug": "danish",
+      "category": "bakehouse",
+      "name": "Blueberry Danish",
+      "price_cents": 12000,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Blueberry filling in buttery pastry",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Blueberry filling"
+        ]
+      }
+    },
+    {
+      "product_slug": "roll",
+      "category": "bakehouse",
+      "name": "Cinnamon Roll",
+      "price_cents": 13000,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Soft cinnamon swirl with glaze",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Cinnamon",
+          "Vanilla glaze"
+        ]
+      }
+    },
+    {
+      "product_slug": "pistachio-croissant",
+      "category": "bakehouse",
+      "name": "Pistachio Cream Croissant",
+      "price_cents": 15500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Flaky croissant with pistachio cream and crushed nuts",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Pistachio cream",
+          "Pistachios"
+        ]
+      }
+    },
+    {
+      "product_slug": "strawberry-danish",
+      "category": "bakehouse",
+      "name": "Strawberry Custard Danish",
+      "price_cents": 14000,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Vanilla custard and fresh strawberries",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Vanilla custard",
+          "Strawberries"
+        ]
+      }
+    },
+    {
+      "product_slug": "kouign-amann",
+      "category": "bakehouse",
+      "name": "Caramelized Kouign-Amann",
+      "price_cents": 12500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Buttery layers with a crisp caramel crust",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Sugar",
+          "Sea salt"
+        ]
+      }
+    },
+    {
+      "product_slug": "almond-croissant",
+      "category": "bakehouse",
+      "name": "Toasted Almond Croissant",
+      "price_cents": 14500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Twice-baked pastry with almond cream and toasted slivers",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Almond cream",
+          "Almonds"
+        ]
+      }
+    },
+    {
+      "product_slug": "vanilla-puff",
+      "category": "bakehouse",
+      "name": "Vanilla Bean Cream Puff",
+      "price_cents": 9500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Golden choux with vanilla bean pastry cream",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Egg",
+          "Vanilla pastry cream"
+        ]
+      }
+    },
+    {
+      "product_slug": "chocolate-puff",
+      "category": "bakehouse",
+      "name": "Dark Chocolate Cream Puff",
+      "price_cents": 10500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Choux filled with dark chocolate cream and cocoa nibs",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Egg",
+          "Dark chocolate cream",
+          "Cocoa nibs"
+        ]
+      }
+    },
+    {
+      "product_slug": "ube-puff",
+      "category": "bakehouse",
+      "name": "Ube Cream Puff",
+      "price_cents": 10500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Crisp choux with velvety ube cream",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Egg",
+          "Ube cream"
+        ]
+      }
+    },
+    {
+      "product_slug": "tiramisu",
+      "category": "bakehouse",
+      "name": "Classic Espresso Tiramisu",
+      "price_cents": 17500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Espresso-soaked sponge, mascarpone and cocoa",
+        "ingredients": [
+          "Espresso",
+          "Ladyfingers",
+          "Mascarpone",
+          "Cocoa"
+        ]
+      }
+    },
+    {
+      "product_slug": "basque-cheesecake",
+      "category": "bakehouse",
+      "name": "Burnt Basque Cheesecake",
+      "price_cents": 17500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Creamy center under a deeply caramelized top",
+        "ingredients": [
+          "Cream cheese",
+          "Cream",
+          "Egg",
+          "Sugar"
+        ]
+      }
+    },
+    {
+      "product_slug": "blueberry-cheesecake",
+      "category": "bakehouse",
+      "name": "Blueberry Cheesecake",
+      "price_cents": 17500,
+      "groups": [],
+      "draft": false,
+      "presentation": {
+        "chilled": true,
+        "description": "Cream cheese, blueberry compote and a biscuit crust",
+        "ingredients": [
+          "Cream cheese",
+          "Blueberries",
+          "Butter",
+          "Biscuit crumbs"
+        ]
+      }
+    },
+    {
+      "product_slug": "sea-salt-cookie",
+      "category": "bakehouse",
+      "name": "Sea-Salt Dark Chocolate Cookie",
+      "price_cents": 8500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Fudgy dark chocolate with flaky sea salt",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Dark chocolate",
+          "Sea salt"
+        ]
+      }
+    },
+    {
+      "product_slug": "chocolate-chip-cookie",
+      "category": "bakehouse",
+      "name": "Brown Butter Chocolate Chip Cookie",
+      "price_cents": 8000,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Brown butter dough with melted chocolate chips",
+        "ingredients": [
+          "Flour",
+          "Brown butter",
+          "Chocolate chips",
+          "Egg"
+        ]
+      }
+    },
+    {
+      "product_slug": "ube-cookie",
+      "category": "bakehouse",
+      "name": "Ube White Chocolate Cookie",
+      "price_cents": 8500,
+      "groups": [
+        "serving"
+      ],
+      "draft": false,
+      "presentation": {
+        "description": "Soft purple ube cookie with white chocolate pieces",
+        "ingredients": [
+          "Flour",
+          "Butter",
+          "Ube",
+          "White chocolate"
+        ]
+      }
+    },
+    {
+      "product_slug": "ube-frappe",
+      "category": "frappes",
+      "name": "Ube Cream Frappé",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": false,
+      "presentation": {
+        "recipe": 8,
+        "description": "Blended ube with a whipped cream swirl",
+        "ingredients": [
+          "Ube",
+          "Whole milk",
+          "Vanilla cream"
+        ],
+        "milk": true,
+        "toppings": true
+      }
+    },
+    {
+      "product_slug": "cafe-latte",
+      "category": "coffee",
+      "name": "Café Latte",
+      "price_cents": 12500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso and milk",
+        "ingredients": [
+          "Espresso",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "vanilla-bean-latte",
+      "category": "coffee",
+      "name": "Vanilla Bean Latte",
+      "price_cents": 14500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with vanilla and milk",
+        "ingredients": [
+          "Espresso",
+          "Vanilla",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "salted-caramel-latte",
+      "category": "coffee",
+      "name": "Salted Caramel Latte",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with salted caramel",
+        "ingredients": [
+          "Espresso",
+          "Salted caramel",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "dark-mocha",
+      "category": "coffee",
+      "name": "Dark Mocha",
+      "price_cents": 15000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Dark cacao with espresso and milk",
+        "ingredients": [
+          "Espresso",
+          "Dark cacao",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "white-mocha",
+      "category": "coffee",
+      "name": "White Mocha",
+      "price_cents": 15000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with white chocolate",
+        "ingredients": [
+          "Espresso",
+          "White chocolate",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "hazelnut-latte",
+      "category": "coffee",
+      "name": "Hazelnut Latte",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Roasted hazelnut with espresso",
+        "ingredients": [
+          "Espresso",
+          "Hazelnut",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "maple-oat-latte",
+      "category": "coffee",
+      "name": "Maple Oat Latte",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with maple and oat milk",
+        "ingredients": [
+          "Espresso",
+          "Maple",
+          "Oat milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "ube-latte",
+      "category": "coffee",
+      "name": "Ube Latte",
+      "price_cents": 16000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Earthy ube with espresso and milk",
+        "ingredients": [
+          "Espresso",
+          "Ube",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "toasted-coconut-latte",
+      "category": "coffee",
+      "name": "Toasted Coconut Latte",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with toasted coconut",
+        "ingredients": [
+          "Espresso",
+          "Toasted coconut",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pinoy-muscovado-latte",
+      "category": "coffee",
+      "name": "Muscovado Latte",
+      "price_cents": 15000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso and dark muscovado",
+        "ingredients": [
+          "Espresso",
+          "Muscovado",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "cinnamon-honey-latte",
+      "category": "coffee",
+      "name": "Cinnamon Honey Latte",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso scented with cinnamon and honey",
+        "ingredients": [
+          "Espresso",
+          "Cinnamon",
+          "Honey",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "cappuccino",
+      "category": "coffee",
+      "name": "Cappuccino",
+      "price_cents": 13000,
+      "groups": [
+        "size",
+        "milk",
+        "shots"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with foamed milk",
+        "ingredients": [
+          "Espresso",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "flat-white",
+      "category": "coffee",
+      "name": "Flat White",
+      "price_cents": 13000,
+      "groups": [
+        "size",
+        "milk",
+        "shots"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with smooth steamed milk",
+        "ingredients": [
+          "Espresso",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "caramel-macchiato",
+      "category": "coffee",
+      "name": "Caramel Macchiato",
+      "price_cents": 15500,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Vanilla milk and espresso with caramel",
+        "ingredients": [
+          "Espresso",
+          "Vanilla",
+          "Whole milk",
+          "Caramel"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "black-sesame-latte",
+      "category": "coffee",
+      "name": "Black Sesame Latte",
+      "price_cents": 16000,
+      "groups": [
+        "temperature",
+        "size",
+        "milk",
+        "shots",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso with roasted black sesame",
+        "ingredients": [
+          "Espresso",
+          "Black sesame",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "orange-espresso-tonic",
+      "category": "coffee",
+      "name": "Orange Espresso Tonic",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Espresso and orange tonic",
+        "ingredients": [
+          "Espresso",
+          "Orange",
+          "Tonic water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "brown-sugar-shakerato",
+      "category": "coffee",
+      "name": "Brown Sugar Shakerato",
+      "price_cents": 14000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Shaken espresso with brown sugar",
+        "ingredients": [
+          "Espresso",
+          "Brown sugar"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "coconut-cold-brew",
+      "category": "coffee",
+      "name": "Coconut Cold Brew",
+      "price_cents": 15000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Cold brew with coconut water",
+        "ingredients": [
+          "Cold brew",
+          "Coconut water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "vanilla-cream-cold-brew",
+      "category": "coffee",
+      "name": "Vanilla Cream Cold Brew",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Cold brew with a vanilla cream cap",
+        "ingredients": [
+          "Cold brew",
+          "Vanilla cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-oat-latte",
+      "category": "matcha-series",
+      "name": "Oat Matcha Latte",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Classic matcha with oat milk",
+        "ingredients": [
+          "Matcha",
+          "Oat milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-vanilla",
+      "category": "matcha-series",
+      "name": "Vanilla Matcha Latte",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Matcha and vanilla milk",
+        "ingredients": [
+          "Matcha",
+          "Vanilla",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-ube",
+      "category": "matcha-series",
+      "name": "Ube Matcha Latte",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Ube and matcha in milk",
+        "ingredients": [
+          "Matcha",
+          "Ube",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-coconut",
+      "category": "matcha-series",
+      "name": "Coconut Matcha Latte",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Matcha with coconut milk",
+        "ingredients": [
+          "Matcha",
+          "Coconut milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-coconut-water",
+      "category": "matcha-series",
+      "name": "Coconut Water Matcha",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Matcha over coconut water",
+        "ingredients": [
+          "Matcha",
+          "Coconut water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-blueberry",
+      "category": "matcha-series",
+      "name": "Blueberry Matcha",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blueberry preserves with matcha and milk",
+        "ingredients": [
+          "Matcha",
+          "Blueberry",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-peach",
+      "category": "matcha-series",
+      "name": "Peach Matcha",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Peach and matcha in milk",
+        "ingredients": [
+          "Matcha",
+          "Peach",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-lychee",
+      "category": "matcha-series",
+      "name": "Lychee Matcha Refresher",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Lychee with matcha and chilled water",
+        "ingredients": [
+          "Matcha",
+          "Lychee",
+          "Water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-calamansi",
+      "category": "matcha-series",
+      "name": "Calamansi Matcha Spritz",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Calamansi and sparkling matcha",
+        "ingredients": [
+          "Matcha",
+          "Calamansi",
+          "Sparkling water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-black-sesame",
+      "category": "matcha-series",
+      "name": "Black Sesame Matcha",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Roasted sesame with matcha and milk",
+        "ingredients": [
+          "Matcha",
+          "Black sesame",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-honey-oat",
+      "category": "matcha-series",
+      "name": "Honey Oat Matcha",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Honey and matcha in oat milk",
+        "ingredients": [
+          "Matcha",
+          "Honey",
+          "Oat milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-salted-cream",
+      "category": "matcha-series",
+      "name": "Salted Cream Matcha",
+      "price_cents": 18000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Matcha with a salted cream cap",
+        "ingredients": [
+          "Matcha",
+          "Salted cream",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-pandan",
+      "category": "matcha-series",
+      "name": "Pandan Matcha",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Pandan-scented milk and matcha",
+        "ingredients": [
+          "Matcha",
+          "Pandan",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-brown-sugar",
+      "category": "matcha-series",
+      "name": "Brown Sugar Matcha",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Matcha with dark brown sugar",
+        "ingredients": [
+          "Matcha",
+          "Brown sugar",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-cacao",
+      "category": "matcha-series",
+      "name": "Cacao Matcha Latte",
+      "price_cents": 17500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Cacao and matcha layered with milk",
+        "ingredients": [
+          "Matcha",
+          "Cacao",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-pistachio",
+      "category": "matcha-series",
+      "name": "Pistachio Matcha",
+      "price_cents": 18500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Pistachio cream and matcha with milk",
+        "ingredients": [
+          "Matcha",
+          "Pistachio cream",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "hot-cacao",
+      "category": "non-coffee",
+      "name": "Hot Cacao",
+      "price_cents": 13500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Dark cacao stirred into steamed milk",
+        "ingredients": [
+          "Cacao",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "iced-white-chocolate",
+      "category": "non-coffee",
+      "name": "Iced White Chocolate",
+      "price_cents": 14000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "White chocolate with chilled milk",
+        "ingredients": [
+          "White chocolate",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "ube-milk",
+      "category": "non-coffee",
+      "name": "Ube Milk",
+      "price_cents": 13500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Ube blended with chilled milk",
+        "ingredients": [
+          "Ube",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "iced-pandan-milk",
+      "category": "non-coffee",
+      "name": "Iced Pandan Milk",
+      "price_cents": 13000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Pandan and chilled milk",
+        "ingredients": [
+          "Pandan",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "strawberry-milk",
+      "category": "non-coffee",
+      "name": "Strawberry Milk",
+      "price_cents": 14000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Strawberry purée with chilled milk",
+        "ingredients": [
+          "Strawberry",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "chocolate-malt",
+      "category": "non-coffee",
+      "name": "Chocolate Malt Milk",
+      "price_cents": 14500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Cocoa and toasted malt with milk",
+        "ingredients": [
+          "Cocoa",
+          "Malt",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "black-sesame-milk",
+      "category": "non-coffee",
+      "name": "Black Sesame Milk",
+      "price_cents": 14500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Roasted black sesame with milk",
+        "ingredients": [
+          "Black sesame",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "chai-latte",
+      "category": "non-coffee",
+      "name": "Chai Latte",
+      "price_cents": 14500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Spiced black tea with milk",
+        "ingredients": [
+          "Black tea",
+          "Chai spices",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "earl-grey-milk-tea",
+      "category": "non-coffee",
+      "name": "Earl Grey Milk Tea",
+      "price_cents": 14000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Bergamot black tea and milk",
+        "ingredients": [
+          "Earl Grey tea",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "hojicha-latte",
+      "category": "non-coffee",
+      "name": "Hojicha Latte",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Roasted Japanese green tea with milk",
+        "ingredients": [
+          "Hojicha",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "thai-tea",
+      "category": "non-coffee",
+      "name": "Thai Milk Tea",
+      "price_cents": 14000,
+      "groups": [
+        "size",
+        "milk",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Black tea with vanilla and milk",
+        "ingredients": [
+          "Black tea",
+          "Vanilla",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "jasmine-iced-tea",
+      "category": "non-coffee",
+      "name": "Jasmine Iced Tea",
+      "price_cents": 11500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Chilled jasmine tea",
+        "ingredients": [
+          "Jasmine tea",
+          "Water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "peach-black-tea",
+      "category": "non-coffee",
+      "name": "Peach Black Tea",
+      "price_cents": 12500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Black tea with peach",
+        "ingredients": [
+          "Black tea",
+          "Peach",
+          "Water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "calamansi-sparkler",
+      "category": "non-coffee",
+      "name": "Calamansi Sparkler",
+      "price_cents": 11500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Sparkling calamansi and citrus peel",
+        "ingredients": [
+          "Calamansi",
+          "Sparkling water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "yuzu-soda",
+      "category": "non-coffee",
+      "name": "Yuzu Soda",
+      "price_cents": 13500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Sparkling yuzu citrus",
+        "ingredients": [
+          "Yuzu",
+          "Sparkling water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "lychee-rose-soda",
+      "category": "non-coffee",
+      "name": "Lychee Rose Soda",
+      "price_cents": 13500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Lychee and rose in sparkling water",
+        "ingredients": [
+          "Lychee",
+          "Rose",
+          "Sparkling water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "strawberry-lemonade",
+      "category": "non-coffee",
+      "name": "Strawberry Lemonade",
+      "price_cents": 13000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Lemonade with strawberry purée",
+        "ingredients": [
+          "Strawberry",
+          "Lemon",
+          "Water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pineapple-ginger-spritz",
+      "category": "non-coffee",
+      "name": "Pineapple Ginger Spritz",
+      "price_cents": 13500,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Pineapple and ginger with sparkling water",
+        "ingredients": [
+          "Pineapple",
+          "Ginger",
+          "Sparkling water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "cucumber-mint-cooler",
+      "category": "non-coffee",
+      "name": "Cucumber Mint Cooler",
+      "price_cents": 12000,
+      "groups": [
+        "size",
+        "ice",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Cucumber and mint over ice",
+        "ingredients": [
+          "Cucumber",
+          "Mint",
+          "Water"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "vanilla-cream-frappe",
+      "category": "frappes",
+      "name": "Vanilla Cream Frappé",
+      "price_cents": 14500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended vanilla and cream",
+        "ingredients": [
+          "Vanilla",
+          "Whole milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "dark-chocolate-frappe",
+      "category": "frappes",
+      "name": "Dark Chocolate Frappé",
+      "price_cents": 15500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended dark chocolate with cream",
+        "ingredients": [
+          "Dark chocolate",
+          "Whole milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "cookie-crumble-frappe",
+      "category": "frappes",
+      "name": "Cookie Crumble Frappé",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended vanilla cream and cookie crumbs",
+        "ingredients": [
+          "Vanilla",
+          "Whole milk",
+          "Cookie crumbs"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "salted-caramel-frappe",
+      "category": "frappes",
+      "name": "Salted Caramel Frappé",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended salted caramel cream",
+        "ingredients": [
+          "Salted caramel",
+          "Whole milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "coffee-jelly-frappe",
+      "category": "frappes",
+      "name": "Coffee Jelly Frappé",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended coffee with coffee jelly",
+        "ingredients": [
+          "Coffee",
+          "Coffee jelly",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "mocha-espresso-frappe",
+      "category": "frappes",
+      "name": "Mocha Espresso Frappé",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended espresso and dark cacao",
+        "ingredients": [
+          "Espresso",
+          "Cacao",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "coconut-coffee-frappe",
+      "category": "frappes",
+      "name": "Coconut Coffee Frappé",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended coffee with coconut milk",
+        "ingredients": [
+          "Coffee",
+          "Coconut milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "strawberry-cream-frappe",
+      "category": "frappes",
+      "name": "Strawberry Cream Frappé",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended strawberries and cream",
+        "ingredients": [
+          "Strawberry",
+          "Whole milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "mango-coconut-frappe",
+      "category": "frappes",
+      "name": "Mango Coconut Frappé",
+      "price_cents": 16500,
+      "groups": [
+        "size",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended mango and coconut milk",
+        "ingredients": [
+          "Mango",
+          "Coconut milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "blueberry-yogurt-frappe",
+      "category": "frappes",
+      "name": "Blueberry Yogurt Frappé",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended blueberries and yogurt",
+        "ingredients": [
+          "Blueberry",
+          "Yogurt"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pistachio-cream-frappe",
+      "category": "frappes",
+      "name": "Pistachio Cream Frappé",
+      "price_cents": 18000,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended pistachio with cream",
+        "ingredients": [
+          "Pistachio",
+          "Whole milk",
+          "Cream"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-vanilla-frappe",
+      "category": "frappes",
+      "name": "Matcha Vanilla Frappé",
+      "price_cents": 17000,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended matcha and vanilla cream",
+        "ingredients": [
+          "Matcha",
+          "Vanilla",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pandan-coconut-frappe",
+      "category": "frappes",
+      "name": "Pandan Coconut Frappé",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "sweetness"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended pandan and coconut milk",
+        "ingredients": [
+          "Pandan",
+          "Coconut milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "banana-cacao-frappe",
+      "category": "frappes",
+      "name": "Banana Cacao Frappé",
+      "price_cents": 16000,
+      "groups": [
+        "size",
+        "milk",
+        "sweetness",
+        "toppings"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Blended banana and cacao",
+        "ingredients": [
+          "Banana",
+          "Cacao",
+          "Whole milk"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "ham-cheese-croissant",
+      "category": "bakehouse",
+      "name": "Ham & Cheese Croissant",
+      "price_cents": 16500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Laminated pastry with ham and cheese",
+        "ingredients": [
+          "Croissant dough",
+          "Ham",
+          "Cheese"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "mushroom-cheese-croissant",
+      "category": "bakehouse",
+      "name": "Mushroom & Cheese Croissant",
+      "price_cents": 16000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Laminated pastry with mushrooms and cheese",
+        "ingredients": [
+          "Croissant dough",
+          "Mushrooms",
+          "Cheese"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "ube-croissant",
+      "category": "bakehouse",
+      "name": "Ube Croissant",
+      "price_cents": 15000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Butter croissant with ube filling",
+        "ingredients": [
+          "Croissant dough",
+          "Ube"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "lemon-custard-danish",
+      "category": "bakehouse",
+      "name": "Lemon Custard Danish",
+      "price_cents": 13500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Laminated Danish with lemon custard",
+        "ingredients": [
+          "Danish dough",
+          "Lemon",
+          "Custard"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "apple-crumble-danish",
+      "category": "bakehouse",
+      "name": "Apple Crumble Danish",
+      "price_cents": 14000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Laminated Danish with apple and crumble",
+        "ingredients": [
+          "Danish dough",
+          "Apple",
+          "Crumble"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "spinach-cheese-danish",
+      "category": "bakehouse",
+      "name": "Spinach & Cheese Danish",
+      "price_cents": 14500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Savory spinach and cheese Danish",
+        "ingredients": [
+          "Danish dough",
+          "Spinach",
+          "Cheese"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "chocolate-hazelnut-babka",
+      "category": "bakehouse",
+      "name": "Chocolate Hazelnut Babka Slice",
+      "price_cents": 12500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Swirled brioche with chocolate and hazelnut",
+        "ingredients": [
+          "Brioche dough",
+          "Chocolate",
+          "Hazelnut"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "ube-cheese-pandesal",
+      "category": "bakehouse",
+      "name": "Ube Cheese Pandesal",
+      "price_cents": 7500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Ube bread roll with cheese",
+        "ingredients": [
+          "Wheat dough",
+          "Ube",
+          "Cheese"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "brioche-ensaymada",
+      "category": "bakehouse",
+      "name": "Brioche Ensaymada",
+      "price_cents": 11000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Soft brioche with butter and cheese",
+        "ingredients": [
+          "Brioche dough",
+          "Butter",
+          "Cheese"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pandan-coconut-bun",
+      "category": "bakehouse",
+      "name": "Pandan Coconut Bun",
+      "price_cents": 9500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Pandan bread with coconut filling",
+        "ingredients": [
+          "Wheat dough",
+          "Pandan",
+          "Coconut"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "chocolate-banana-loaf",
+      "category": "bakehouse",
+      "name": "Chocolate Banana Loaf Slice",
+      "price_cents": 11500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Banana loaf with dark chocolate",
+        "ingredients": [
+          "Banana",
+          "Dark chocolate",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "lemon-poppy-loaf",
+      "category": "bakehouse",
+      "name": "Lemon Poppy Seed Loaf Slice",
+      "price_cents": 11500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Lemon loaf with poppy seeds",
+        "ingredients": [
+          "Lemon",
+          "Poppy seeds",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "vanilla-madeleines",
+      "category": "bakehouse",
+      "name": "Vanilla Madeleines",
+      "price_cents": 10000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Shell-shaped vanilla sponge cakes",
+        "ingredients": [
+          "Vanilla",
+          "Butter",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "brown-butter-financier",
+      "category": "bakehouse",
+      "name": "Brown Butter Financier",
+      "price_cents": 9500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Almond cake with browned butter",
+        "ingredients": [
+          "Almond flour",
+          "Brown butter",
+          "Eggs"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "dark-cacao-brownie",
+      "category": "bakehouse",
+      "name": "Dark Cacao Brownie",
+      "price_cents": 10500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Dark cacao brownie square",
+        "ingredients": [
+          "Cacao",
+          "Butter",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "muscovado-blondie",
+      "category": "bakehouse",
+      "name": "Muscovado Blondie",
+      "price_cents": 10500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Muscovado and brown butter bar",
+        "ingredients": [
+          "Muscovado",
+          "Brown butter",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "oatmeal-raisin-cookie",
+      "category": "bakehouse",
+      "name": "Oatmeal Raisin Cookie",
+      "price_cents": 8500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Oat cookie with raisins and cinnamon",
+        "ingredients": [
+          "Oats",
+          "Raisins",
+          "Cinnamon"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "matcha-shortbread",
+      "category": "bakehouse",
+      "name": "Matcha Shortbread",
+      "price_cents": 8500,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Buttery matcha shortbread",
+        "ingredients": [
+          "Matcha",
+          "Butter",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "peanut-butter-cookie",
+      "category": "bakehouse",
+      "name": "Peanut Butter Cookie",
+      "price_cents": 9000,
+      "groups": [
+        "serving"
+      ],
+      "draft": true,
+      "presentation": {
+        "description": "Tender peanut butter cookie",
+        "ingredients": [
+          "Peanut butter",
+          "Butter",
+          "Wheat flour"
+        ],
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "lemon-meringue-tart",
+      "category": "bakehouse",
+      "name": "Lemon Meringue Tart",
+      "price_cents": 14500,
+      "groups": [],
+      "draft": true,
+      "presentation": {
+        "description": "Lemon curd and meringue in a tart shell",
+        "ingredients": [
+          "Lemon curd",
+          "Meringue",
+          "Tart shell"
+        ],
+        "chilled": true,
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "dark-chocolate-tart",
+      "category": "bakehouse",
+      "name": "Dark Chocolate Tart",
+      "price_cents": 15500,
+      "groups": [],
+      "draft": true,
+      "presentation": {
+        "description": "Dark chocolate ganache in a tart shell",
+        "ingredients": [
+          "Dark chocolate",
+          "Cream",
+          "Tart shell"
+        ],
+        "chilled": true,
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "mango-cheesecake",
+      "category": "bakehouse",
+      "name": "Mango Cheesecake",
+      "price_cents": 17500,
+      "groups": [],
+      "draft": true,
+      "presentation": {
+        "description": "Chilled cheesecake with mango",
+        "ingredients": [
+          "Cream cheese",
+          "Mango",
+          "Biscuit crumb"
+        ],
+        "chilled": true,
+        "draft": true
+      }
+    },
+    {
+      "product_slug": "pandan-tres-leches",
+      "category": "bakehouse",
+      "name": "Pandan Tres Leches Slice",
+      "price_cents": 17000,
+      "groups": [],
+      "draft": true,
+      "presentation": {
+        "description": "Pandan sponge soaked in three milks",
+        "ingredients": [
+          "Pandan sponge",
+          "Milk",
+          "Condensed milk",
+          "Evaporated milk"
+        ],
+        "chilled": true,
+        "draft": true
+      }
+    }
+  ]
+}

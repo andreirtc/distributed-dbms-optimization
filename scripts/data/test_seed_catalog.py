@@ -23,7 +23,6 @@ class TestSeedCatalog(unittest.TestCase):
         self.assertEqual(len({p["position"] for p in products}), 120)
 
         by_slug = {p["product_slug"]: p for p in products}
-        # Spot-check our running example items and centavo conversion
         latte = by_slug["cafe-latte"]
         self.assertEqual(latte["category"], "coffee")
         self.assertEqual(latte["price_cents"], 12500)
@@ -61,11 +60,41 @@ class TestSeedCatalog(unittest.TestCase):
         self.assertTrue(new_positions.isdisjoint(sample_positions))
         self.assertTrue({p["product_slug"] for p in new_products}.isdisjoint(sample_slugs))
 
-    def test_localhost_guardrail(self) -> None:
-        seed_catalog.ensure_safe_host("postgresql://u:p@127.0.0.1:5432/coffee_db", allow_remote=False)
+    def test_normalize_dsn_handles_pg_env_and_sqlalchemy_prefix(self) -> None:
+        self.assertEqual(seed_catalog.normalize_dsn(None), "")
+        self.assertEqual(seed_catalog.normalize_dsn(""), "")
+        self.assertEqual(
+            seed_catalog.normalize_dsn("postgresql+psycopg://u:p@127.0.0.1:5432/coffee_db"),
+            "postgresql://u:p@127.0.0.1:5432/coffee_db",
+        )
+        self.assertEqual(
+            seed_catalog.normalize_dsn("postgres+psycopg://u:p@localhost/coffee_db"),
+            "postgresql://u:p@localhost/coffee_db",
+        )
+
+    def test_validate_server_target_guards_remote_and_replicas(self) -> None:
+        seed_catalog.validate_server_target(None, "off", False, 0, allow_remote=False)
+        seed_catalog.validate_server_target("127.0.0.1/32", "off", False, 0, allow_remote=False)
+        seed_catalog.validate_server_target("::1/128", "off", False, 0, allow_remote=False)
         with self.assertRaises(RuntimeError):
-            seed_catalog.ensure_safe_host("postgresql://u:p@192.168.1.20:5432/coffee_db", allow_remote=False)
-        seed_catalog.ensure_safe_host("postgresql://u:p@192.168.1.20:5432/coffee_db", allow_remote=True)
+            seed_catalog.validate_server_target("192.168.1.20/32", "off", False, 0, allow_remote=False)
+        seed_catalog.validate_server_target("192.168.1.20/32", "off", False, 0, allow_remote=True)
+
+        # Always refuse read-only, physical standby, or logical subscriber
+        with self.assertRaises(RuntimeError):
+            seed_catalog.validate_server_target("127.0.0.1/32", "on", False, 0, allow_remote=True)
+        with self.assertRaises(RuntimeError):
+            seed_catalog.validate_server_target("127.0.0.1/32", "off", True, 0, allow_remote=True)
+        with self.assertRaises(RuntimeError):
+            seed_catalog.validate_server_target("127.0.0.1/32", "off", False, 2, allow_remote=True)
+
+    def test_existing_drift_warning(self) -> None:
+        existing = {"spanish": ("Old Spanish Name", "coffee", 11000)}
+        fixture = [{"product_slug": "spanish", "name": "Spanish Condensed Latte", "category": "coffee", "price_cents": 11500}]
+        warnings = seed_catalog.find_existing_drift(existing, fixture)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("spanish", warnings[0])
+        self.assertIn("price_cents", warnings[0])
 
 
 if __name__ == "__main__":

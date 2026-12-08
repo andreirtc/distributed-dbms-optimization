@@ -5,44 +5,103 @@ Seeds either the 29 flagship items (`--catalog 29`) or the full 120-product cata
 Option B schema (`schema/models.py`, Revision 20261207_0001).
 
 Safe to run on a fresh migrated database OR one already seeded with
-`schema/fixtures/sample_pickup_seed.sql`: existing product slugs and branch stock
-counts are preserved, and newly added products automatically avoid `products.position`
-collisions.
+`schema/fixtures/sample_pickup_seed.sql`:
+  - Accepts `PG*` env vars, standard `postgresql://`, or SQLAlchemy `postgresql+psycopg://` URLs
+  - Verifies loopback target via `inet_server_addr()` and ALWAYS refuses read-only / replica targets
+  - Acquires `LOCK TABLE products IN SHARE ROW EXCLUSIVE MODE` before assigning new positions
+  - Preserves existing product slugs & branch stock counts, warning if an existing row differs
 """
 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 
 DEFAULT_CATALOG_PATH = Path(__file__).resolve().parent / "catalog_120.json"
 VALID_CATEGORIES = {"coffee", "matcha-series", "non-coffee", "frappes", "bakehouse"}
 
 
-def ensure_safe_host(dsn: str | None, allow_remote: bool) -> None:
-    """Enforce localhost-only connections during Gates 1-3 unless explicitly overridden."""
-    if allow_remote:
-        return
-    host = None
-    if dsn:
-        if "://" in dsn:
-            host = urlparse(dsn).hostname
-        else:
-            for part in dsn.split():
-                if part.startswith("host="):
-                    host = part.split("=", 1)[1].strip("'\"")
-    else:
-        host = os.environ.get("PGHOST", "127.0.0.1")
-    allowed = {"localhost", "127.0.0.1", "::1", "", None}
-    if host not in allowed and not str(host).startswith("/"):
+def normalize_dsn(raw_dsn: str | None) -> str:
+    """Normalize optional DSN for psycopg: default None -> '' and strip SQLAlchemy +psycopg."""
+    if not raw_dsn or not raw_dsn.strip():
+        return ""
+    dsn = raw_dsn.strip()
+    for prefix in ("postgresql+psycopg://", "postgres+psycopg://"):
+        if dsn.startswith(prefix):
+            return "postgresql://" + dsn[len(prefix):]
+    return dsn
+
+
+def validate_server_target(
+    server_addr: str | None,
+    read_only: str,
+    in_recovery: bool,
+    subscription_count: int,
+    allow_remote: bool,
+) -> None:
+    """Reject non-loopback hosts (unless allowed) and ALWAYS refuse read-only/replica targets."""
+    if read_only.lower() == "on":
         raise RuntimeError(
-            f"Refusing remote host '{host}' without --allow-remote (Gates 1-3 localhost guardrail)."
+            "Refusing to write: target PostgreSQL session has default_transaction_read_only = on."
         )
+    if in_recovery:
+        raise RuntimeError("Refusing to write: target PostgreSQL server is a physical standby (in recovery).")
+    if subscription_count > 0:
+        raise RuntimeError(
+            "Refusing to write: target PostgreSQL database is a logical replication subscriber "
+            f"(pg_subscription count = {subscription_count}). Direct writes on replicas break replication."
+        )
+    if not allow_remote and server_addr is not None:
+        addr = ipaddress.ip_address(server_addr.split("/", 1)[0])
+        if not addr.is_loopback:
+            raise RuntimeError(
+                f"Refusing remote server address '{server_addr}' without --allow-remote "
+                "(Gates 1-3 localhost guardrail)."
+            )
+
+
+def verify_live_connection(conn: Any, allow_remote: bool) -> None:
+    """Query PostgreSQL server identity and replica state BEFORE issuing any write."""
+    with conn.cursor() as cur:
+        server_addr, read_only, in_recovery = cur.execute(
+            "SELECT inet_server_addr()::text, current_setting('default_transaction_read_only'), pg_is_in_recovery()"
+        ).fetchone()
+        can_read_pg_sub = cur.execute(
+            "SELECT has_table_privilege('pg_catalog.pg_subscription', 'SELECT')"
+        ).fetchone()[0]
+        if can_read_pg_sub:
+            sub_count = int(cur.execute("SELECT count(*) FROM pg_subscription").fetchone()[0])
+        else:
+            sub_count = int(cur.execute("SELECT count(*) FROM pg_stat_subscription").fetchone()[0])
+    validate_server_target(server_addr, read_only, bool(in_recovery), sub_count, allow_remote)
+
+
+def find_existing_drift(
+    existing_by_slug: dict[str, tuple[str, str, int]],
+    fixture_products: list[dict[str, Any]],
+) -> list[str]:
+    """Return human-readable warnings when a preserved DB product differs from the fixture."""
+    warnings: list[str] = []
+    for item in fixture_products:
+        slug = item["product_slug"]
+        if slug not in existing_by_slug:
+            continue
+        db_name, db_cat, db_price = existing_by_slug[slug]
+        diffs: list[str] = []
+        if db_name != item["name"]:
+            diffs.append(f"name DB={db_name!r} vs fixture={item['name']!r}")
+        if db_cat != item["category"]:
+            diffs.append(f"category DB={db_cat!r} vs fixture={item['category']!r}")
+        if int(db_price) != int(item["price_cents"]):
+            diffs.append(f"price_cents DB={db_price} vs fixture={item['price_cents']}")
+        if diffs:
+            warnings.append(f"Preserved existing product '{slug}' differs from fixture: {', '.join(diffs)}")
+    return warnings
 
 
 def load_catalog_rows(
@@ -131,15 +190,33 @@ def seed_postgres(args: argparse.Namespace) -> None:
     import psycopg
     from psycopg.types.json import Jsonb
 
-    dsn = args.dsn or os.environ.get("DATABASE_URL") or os.environ.get("MIGRATION_DATABASE_URL")
-    ensure_safe_host(dsn, args.allow_remote)
+    dsn = normalize_dsn(
+        args.dsn or os.environ.get("DATABASE_URL") or os.environ.get("MIGRATION_DATABASE_URL")
+    )
 
     with psycopg.connect(dsn) as conn:
+        verify_live_connection(conn, args.allow_remote)
+
         with conn.transaction():
             with conn.cursor() as cur:
-                existing_rows = cur.execute("SELECT product_slug, position FROM products").fetchall()
+                # Serialize concurrent catalog inserts so assigned positions never race on UNIQUE (position).
+                cur.execute("LOCK TABLE products IN SHARE ROW EXCLUSIVE MODE")
+
+                existing_rows = cur.execute(
+                    "SELECT product_slug, position, name, category, price_cents FROM products"
+                ).fetchall()
                 existing_slugs = {r[0] for r in existing_rows}
                 occupied_positions = {int(r[1]) for r in existing_rows}
+                existing_by_slug = {r[0]: (r[2], r[3], int(r[4])) for r in existing_rows}
+
+                raw_fixture = json.loads(Path(args.catalog_file).read_text(encoding="utf-8"))
+                selected_fixture = (
+                    [p for p in raw_fixture["products"] if not p.get("draft")]
+                    if args.catalog == "29"
+                    else raw_fixture["products"]
+                )
+                for warning in find_existing_drift(existing_by_slug, selected_fixture):
+                    print(f"WARNING: {warning}")
 
                 branches, new_products = load_catalog_rows(
                     Path(args.catalog_file),

@@ -19,12 +19,13 @@ class TestSyntheticOrderGenerator(unittest.TestCase):
         ]
         self.product_map = {p.slug: p for p in self.products}
 
-    def test_determinism_same_seed_same_rows(self) -> None:
+    def test_determinism_independent_of_product_input_order(self) -> None:
         users_a = list(gen.iter_synthetic_users(20, 20261208, self.as_of, 180))
         users_b = list(gen.iter_synthetic_users(20, 20261208, self.as_of, 180))
         self.assertEqual(users_a, users_b)
 
         uids = [u[0] for u in users_a]
+        # Reverse product and branch order to prove sorting by slug/code keeps output byte-identical.
         batches_a = list(
             gen.iter_order_batches(
                 100, uids, list(gen.SAMPLE_BRANCHES), self.products, 20261208, self.as_of, 180, 0.25, 40, gen.ANA_DEMO_USER_ID
@@ -32,10 +33,43 @@ class TestSyntheticOrderGenerator(unittest.TestCase):
         )
         batches_b = list(
             gen.iter_order_batches(
-                100, uids, list(gen.SAMPLE_BRANCHES), self.products, 20261208, self.as_of, 180, 0.25, 40, gen.ANA_DEMO_USER_ID
+                100,
+                uids,
+                list(reversed(gen.SAMPLE_BRANCHES)),
+                list(reversed(self.products)),
+                20261208,
+                self.as_of,
+                180,
+                0.25,
+                40,
+                gen.ANA_DEMO_USER_ID,
             )
         )
         self.assertEqual(batches_a, batches_b)
+
+    def test_pinned_ana_user_does_not_shift_other_orders_rng(self) -> None:
+        uids = [u[0] for u in gen.iter_synthetic_users(30, 20261208, self.as_of, 180)]
+        with_ana = [
+            row
+            for ob, _ in gen.iter_order_batches(
+                250, uids, list(gen.SAMPLE_BRANCHES), self.products, 20261208, self.as_of, 180, 0.25, 250, gen.ANA_DEMO_USER_ID
+            )
+            for row in ob
+        ]
+        without_ana = [
+            row
+            for ob, _ in gen.iter_order_batches(
+                250, uids, list(gen.SAMPLE_BRANCHES), self.products, 20261208, self.as_of, 180, 0.25, 250, None
+            )
+            for row in ob
+        ]
+        # Every order except the pinned idx % 200 == 0 slot must be 100% identical!
+        for idx, (row_a, row_b) in enumerate(zip(with_ana, without_ana), start=1):
+            if idx % 200 == 0 and row_a[2] is not None:
+                self.assertEqual(row_a[2], gen.ANA_DEMO_USER_ID)
+                self.assertEqual(row_a[6], row_b[6])  # same total_cents
+            else:
+                self.assertEqual(row_a, row_b)
 
     def test_all_option_b_constraints_and_integrity_rules(self) -> None:
         users = list(gen.iter_synthetic_users(30, 20261208, self.as_of, 180))
@@ -106,12 +140,38 @@ class TestSyntheticOrderGenerator(unittest.TestCase):
         self.assertGreater(guest_count, 0)
         self.assertGreater(ana_count, 0)
 
-    def test_localhost_guardrail_blocks_remote_hosts(self) -> None:
-        gen.ensure_safe_host("postgresql://user:pass@127.0.0.1:5432/coffee_db", allow_remote=False)
-        gen.ensure_safe_host("postgresql://user:pass@localhost:5432/coffee_db", allow_remote=False)
+    def test_normalize_dsn_handles_pg_env_and_sqlalchemy_prefix(self) -> None:
+        self.assertEqual(gen.normalize_dsn(None), "")
+        self.assertEqual(gen.normalize_dsn("   "), "")
+        self.assertEqual(
+            gen.normalize_dsn("postgresql+psycopg://u:p@127.0.0.1:5432/coffee_db"),
+            "postgresql://u:p@127.0.0.1:5432/coffee_db",
+        )
+        self.assertEqual(
+            gen.normalize_dsn("postgres+psycopg://u:p@localhost/coffee_db"),
+            "postgresql://u:p@localhost/coffee_db",
+        )
+        self.assertEqual(gen.normalize_dsn("host=127.0.0.1 dbname=coffee_db"), "host=127.0.0.1 dbname=coffee_db")
+
+    def test_validate_server_target_guards_remote_and_replicas(self) -> None:
+        # Allowed: Unix socket (None) and IPv4/IPv6 loopback on Primary
+        gen.validate_server_target(None, "off", False, 0, allow_remote=False)
+        gen.validate_server_target("127.0.0.1/32", "off", False, 0, allow_remote=False)
+        gen.validate_server_target("::1/128", "off", False, 0, allow_remote=False)
+
+        # Blocked without --allow-remote: remote LAN IP
         with self.assertRaises(RuntimeError):
-            gen.ensure_safe_host("postgresql://user:pass@192.168.1.50:5432/coffee_db", allow_remote=False)
-        gen.ensure_safe_host("postgresql://user:pass@192.168.1.50:5432/coffee_db", allow_remote=True)
+            gen.validate_server_target("192.168.1.50/32", "off", False, 0, allow_remote=False)
+        # Allowed with --allow-remote when Primary
+        gen.validate_server_target("192.168.1.50/32", "off", False, 0, allow_remote=True)
+
+        # ALWAYS blocked (even with --allow-remote): read-only, standby recovery, or logical subscriber!
+        with self.assertRaises(RuntimeError):
+            gen.validate_server_target("127.0.0.1/32", "on", False, 0, allow_remote=True)
+        with self.assertRaises(RuntimeError):
+            gen.validate_server_target("127.0.0.1/32", "off", True, 0, allow_remote=True)
+        with self.assertRaises(RuntimeError):
+            gen.validate_server_target("127.0.0.1/32", "off", False, 1, allow_remote=True)
 
 
 if __name__ == "__main__":

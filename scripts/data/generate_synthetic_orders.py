@@ -2,8 +2,10 @@
 
 Targets the merged Option B 7-table schema (`schema/models.py`, Revision 20261207_0001):
   - Parent-before-child staged loading: `users` -> `pickup_orders` -> `order_items`
-  - Reads live `branches` and `products` (including `options_json`) from PostgreSQL
-  - Fixed-seed UUIDv5 IDs + temp-table COPY -> ON CONFLICT DO NOTHING (restartable/idempotent)
+  - Reads live `branches` and `products` (sorted by `product_slug` for cross-laptop determinism)
+  - Fixed-seed UUIDv5 IDs + session temp-table COPY -> `ON CONFLICT DO NOTHING RETURNING order_id`
+    so reruns never append extra lines to already-saved orders even if the catalog grew
+  - Verifies loopback target (`inet_server_addr()`) and refuses read-only / logical replica targets
   - Never writes large CSVs to disk; run large stages on Windows 3 (Michell), not Chromebook.
 """
 
@@ -13,12 +15,12 @@ import argparse
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import hashlib
+import ipaddress
 import json
 import os
 import random
 import time
 from typing import Any, Iterator
-from urllib.parse import urlparse
 import uuid
 
 
@@ -40,19 +42,14 @@ LINE_COUNT_WEIGHTS = (0.42, 0.33, 0.16, 0.06, 0.03)  # 1..5 lines/order (~2.0 av
 QTY_WEIGHTS = (0.72, 0.19, 0.06, 0.02, 0.01)  # 1..5 qty/line
 
 # Minimal Option B catalog used only for --dry-run and unit tests (no DB required).
-SAMPLE_BRANCHES = ("sta-mesa", "valenzuela", "quezon-city")
+SAMPLE_BRANCHES = ("quezon-city", "sta-mesa", "valenzuela")
 SAMPLE_PRODUCTS: tuple[dict[str, Any], ...] = (
     {
-        "product_slug": "spanish",
-        "name": "Spanish Condensed Latte",
-        "price_cents": 11500,
+        "product_slug": "croissant",
+        "name": "Butter Croissant",
+        "price_cents": 9500,
         "options_json": {
-            "temperature": {"label": "Temperature", "multi": False, "values": [["Iced", 0], ["Hot", 0]]},
-            "size": {"label": "Cup size", "multi": False, "values": [["Regular 12 oz", 0], ["Upsize 16 oz", 2500]]},
-            "milk": {"label": "Milk choice", "multi": False, "values": [["Whole milk", 0], ["Oat milk", 2500]]},
-            "shots": {"label": "Espresso shots", "multi": False, "values": [["Standard", 0], ["Extra shot", 3500]]},
-            "ice": {"label": "Ice level", "multi": False, "values": [["Less ice", 0], ["Regular ice", 0]]},
-            "sweetness": {"label": "Sweetness", "multi": False, "values": [["50%", 0], ["100%", 0]]},
+            "serving": {"label": "Serving", "multi": False, "values": [["As served", 0], ["Warmed", 0]]},
         },
     },
     {
@@ -71,11 +68,16 @@ SAMPLE_PRODUCTS: tuple[dict[str, Any], ...] = (
         },
     },
     {
-        "product_slug": "croissant",
-        "name": "Butter Croissant",
-        "price_cents": 9500,
+        "product_slug": "spanish",
+        "name": "Spanish Condensed Latte",
+        "price_cents": 11500,
         "options_json": {
-            "serving": {"label": "Serving", "multi": False, "values": [["As served", 0], ["Warmed", 0]]},
+            "temperature": {"label": "Temperature", "multi": False, "values": [["Iced", 0], ["Hot", 0]]},
+            "size": {"label": "Cup size", "multi": False, "values": [["Regular 12 oz", 0], ["Upsize 16 oz", 2500]]},
+            "milk": {"label": "Milk choice", "multi": False, "values": [["Whole milk", 0], ["Oat milk", 2500]]},
+            "shots": {"label": "Espresso shots", "multi": False, "values": [["Standard", 0], ["Extra shot", 3500]]},
+            "ice": {"label": "Ice level", "multi": False, "values": [["Less ice", 0], ["Regular ice", 0]]},
+            "sweetness": {"label": "Sweetness", "multi": False, "values": [["50%", 0], ["100%", 0]]},
         },
     },
     {
@@ -113,25 +115,59 @@ def synthetic_hash(tag: str) -> str:
     return hashlib.sha256(tag.encode("utf-8")).hexdigest()
 
 
-def ensure_safe_host(dsn: str | None, allow_remote: bool) -> None:
-    """Enforce localhost-only connections during Gates 1-3 unless explicitly overridden."""
-    if allow_remote:
-        return
-    host = None
-    if dsn:
-        if "://" in dsn:
-            host = urlparse(dsn).hostname
-        else:
-            for part in dsn.split():
-                if part.startswith("host="):
-                    host = part.split("=", 1)[1].strip("'\"")
-    else:
-        host = os.environ.get("PGHOST", "127.0.0.1")
-    allowed = {"localhost", "127.0.0.1", "::1", "", None}
-    if host not in allowed and not str(host).startswith("/"):
+def normalize_dsn(raw_dsn: str | None) -> str:
+    """Normalize optional DSN for psycopg: default None -> '' and strip SQLAlchemy +psycopg."""
+    if not raw_dsn or not raw_dsn.strip():
+        return ""
+    dsn = raw_dsn.strip()
+    for prefix in ("postgresql+psycopg://", "postgres+psycopg://"):
+        if dsn.startswith(prefix):
+            return "postgresql://" + dsn[len(prefix):]
+    return dsn
+
+
+def validate_server_target(
+    server_addr: str | None,
+    read_only: str,
+    in_recovery: bool,
+    subscription_count: int,
+    allow_remote: bool,
+) -> None:
+    """Reject non-loopback hosts (unless allowed) and ALWAYS refuse read-only/replica targets."""
+    if read_only.lower() == "on":
         raise RuntimeError(
-            f"Refusing remote host '{host}' without --allow-remote (Gates 1-3 localhost guardrail)."
+            "Refusing to write: target PostgreSQL session has default_transaction_read_only = on."
         )
+    if in_recovery:
+        raise RuntimeError("Refusing to write: target PostgreSQL server is a physical standby (in recovery).")
+    if subscription_count > 0:
+        raise RuntimeError(
+            "Refusing to write: target PostgreSQL database is a logical replication subscriber "
+            f"(pg_subscription count = {subscription_count}). Direct writes on replicas break replication."
+        )
+    if not allow_remote and server_addr is not None:
+        addr = ipaddress.ip_address(server_addr.split("/", 1)[0])
+        if not addr.is_loopback:
+            raise RuntimeError(
+                f"Refusing remote server address '{server_addr}' without --allow-remote "
+                "(Gates 1-3 localhost guardrail)."
+            )
+
+
+def verify_live_connection(conn: Any, allow_remote: bool) -> None:
+    """Query PostgreSQL server identity and replica state BEFORE issuing any write."""
+    with conn.cursor() as cur:
+        server_addr, read_only, in_recovery = cur.execute(
+            "SELECT inet_server_addr()::text, current_setting('default_transaction_read_only'), pg_is_in_recovery()"
+        ).fetchone()
+        can_read_pg_sub = cur.execute(
+            "SELECT has_table_privilege('pg_catalog.pg_subscription', 'SELECT')"
+        ).fetchone()[0]
+        if can_read_pg_sub:
+            sub_count = int(cur.execute("SELECT count(*) FROM pg_subscription").fetchone()[0])
+        else:
+            sub_count = int(cur.execute("SELECT count(*) FROM pg_stat_subscription").fetchone()[0])
+    validate_server_target(server_addr, read_only, bool(in_recovery), sub_count, allow_remote)
 
 
 def pick_options(rng: random.Random, options_json: dict[str, Any]) -> tuple[dict[str, Any], int]:
@@ -148,11 +184,12 @@ def pick_options(rng: random.Random, options_json: dict[str, Any]) -> tuple[dict
             surcharge_cents += int(extra)
             is_hot = label == "Hot"
 
-    for group_code, group in options_json.items():
+    for group_code in sorted(options_json.keys()):
         if group_code == "temperature":
             continue
         if is_hot and group_code == "ice":
             continue  # Satisfies verify_integrity.sql hot_drink_with_ice_option check.
+        group = options_json[group_code]
         values = group.get("values") or []
         if not values:
             continue
@@ -205,36 +242,41 @@ def iter_order_batches(
     start = as_of - timedelta(days=span_days)
     span_seconds = max(1, int((as_of - start).total_seconds()))
 
-    b_weights = [BRANCH_WEIGHTS.get(code, 1.0 / len(branches)) for code in branches]
-    # Mild Zipf popularity skew so top menu items dominate sales reports realistically.
-    p_weights = [1.0 / ((i + 1) ** 0.65) for i in range(len(products))]
+    # Sort deterministically by code/slug so popularity weights never depend on DB `position`.
+    sorted_branches = sorted(branches)
+    sorted_products = sorted(products, key=lambda p: p.slug)
+    b_weights = [BRANCH_WEIGHTS.get(code, 1.0 / len(sorted_branches)) for code in sorted_branches]
+    p_weights = [1.0 / ((i + 1) ** 0.65) for i in range(len(sorted_products))]
 
     orders_batch: list[tuple[Any, ...]] = []
     items_batch: list[tuple[Any, ...]] = []
 
     for idx in range(1, num_orders + 1):
         order_id = deterministic_uuid(seed, "order", idx)
-        branch_code = rng.choices(branches, weights=b_weights, k=1)[0]
+        branch_code = rng.choices(sorted_branches, weights=b_weights, k=1)[0]
         created_at = start + timedelta(seconds=rng.randint(0, span_seconds))
         slot_mins = rng.choices(SLOT_MINUTES, weights=SLOT_WEIGHTS, k=1)[0]
         pickup_at = created_at + timedelta(minutes=slot_mins)
 
-        is_guest = (not user_ids and pinned_user_id is None) or (rng.random() < guest_rate)
+        # Draw guest flag and synthetic user unconditionally so pinned_user_id never shifts RNG state.
+        guest_roll = rng.random()
+        sampled_user = rng.choice(user_ids) if user_ids else None
+        is_guest = (sampled_user is None and pinned_user_id is None) or (guest_roll < guest_rate)
         if is_guest:
             user_id = None
             guest_token_hash = synthetic_hash(f"guest:{seed}:{idx}")
-        elif pinned_user_id is not None and (not user_ids or idx % 200 == 0):
+        elif pinned_user_id is not None and (sampled_user is None or idx % 200 == 0):
             # Ensure JC's default target_user_id (Ana) gets realistic history across every stage.
             user_id = pinned_user_id
             guest_token_hash = None
         else:
-            user_id = rng.choice(user_ids)
+            user_id = sampled_user
             guest_token_hash = None
 
         line_count = rng.choices((1, 2, 3, 4, 5), weights=LINE_COUNT_WEIGHTS, k=1)[0]
         total_cents = 0
         for line_no in range(1, line_count + 1):
-            prod = rng.choices(products, weights=p_weights, k=1)[0]
+            prod = rng.choices(sorted_products, weights=p_weights, k=1)[0]
             qty = rng.choices((1, 2, 3, 4, 5), weights=QTY_WEIGHTS, k=1)[0]
             selected, extra_cents = pick_options(rng, prod.options_json)
             unit_price = prod.price_cents + extra_cents
@@ -277,35 +319,43 @@ def iter_order_batches(
 def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int, as_of: datetime) -> None:
     import psycopg
 
-    dsn = args.dsn or os.environ.get("DATABASE_URL") or os.environ.get("MIGRATION_DATABASE_URL")
-    ensure_safe_host(dsn, args.allow_remote)
+    dsn = normalize_dsn(
+        args.dsn or os.environ.get("DATABASE_URL") or os.environ.get("MIGRATION_DATABASE_URL")
+    )
 
     t0 = time.perf_counter()
     with psycopg.connect(dsn) as conn:
+        verify_live_connection(conn, args.allow_remote)
+
         with conn.cursor() as cur:
-            branches = [row[0] for row in cur.execute("SELECT branch_code FROM branches ORDER BY position")]
+            branches = [row[0] for row in cur.execute("SELECT branch_code FROM branches ORDER BY branch_code")]
             products = [
                 ProductSpec(row[0], row[1], int(row[2]), dict(row[3] or {}))
                 for row in cur.execute(
-                    "SELECT product_slug, name, price_cents, options_json FROM products ORDER BY position"
+                    "SELECT product_slug, name, price_cents, options_json FROM products ORDER BY product_slug"
                 )
             ]
             if not branches or not products:
                 raise RuntimeError(
                     "Database must have seeded `branches` and `products` before running bulk order generation "
-                    "(run `schema/fixtures/sample_pickup_seed.sql` or catalog seed first)."
+                    "(run `scripts/data/seed_catalog.py --catalog 120` first)."
                 )
             has_ana = (
                 cur.execute("SELECT 1 FROM users WHERE user_id = %s", (ANA_DEMO_USER_ID,)).fetchone()
                 is not None
             )
 
-        # 1. Parent table: users (streamed via TEMP table COPY -> ON CONFLICT DO NOTHING)
+        # Create reusable session temp tables once (avoids repeated DDL churn across batches).
+        with conn.transaction():
+            conn.execute("CREATE TEMP TABLE tmp_synth_users (LIKE users) ON COMMIT DELETE ROWS")
+            conn.execute("CREATE TEMP TABLE tmp_synth_orders (LIKE pickup_orders) ON COMMIT DELETE ROWS")
+            conn.execute("CREATE TEMP TABLE tmp_synth_items (LIKE order_items) ON COMMIT DELETE ROWS")
+
+        # 1. Parent table: users
         user_ids: list[uuid.UUID] = []
         users_inserted = 0
         with conn.transaction():
             with conn.cursor() as cur:
-                cur.execute("CREATE TEMP TABLE tmp_synth_users (LIKE users) ON COMMIT DROP")
                 with cur.copy(
                     "COPY tmp_synth_users (user_id, email, password_hash, full_name, is_synthetic, created_at) FROM STDIN"
                 ) as copy:
@@ -322,7 +372,7 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
                 )
                 users_inserted = cur.rowcount
 
-        # 2. Child tables: pickup_orders -> order_items in committed batches
+        # 2. Child tables: pickup_orders -> order_items (insert items ONLY for newly inserted orders!)
         orders_inserted = 0
         items_inserted = 0
         batch_num = 0
@@ -341,7 +391,6 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
             batch_num += 1
             with conn.transaction():
                 with conn.cursor() as cur:
-                    cur.execute("CREATE TEMP TABLE tmp_synth_orders (LIKE pickup_orders) ON COMMIT DROP")
                     with cur.copy(
                         """
                         COPY tmp_synth_orders (
@@ -352,22 +401,7 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
                     ) as copy:
                         for row in orders_batch:
                             copy.write_row(row)
-                    cur.execute(
-                        """
-                        INSERT INTO pickup_orders (
-                            order_id, request_hash, user_id, guest_receipt_token_hash,
-                            branch_code, pickup_at, total_cents, is_synthetic, created_at
-                        )
-                        SELECT
-                            order_id, request_hash, user_id, guest_receipt_token_hash,
-                            branch_code, pickup_at, total_cents, is_synthetic, created_at
-                        FROM tmp_synth_orders
-                        ON CONFLICT (order_id) DO NOTHING
-                        """
-                    )
-                    orders_inserted += cur.rowcount
 
-                    cur.execute("CREATE TEMP TABLE tmp_synth_items (LIKE order_items) ON COMMIT DROP")
                     with cur.copy(
                         """
                         COPY tmp_synth_items (
@@ -378,20 +412,40 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
                     ) as copy:
                         for row in items_batch:
                             copy.write_row(row)
-                    cur.execute(
+
+                    added_orders, added_items = cur.execute(
                         """
-                        INSERT INTO order_items (
-                            order_id, line_number, product_slug, product_name,
-                            quantity, unit_price_cents, selected_options
+                        WITH inserted_orders AS (
+                            INSERT INTO pickup_orders (
+                                order_id, request_hash, user_id, guest_receipt_token_hash,
+                                branch_code, pickup_at, total_cents, is_synthetic, created_at
+                            )
+                            SELECT
+                                order_id, request_hash, user_id, guest_receipt_token_hash,
+                                branch_code, pickup_at, total_cents, is_synthetic, created_at
+                            FROM tmp_synth_orders
+                            ON CONFLICT (order_id) DO NOTHING
+                            RETURNING order_id
+                        ),
+                        inserted_items AS (
+                            INSERT INTO order_items (
+                                order_id, line_number, product_slug, product_name,
+                                quantity, unit_price_cents, selected_options
+                            )
+                            SELECT
+                                i.order_id, i.line_number, i.product_slug, i.product_name,
+                                i.quantity, i.unit_price_cents, i.selected_options
+                            FROM tmp_synth_items AS i
+                            JOIN inserted_orders AS io ON io.order_id = i.order_id
+                            RETURNING 1
                         )
                         SELECT
-                            order_id, line_number, product_slug, product_name,
-                            quantity, unit_price_cents, selected_options
-                        FROM tmp_synth_items
-                        ON CONFLICT (order_id, line_number) DO NOTHING
+                            (SELECT count(*) FROM inserted_orders),
+                            (SELECT count(*) FROM inserted_items)
                         """
-                    )
-                    items_inserted += cur.rowcount
+                    ).fetchone()
+                    orders_inserted += int(added_orders)
+                    items_inserted += int(added_items)
 
             if batch_num % 10 == 0:
                 print(

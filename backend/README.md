@@ -1,0 +1,46 @@
+# Gate 2 backend on Windows 1
+
+Run from the repository root with Python 3.11+ and a local PostgreSQL 18 server. Use Michell’s approved [migration](../schema/README.md) and [catalog seeder](../scripts/data/README.md) to prepare `coffee_db`. The API uses the merged [Gate 1 contract](../site-docs/api-contract.md).
+
+## Install, build, and run
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe -B frontend\build.py
+.\.venv\Scripts\python.exe -B -m uvicorn backend.main:app --env-file .env --host 127.0.0.1 --port 8000
+```
+
+Reuse the existing virtual environment if it is already set up. Before running Uvicorn, create a local `.env` using [the template](../.env.example). Set `DATABASE_URL` to the least-privilege application role. Keep `MIGRATION_DATABASE_URL` and migration credentials in the administrator’s migration environment.
+
+The application role needs `CONNECT`, `USAGE` on the application schema, and `SELECT` on the seven Option B tables. Grant `INSERT` on `users`, `user_sessions`, `pickup_orders`, and `order_items`, column updates on `branch_stock.quantity` and `pickup_orders.total_cents`, and `DELETE` on `user_sessions`. Use the separate migration role to change tables and load the development seed.
+
+`STOREFRONT_ORIGIN` defaults to `http://127.0.0.1:8000`. Open that exact address for loopback development. Account and order requests outside loopback require HTTPS. Serve the storefront and the API on the same origin so the browser can send session cookies. The single-worker development server applies per-client in-memory limits to login and registration.
+
+## Verify in PowerShell
+
+```powershell
+curl.exe -i http://127.0.0.1:8000/health
+curl.exe -i http://127.0.0.1:8000/api/v1/health
+(Invoke-RestMethod http://127.0.0.1:8000/api/v1/catalog).products.Count
+```
+
+Expect HTTP `200` with `{"status":"ok"}` from each health check when PostgreSQL is up, and `120` catalog products with the full seed. `/health` works without a database. `/api/v1/health` returns `503` when the configured database is unavailable. Browse to `http://127.0.0.1:8000/` for the bundled storefront.
+
+## Run automated tests
+
+Provision a separate local database named `coffee_gate2_test` with the same migration, 120-item catalog, and application grants. Put its app URL in the ignored `.env.gate2-test` file under `GATE2_TEST_DATABASE_URL`, or set that variable in your test shell. These tests create test accounts and orders and exercise stock updates on that database.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-test.txt
+.\.venv\Scripts\python.exe -B -m unittest backend.test_api -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s frontend\tests -v
+```
+
+Look for passing account, receipt-ownership, retry, rollback, and concurrent checkout tests. Without the separate test URL, only the database-independent test runs and the PostgreSQL suite reports a skip.
+
+## Defense practice
+
+- **What prevents overselling?** PostgreSQL locks the branch’s product stock rows in sorted order. A competing checkout waits and then sees the quantity left by the committed order.
+- **What if the network cuts out during checkout?** PostgreSQL commits the order and stock together. The same authorized UUID and payload return the saved receipt on retry.
+- **Why save the option label and unit price?** The receipt must still show what was purchased if the menu changes later.

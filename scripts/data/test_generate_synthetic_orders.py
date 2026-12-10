@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import json
 import re
+import sys
+import types
 import unittest
+from unittest import mock
 
 import generate_synthetic_orders as gen
 
@@ -172,6 +175,144 @@ class TestSyntheticOrderGenerator(unittest.TestCase):
             gen.validate_server_target("127.0.0.1/32", "off", True, 0, allow_remote=True)
         with self.assertRaises(RuntimeError):
             gen.validate_server_target("127.0.0.1/32", "off", False, 1, allow_remote=True)
+
+    def test_verify_live_connection_filters_pg_subscription_by_current_database(self) -> None:
+        executed_sql: list[str] = []
+
+        class _FakeResult:
+            def __init__(self, row: tuple) -> None:
+                self._row = row
+
+            def fetchone(self) -> tuple:
+                return self._row
+
+        class _FakeCursor:
+            def __enter__(self) -> "_FakeCursor":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def execute(self, sql: str, params: object = None) -> _FakeResult:
+                executed_sql.append(sql)
+                if "inet_server_addr" in sql:
+                    return _FakeResult(("127.0.0.1/32", "off", False))
+                if "pg_subscription" in sql:
+                    return _FakeResult((0,))
+                raise AssertionError(f"Unexpected SQL: {sql}")
+
+        class _FakeConn:
+            def cursor(self) -> _FakeCursor:
+                return _FakeCursor()
+
+        gen.verify_live_connection(_FakeConn(), allow_remote=False)
+        sub_queries = [q for q in executed_sql if "FROM pg_subscription" in q]
+        self.assertEqual(len(sub_queries), 1)
+        self.assertIn("WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())", sub_queries[0])
+        self.assertFalse(any("pg_stat_subscription" in q for q in executed_sql))
+        self.assertFalse(any("has_table_privilege" in q for q in executed_sql))
+
+    def test_load_into_postgres_uses_autocommit_for_real_per_batch_commits(self) -> None:
+        connect_calls: list[tuple[tuple, dict]] = []
+        tx_depth = 0
+        max_tx_depth = 0
+        tx_count = 0
+
+        class _FakeCopy:
+            def __enter__(self) -> "_FakeCopy":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def write_row(self, row: tuple) -> None:
+                return None
+
+        class _FakeResult:
+            def __init__(self, rows: list[tuple]) -> None:
+                self._rows = rows
+
+            def __iter__(self):
+                return iter(self._rows)
+
+            def fetchone(self) -> tuple | None:
+                return self._rows[0] if self._rows else None
+
+        class _FakeCursor:
+            def __init__(self) -> None:
+                self.rowcount = 0
+
+            def __enter__(self) -> "_FakeCursor":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def copy(self, sql: str) -> _FakeCopy:
+                return _FakeCopy()
+
+            def execute(self, sql: str, params: object = None) -> _FakeResult:
+                if "inet_server_addr" in sql:
+                    return _FakeResult([("127.0.0.1/32", "off", False)])
+                if "FROM pg_subscription" in sql:
+                    return _FakeResult([(0,)])
+                if "FROM branches" in sql:
+                    return _FakeResult([("sta-mesa",), ("valenzuela",)])
+                if "FROM products" in sql:
+                    return _FakeResult([("croissant", "Butter Croissant", 9500, {})])
+                if "FROM users WHERE user_id" in sql:
+                    return _FakeResult([])
+                if "INSERT INTO users" in sql:
+                    self.rowcount = 2
+                    return _FakeResult([])
+                if "WITH inserted_orders AS" in sql:
+                    return _FakeResult([(2, 3)])
+                return _FakeResult([])
+
+        class _FakeTx:
+            def __enter__(self) -> "_FakeTx":
+                nonlocal tx_depth, max_tx_depth, tx_count
+                tx_depth += 1
+                max_tx_depth = max(max_tx_depth, tx_depth)
+                tx_count += 1
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                nonlocal tx_depth
+                tx_depth -= 1
+
+        class _FakeConn:
+            def __enter__(self) -> "_FakeConn":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def cursor(self) -> _FakeCursor:
+                return _FakeCursor()
+
+            def transaction(self) -> _FakeTx:
+                return _FakeTx()
+
+            def execute(self, sql: str) -> None:
+                return None
+
+        fake_psycopg = types.ModuleType("psycopg")
+
+        def _fake_connect(*args: object, **kwargs: object) -> _FakeConn:
+            connect_calls.append((args, kwargs))
+            return _FakeConn()
+
+        fake_psycopg.connect = _fake_connect  # type: ignore[attr-defined]
+        args = gen.parse_args(["--users", "2", "--orders", "5", "--batch-size", "2"])
+        with mock.patch.dict(sys.modules, {"psycopg": fake_psycopg}):
+            gen.load_into_postgres(args, num_users=2, num_orders=5, as_of=self.as_of)
+
+        self.assertEqual(len(connect_calls), 1)
+        self.assertIs(connect_calls[0][1].get("autocommit"), True)
+        self.assertEqual(max_tx_depth, 1)
+        # 1 temp-table setup + 1 users + 3 order batches (2+2+1) + 1 ANALYZE = 6 top-level transactions
+        self.assertEqual(tx_count, 6)
 
 
 if __name__ == "__main__":

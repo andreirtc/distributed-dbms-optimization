@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kro. DBMS Live Ops Monitor — Engineering Blueprint (Windows 2 · JC)</title>
+<style>
+  :root {
+    --paper: #f6f9ff;
+    --surface: #ffffff;
+    --mist: #eef3fc;
+    --border: #d6e0f2;
+    --border-strong: #b4c5e4;
+    --ink: #111b33;
+    --muted: #4b5c7d;
+    --soft: #667799;
+    --night: #07194a;
+    --night-2: #0f2560;
+    --night-border: rgba(255, 255, 255, 0.16);
+    --deep: #112d88;
+    --blue: #2349bf;
+    --blue-tint: rgba(35, 73, 191, 0.08);
+    --gold: #f4cb53;
+    --gold-ink: #6a4c00;
+    --gold-tint: rgba(244, 203, 83, 0.22);
+    --write: #c0281c;
+    --write-tint: rgba(192, 40, 28, 0.09);
+    --ok: #137347;
+    --ok-tint: rgba(19, 115, 71, 0.10);
+    --font-sans: 'IBM Plex Sans', 'Aptos', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-x: clip;
+  }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* COMPACT, ZERO-DEAD-SPACE TOP COMMAND BAR */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px;
+    padding: 9px 18px;
+    background: var(--night);
+    color: #fff;
+    border-bottom: 2px solid var(--gold);
+  }
+  .brand-cluster { display: flex; align-items: center; gap: 10px; }
+  .wordmark { font-size: 21px; font-weight: 800; letter-spacing: -0.04em; color: #fff; line-height: 1; }
+  .wordmark .dot { color: var(--gold); }
+  .app-meta {
+    display: flex; flex-direction: column; line-height: 1.15;
+    border-left: 1px solid var(--night-border); padding-left: 10px;
+  }
+  .app-title { font-size: 12.5px; font-weight: 700; color: #fff; }
+  .app-sub { font-size: 10.5px; color: #b9caf0; font-family: var(--font-mono); }
+
+  .act-tabs {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--night-border);
+    padding: 3px; border-radius: 5px;
+  }
+  .act-btn {
+    border: 0; background: transparent; color: #c7d6f5;
+    padding: 5px 10px; border-radius: 3px; cursor: pointer;
+    font-family: var(--font-sans); font-size: 12px; font-weight: 600;
+  }
+  .act-btn:hover { color: #fff; background: rgba(255,255,255,0.09); }
+  .act-btn.active { background: var(--gold); color: var(--night); font-weight: 700; }
+
+  .status-cluster { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .top-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 8px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    background: var(--night-2); border: 1px solid var(--night-border); color: #dce7ff;
+  }
+  .top-pill.live {
+    background: rgba(19, 115, 71, 0.28); border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7;
+  }
+  .top-pill.blueprint {
+    background: rgba(244, 203, 83, 0.16); border-color: rgba(244, 203, 83, 0.55); color: var(--gold);
+  }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; animation: pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .context-strip {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 6px 18px;
+    background: var(--mist); border-bottom: 1px solid var(--border);
+    font-size: 12px; color: var(--muted);
+  }
+  .context-strip strong { color: var(--deep); }
+
+  .grid-wrap { padding: 14px 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* TOP 6 KPI CARDS */
+  .kpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    padding: 11px 13px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .kpi-card.alert { border-color: var(--write); background: #fff7f7; }
+  .kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .kpi-title { font-size: 10.8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+  .kpi-chip { font-family: var(--font-mono); font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; }
+  .chip-ok { background: var(--ok-tint); color: var(--ok); }
+  .chip-write { background: var(--write-tint); color: var(--write); }
+  .chip-blue { background: var(--blue-tint); color: var(--deep); }
+  .chip-gold { background: var(--gold-tint); color: var(--gold-ink); }
+  .kpi-val { font-size: 21px; font-weight: 800; color: var(--ink); line-height: 1.15; letter-spacing: -0.02em; }
+  .kpi-val.ok { color: var(--ok); }
+  .kpi-val.write { color: var(--write); }
+  .kpi-sub { font-size: 11px; color: var(--soft); }
+  .kpi-spark { width: 100%; height: 22px; display: block; margin-top: 2px; }
+  .cpu-hist { display: grid; grid-template-columns: repeat(20, 1fr); align-items: end; gap: 2px; height: 22px; margin-top: 2px; }
+  .cpu-hist span { background: #dbe4f5; border-radius: 1px; }
+  .cpu-hist span.hi { background: var(--blue); }
+  .cpu-hist span.hot { background: var(--write); }
+
+  /* MIDDLE ROW */
+  .mid-row { display: grid; grid-template-columns: 1.38fr 1fr; gap: 14px; align-items: stretch; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    padding: 13px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+  }
+  .panel-title { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--deep); }
+  .panel-tag {
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--muted);
+    padding: 2px 7px; border-radius: 3px; background: var(--mist); border: 1px solid var(--border);
+  }
+
+  .topo-stage {
+    background:
+      linear-gradient(rgba(17, 45, 136, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 45, 136, 0.04) 1px, transparent 1px),
+      var(--paper);
+    background-size: 20px 20px;
+    border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px; flex: 1; display: flex; align-items: center;
+  }
+  .topo-svg { width: 100%; height: auto; display: block; }
+  .wire-wal { stroke-dasharray: 6 5; animation: walFlow 1.2s linear infinite; }
+  @keyframes walFlow { to { stroke-dashoffset: -22; } }
+
+  /* RIGHT-HAND OPS TABLES & TELEMETRY (ZERO EMPTY VOID!) */
+  .ops-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ops-table th, .ops-table td { padding: 7px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+  .ops-table th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--soft); background: var(--paper); }
+  .ops-table tr:last-child td { border-bottom: 0; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; }
+  .badge-up { background: var(--ok-tint); color: var(--ok); }
+  .badge-down { background: var(--write-tint); color: var(--write); }
+  .badge-rw { background: var(--write); color: #fff; }
+  .badge-ro { background: var(--deep); color: #fff; }
+
+  .split-bar { height: 9px; border-radius: 3px; overflow: hidden; display: flex; background: var(--mist); border: 1px solid var(--border); }
+  .split-a { background: var(--deep); transition: width 0.35s ease; }
+  .split-b { background: #4d78e8; transition: width 0.35s ease; }
+
+  .sub-section {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 5px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .sub-title {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; font-weight: 700; color: var(--deep);
+  }
+  .mini-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  }
+  .mini-stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .mini-stat .k { font-size: 10px; color: var(--soft); text-transform: uppercase; font-weight: 600; }
+  .mini-stat .v { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+
+  /* BOTTOM 4 REAL GRAPH PANELS */
+  .bot-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .chart-box {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px 6px 4px;
+  }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .legend-row {
+    display: flex; flex-wrap: wrap; gap: 6px 10px;
+    font-size: 10.8px; color: var(--muted); font-family: var(--font-mono);
+  }
+  .leg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+
+  .hw-meters {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    border-top: 1px solid var(--border); padding-top: 8px;
+  }
+  .hw-m .k { font-size: 10px; color: var(--soft); font-weight: 600; }
+  .hw-m .v { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; color: var(--ink); margin: 1px 0 3px; }
+  .bar-track { height: 6px; background: var(--mist); border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; transition: width 0.35s ease; }
+  .fill-blue { background: var(--blue); }
+  .fill-deep { background: var(--deep); }
+  .fill-write { background: var(--write); }
+  .fill-ok { background: var(--ok); }
+  .fill-gold { background: #d49b00; }
+
+  .bar-list { display: flex; flex-direction: column; gap: 9px; }
+  .bar-item-head { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 3px; }
+
+  .log-feed {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 5px;
+    padding: 8px 10px; font-family: var(--font-mono); font-size: 10.8px;
+    display: flex; flex-direction: column; gap: 6px; flex: 1;
+  }
+  .log-line { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+  .log-line:last-child { border-bottom: 0; padding-bottom: 0; }
+  .c-write { color: var(--write); font-weight: 700; }
+  .c-blue { color: var(--deep); font-weight: 600; }
+  .c-ok { color: var(--ok); font-weight: 700; }
+  .c-gold { color: var(--gold-ink); font-weight: 700; }
+
+  @media (max-width: 1220px) {
+    .kpi-row { grid-template-columns: repeat(3, 1fr); }
+    .mid-row { grid-template-columns: 1fr; }
+    .bot-row { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 680px) {
+    .kpi-row, .bot-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-cluster">
+      <div class="wordmark">kro<span class="dot">.</span></div>
+      <div class="app-meta">
+        <span class="app-title">DBMS Live Ops Monitor</span>
+        <span class="app-sub">Windows 2 (JC) · Read-Only jc_monitor</span>
+      </div>
+    </div>
+
+    <div class="act-tabs" role="tablist" aria-label="Defense act telemetry preview">
+      <button type="button" class="act-btn active" data-mode="normal">Act 4 · Balanced Cluster</button>
+      <button type="button" class="act-btn" data-mode="flood">Act 2 · 1M Flood (Slow)</button>
+      <button type="button" class="act-btn" data-mode="indexed">Act 3 · Indexed (Fast)</button>
+      <button type="button" class="act-btn" data-mode="failover">Act 5 · Rep B Failover</button>
+    </div>
+
+    <div class="status-cluster">
+      <span class="top-pill blueprint">DESIGN BLUEPRINT</span>
+      <span class="top-pill" id="top-nodes">3/3 DB NODES UP</span>
+      <span class="top-pill">PG 18.7 · coffee_db</span>
+      <span class="top-pill live"><span class="pulse-dot"></span> LIVE 1s · <span id="utc-clock">14:32:05</span></span>
+    </div>
+  </header>
+
+  <div class="context-strip">
+    <div><strong>Active Scenario:</strong> <span id="mode-summary">Healthy 3-node cluster · 50/50 HAProxy read split across Diane &amp; Rei · 0 B WAL lag</span></div>
+    <div class="mono">Offline Local Wi-Fi (PLDT HG6245D) · Zero Cloud Dependencies</div>
+  </div>
+
+  <main class="grid-wrap">
+    <!-- TOP 6 KPI CARDS -->
+    <section class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-head"><span class="kpi-title">Throughput</span><span class="kpi-chip chip-blue">HTTP</span></div>
+        <div class="kpi-val mono" id="kpi-rps">428 req/s</div>
+        <div class="kpi-sub">Locust + Storefront</div>
+        <svg class="kpi-spark" id="spark-rps" viewBox="0 0 140 24"></svg>
+      </div>
+      <div class="kpi-card" id="card-lat">
+        <div class="kpi-head"><span class="kpi-title">p95 Latency</span><span class="kpi-chip chip-ok" id="chip-lat">-98.8%</span></div>
+        <div class="kpi-val ok mono" id="kpi-lat">2.3 ms</div>
+        <div class="kpi-sub" id="kpi-lat-sub">Index Scan (was 1,482 ms)</div>
+        <svg class="kpi-spark" id="spark-lat" viewBox="0 0 140 24"></svg>
+      </div>
+      <div class="kpi-card" id="card-lag">
+        <div class="kpi-head"><span class="kpi-title">WAL Replay Lag</span><span class="kpi-chip chip-ok" id="chip-lag">SYNCED</span></div>
+        <div class="kpi-val ok mono" id="kpi-lag">0.0 MB · 0 ms</div>
+        <div class="kpi-sub" id="kpi-lag-sub">coffee_pub -> Rep A &amp; B</div>
+        <svg class="kpi-spark" id="spark-lag" viewBox="0 0 140 24"></svg>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-head"><span class="kpi-title">Active Row Locks</span><span class="kpi-chip chip-write">WRITE</span></div>
+        <div class="kpi-val mono" id="kpi-locks">1 FOR UPDATE</div>
+        <div class="kpi-sub">branch_stock · 0 deadlocks</div>
+        <svg class="kpi-spark" viewBox="0 0 140 24"><path d="M0 19 L25 19 L30 9 L42 19 L82 19 L88 11 L98 19 L140 19" fill="none" stroke="#c0281c" stroke-width="1.8"/></svg>
+      </div>
+      <div class="kpi-card" id="card-cpu">
+        <div class="kpi-head"><span class="kpi-title">Michell Primary CPU</span><span class="kpi-chip chip-blue">WIN 3</span></div>
+        <div class="kpi-val mono" id="kpi-cpu">34%</div>
+        <div class="kpi-sub">Windows 3 · Primary Laptop</div>
+        <div class="cpu-hist" id="cpu-hist"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-head"><span class="kpi-title">Buffer Cache Hit</span><span class="kpi-chip chip-ok">RAM</span></div>
+        <div class="kpi-val ok mono" id="kpi-cache">99.4%</div>
+        <div class="kpi-sub">Shared Buffers · blks_hit</div>
+        <svg class="kpi-spark" viewBox="0 0 140 24"><path d="M0 11 L30 9 L65 7 L100 6 L140 6 L140 24 L0 24 Z" fill="rgba(17,45,136,0.12)"/><path d="M0 11 L30 9 L65 7 L100 6 L140 6" fill="none" stroke="#112d88" stroke-width="1.8"/></svg>
+      </div>
+    </section>
+
+    <!-- MIDDLE HERO ROW -->
+    <section class="mid-row">
+      <!-- LIVE SYSTEM TOPOLOGY -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Live System Topology (Real-Time Request &amp; WAL Flow)</h2>
+          <span class="panel-tag">Top-Down · 6 Laptops</span>
+        </div>
+        <div class="topo-stage">
+          <svg id="topo-svg" class="topo-svg" viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down 6-laptop live system topology">
+            <defs>
+              <marker id="arr-w" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#c0281c"/></marker>
+              <marker id="arr-r" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#2349bf"/></marker>
+              <marker id="arr-ok" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#137347"/></marker>
+              <marker id="arr-n" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#4b5c7d"/></marker>
+            </defs>
+
+            <path id="w-cli-api" d="M 380 56 V 96" fill="none" stroke="#4b5c7d" stroke-width="1.8" marker-end="url(#arr-n)"/>
+            <path id="w-api-hap" d="M 380 152 V 192" fill="none" stroke="#4b5c7d" stroke-width="1.8" marker-end="url(#arr-n)"/>
+            <path id="w-hap-pri" d="M 290 248 V 276 H 130 V 306" fill="none" stroke="#c0281c" stroke-width="2.1" marker-end="url(#arr-w)"/>
+            <path id="w-hap-repa" d="M 470 248 V 276 H 380 V 306" fill="none" stroke="#2349bf" stroke-width="2.1" marker-end="url(#arr-r)"/>
+            <path id="w-hap-repb" d="M 470 248 V 276 H 630 V 306" fill="none" stroke="#2349bf" stroke-width="2.1" marker-end="url(#arr-r)"/>
+            <path id="w-wal-a" class="wire-wal" d="M 130 374 V 412 H 380 V 380" fill="none" stroke="#137347" stroke-width="1.9" marker-end="url(#arr-ok)"/>
+            <path id="w-wal-b" class="wire-wal" d="M 130 374 V 412 H 630 V 380" fill="none" stroke="#137347" stroke-width="1.9" marker-end="url(#arr-ok)"/>
+
+            <rect x="392" y="67" width="106" height="17" rx="3" fill="#ffffff" stroke="#d6e0f2"/>
+            <text x="445" y="79" fill="#112d88" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">HTTP /api/v1/*</text>
+            <rect x="136" y="266" width="98" height="17" rx="3" fill="#fff5f5" stroke="#f0b6b2"/>
+            <text x="185" y="278" fill="#c0281c" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">WRITE :5433</text>
+            <rect x="498" y="266" width="96" height="17" rx="3" fill="#eef3fc" stroke="#b4c5e4"/>
+            <text x="546" y="278" fill="#112d88" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">READ :5434</text>
+            <rect x="278" y="419" width="246" height="17" rx="3" fill="#eefaf4" stroke="#a6dec2"/>
+            <text x="401" y="431" fill="#137347" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">WAL Logical Replication Bus (coffee_pub)</text>
+
+            <rect x="242" y="12" width="276" height="44" rx="5" fill="#ffffff" stroke="#b4c5e4" stroke-width="1.5"/>
+            <text x="380" y="31" fill="#111b33" font-size="12" font-weight="700" text-anchor="middle">Browser &amp; Locust (Ralph · Chromebook)</text>
+            <text x="380" y="46" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">Storefront UI + Load Generator</text>
+
+            <rect x="242" y="102" width="276" height="50" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.5"/>
+            <text x="380" y="123" fill="#112d88" font-size="12" font-weight="700" text-anchor="middle">Menard · FastAPI :8000 (Windows 1)</text>
+            <text x="380" y="140" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">Win1 CPU 22% · Dual Write / Read Pools</text>
+
+            <rect x="226" y="198" width="308" height="50" rx="5" fill="#eef3fc" stroke="#112d88" stroke-width="1.6"/>
+            <text x="380" y="219" fill="#07194a" font-size="12" font-weight="800" text-anchor="middle">Diane · HAProxy L4 TCP Proxy (MacBook M2)</text>
+            <text x="380" y="236" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle">WRITE :5433 -> Primary  |  READ :5434 -> Replicas</text>
+
+            <g id="node-pri">
+              <rect x="25" y="312" width="210" height="62" rx="5" fill="#fffafa" stroke="#c0281c" stroke-width="1.8"/>
+              <circle cx="41" cy="330" r="4.5" fill="#137347"/>
+              <text x="53" y="334" fill="#111b33" font-size="11.8" font-weight="800">Michell · Primary PG 18</text>
+              <text x="38" y="351" fill="#c0281c" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-pri-stat">Win3 (RW) · CPU 34% · 142 conn/s</text>
+              <text x="38" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace">FOR UPDATE · Authoritative Stock</text>
+            </g>
+
+            <g id="node-repa">
+              <rect x="275" y="312" width="210" height="62" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.6"/>
+              <circle cx="291" cy="330" r="4.5" fill="#137347"/>
+              <text x="303" y="334" fill="#111b33" font-size="11.8" font-weight="800">Diane · Replica A (RO)</text>
+              <text x="288" y="351" fill="#112d88" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-repa-stat">Mac M2 · CPU 19% · 50% reads</text>
+              <text x="288" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace">sub_replica_a · read_only=on</text>
+            </g>
+
+            <g id="node-repb">
+              <rect id="rect-repb" x="525" y="312" width="210" height="62" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.6"/>
+              <circle id="led-repb" cx="541" cy="330" r="4.5" fill="#137347"/>
+              <text x="553" y="334" fill="#111b33" font-size="11.8" font-weight="800">Rei · Replica B (RO)</text>
+              <text x="538" y="351" fill="#112d88" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-repb-stat">Win4 · CPU 18% · 50% reads</text>
+              <text x="538" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace">sub_replica_b · read_only=on</text>
+            </g>
+
+            <g id="packet-layer"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- HAPROXY + FULL PG_STAT_REPLICATION + PG_STAT_DATABASE (ZERO DEAD WHITE SPACE!) -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">HAProxy Split, Replication &amp; Engine Health</h2>
+          <span class="panel-tag">HAProxy + PG 18 Views</span>
+        </div>
+
+        <table class="ops-table">
+          <thead>
+            <tr><th>Node / Laptop</th><th>Status</th><th>Traffic</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Michell Primary</strong> <span class="mono" style="color:var(--soft);">:5433</span></td>
+              <td><span class="badge badge-up">UP</span></td>
+              <td class="mono" id="t-pri-conn">142 conn/s</td>
+              <td><span class="badge badge-rw">RW</span></td>
+            </tr>
+            <tr>
+              <td><strong>Diane Replica A</strong> <span class="mono" style="color:var(--soft);">:5434</span></td>
+              <td><span class="badge badge-up">UP</span></td>
+              <td class="mono" id="t-repa-conn">214 conn/s (50%)</td>
+              <td><span class="badge badge-ro">RO</span></td>
+            </tr>
+            <tr>
+              <td><strong>Rei Replica B</strong> <span class="mono" style="color:var(--soft);">:5434</span></td>
+              <td><span class="badge badge-up" id="badge-repb">UP</span></td>
+              <td class="mono" id="t-repb-conn">212 conn/s (50%)</td>
+              <td><span class="badge badge-ro">RO</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:4px;">
+            <span>HAProxy :5434 Read Distribution</span>
+            <span class="mono" style="font-weight:700;color:var(--deep);" id="split-label">Rep A 50% · Rep B 50%</span>
+          </div>
+          <div class="split-bar">
+            <div class="split-a" id="split-a" style="width:50%;"></div>
+            <div class="split-b" id="split-b" style="width:50%;"></div>
+          </div>
+        </div>
+
+        <!-- FULL REAL PG_STAT_REPLICATION TABLE (LSN, LAG, SLOT, STATE) -->
+        <div class="sub-section">
+          <div class="sub-title">
+            <span>pg_stat_replication &amp; pg_replication_slots (Primary)</span>
+            <span class="mono" style="font-size:10.5px;color:var(--soft);" id="pub-lsn">WAL LSN: 0/1A8F4C20</span>
+          </div>
+          <table class="ops-table" style="font-size:11.2px;">
+            <thead>
+              <tr><th>Subscriber</th><th>State</th><th>Replay LSN</th><th>Byte Lag</th><th>Slot WAL</th></tr>
+            </thead>
+            <tbody class="mono">
+              <tr>
+                <td>sub_replica_a</td>
+                <td class="c-ok">streaming</td>
+                <td id="lsn-a">0/1A8F4C20</td>
+                <td class="c-ok" id="lag-a">0 B</td>
+                <td>0 KB</td>
+              </tr>
+              <tr>
+                <td>sub_replica_b</td>
+                <td class="c-ok" id="state-b">streaming</td>
+                <td id="lsn-b">0/1A8F4C20</td>
+                <td class="c-ok" id="lag-b">0 B</td>
+                <td id="slot-b" class="c-gold">0 KB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PG_STAT_DATABASE ENGINE VITALS -->
+        <div class="sub-section">
+          <div class="sub-title">
+            <span>pg_stat_database (coffee_db Engine Vitals)</span>
+            <span class="mono" style="font-size:10.5px;color:var(--soft);">6 Published Tables</span>
+          </div>
+          <div class="mini-grid">
+            <div class="mini-stat"><div class="k">Commits/s</div><div class="v" id="db-tps">142 /s</div></div>
+            <div class="mini-stat"><div class="k">Rollbacks</div><div class="v" id="db-rb">3 (409)</div></div>
+            <div class="mini-stat"><div class="k">Conns / Max</div><div class="v" id="db-conns">18 / 100</div></div>
+            <div class="mini-stat"><div class="k">Deadlocks</div><div class="v c-ok">0</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM 4 REAL TIME-SERIES GRAPH & STREAM PANELS -->
+    <section class="bot-row">
+      <!-- 1. REAL TIME-SERIES GRAPH: QUERY LATENCY -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Query Latency (pg_stat_statements)</h3>
+          <span class="panel-tag">ms · -60s to now</span>
+        </div>
+        <div class="chart-box">
+          <svg id="lat-graph" class="chart-svg" viewBox="0 0 330 148"></svg>
+        </div>
+        <div class="mono" style="font-size:11px;color:var(--muted);" id="lat-note">
+          Composite B-Tree (branch_code, created_at DESC) · 644x speedup
+        </div>
+      </div>
+
+      <!-- 2. REAL MULTI-LINE TIME-SERIES GRAPH: HOST RESOURCES -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Host Resources (CPU % / RAM / Disk I/O)</h3>
+          <span class="panel-tag">psutil · live 1s</span>
+        </div>
+        <div class="chart-box">
+          <svg id="cpu-graph" class="chart-svg" viewBox="0 0 330 118"></svg>
+        </div>
+        <div class="legend-row">
+          <span><span class="leg-dot" style="background:#c0281c;"></span>Win3 Primary <strong id="hw-pri-cpu">34%</strong></span>
+          <span><span class="leg-dot" style="background:#2349bf;"></span>M2 Rep A <strong id="hw-repa-cpu">19%</strong></span>
+          <span><span class="leg-dot" style="background:#137347;"></span>Win4 Rep B <strong id="hw-repb-cpu">18%</strong></span>
+        </div>
+        <div class="hw-meters">
+          <div class="hw-m">
+            <div class="k">RAM (Win3)</div>
+            <div class="v" id="hw-ram">58%</div>
+            <div class="bar-track"><div class="bar-fill fill-blue" id="bar-ram" style="width:58%;"></div></div>
+          </div>
+          <div class="hw-m">
+            <div class="k">Disk I/O</div>
+            <div class="v" id="hw-disk">4.2 MB/s</div>
+            <div class="bar-track"><div class="bar-fill fill-gold" id="bar-disk" style="width:14%;"></div></div>
+          </div>
+          <div class="hw-m">
+            <div class="k">LAN Net</div>
+            <div class="v" id="hw-net">1.8 MB/s</div>
+            <div class="bar-track"><div class="bar-fill fill-ok" id="bar-net" style="width:16%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. TABLE GROWTH & STORAGE -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Table Growth (pg_stat_user_tables)</h3>
+          <span class="panel-tag">Option B · 7 Tables</span>
+        </div>
+        <div class="bar-list" style="flex:1;justify-content:space-between;">
+          <div>
+            <div class="bar-item-head"><span class="mono">order_items</span><strong class="mono">982,410 (218 MB)</strong></div>
+            <div class="bar-track"><div class="bar-fill fill-blue" style="width:94%;"></div></div>
+          </div>
+          <div>
+            <div class="bar-item-head"><span class="mono">pickup_orders</span><strong class="mono">500,000 (142 MB)</strong></div>
+            <div class="bar-track"><div class="bar-fill fill-deep" style="width:62%;"></div></div>
+          </div>
+          <div>
+            <div class="bar-item-head"><span class="mono">users</span><strong class="mono">25,002 (6.4 MB)</strong></div>
+            <div class="bar-track"><div class="bar-fill fill-ok" style="width:20%;"></div></div>
+          </div>
+          <div>
+            <div class="bar-item-head"><span class="mono">branch_stock</span><strong class="mono">360 (128 KB)</strong></div>
+            <div class="bar-track"><div class="bar-fill fill-gold" style="width:8%;"></div></div>
+          </div>
+          <div>
+            <div class="bar-item-head"><span class="mono">products / branches</span><strong class="mono">120 / 3 rows</strong></div>
+            <div class="bar-track"><div class="bar-fill fill-gold" style="width:5%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. LIVE ROUTED QUERY STREAM -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3 class="panel-title">Live Routed Query Stream</h3>
+          <span class="panel-tag">pg_stat_activity</span>
+        </div>
+        <div class="log-feed" id="log-feed"></div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(() => {
+  const MODES = {
+    normal: {
+      nodes: '3/3 DB NODES UP',
+      summary: 'Healthy 3-node cluster · 50/50 HAProxy read split across Diane & Rei · 0 B WAL lag',
+      rps: '428 req/s', lat: '2.3 ms', latSub: 'Index Scan (was 1,482 ms)', latChip: '-98.8%', latAlert: false,
+      lag: '0.0 MB · 0 ms', lagSub: 'coffee_pub -> Rep A & B', lagChip: 'SYNCED', lagAlert: false,
+      locks: '1 FOR UPDATE', cpu: 34, cpuAlert: false, cache: '99.4%',
+      priConn: '142 conn/s', repaConn: '214 conn/s (50%)', repbConn: '212 conn/s (50%)',
+      splitA: 50, splitB: 50, splitText: 'Rep A 50% · Rep B 50%',
+      repBDown: false, lsnA: '0/1A8F4C20', lsnB: '0/1A8F4C20', lagA: '0 B', lagB: '0 B', slotB: '0 KB',
+      tps: '142 /s', rb: '3 (409)', conns: '18 / 100',
+      hwRepA: 19, hwRepB: 18, disk: '4.2 MB/s', diskPct: 14, ram: '58%', ramPct: 58, net: '1.8 MB/s', netPct: 16,
+      latBase: [1480,1495,1460,1510,1475,1490,1470,1505,1485,1465,1482,120,4.2,2.8,2.4,2.3,2.5,2.2,2.4,2.3,2.1,2.4,2.3],
+      cpuPri: [32,35,33,37,34,31,36,38,34,33,35,36,34,32,35,34,33,36,34,35,34],
+      cpuA: [18,20,19,21,18,19,20,18,21,19,18,20,19,18,20,19,21,18,19,20,19],
+      cpuB: [17,19,18,17,20,18,17,19,18,17,19,18,17,19,18,18,17,19,18,17,18],
+      latNote: 'Composite B-Tree (branch_code, created_at DESC) · 644x speedup',
+      logs: [
+        ['c-write', 'POST /orders -> :5433 Primary', '6.2 ms · 200 OK'],
+        ['c-blue', 'GET  /catalog -> :5434 Rep A', '1.8 ms · 200 OK'],
+        ['c-blue', 'GET  /catalog -> :5434 Rep B', '1.9 ms · 200 OK'],
+        ['c-ok', 'WAL  coffee_pub -> Rep A & B', '0.4 ms · 0 B lag'],
+        ['c-write', 'POST /orders -> :5433 Primary', '8.1 ms · 409 STOCK 0'],
+        ['c-blue', 'GET  /me/orders -> :5433 Pri', '1.4 ms · INDEX SCAN']
+      ]
+    },
+    flood: {
+      nodes: '3/3 NODES · HIGH LOAD',
+      summary: 'ACT 2 BOTTLENECK · 1M unindexed rows · Seq Scan pegging Michell Win3 Primary CPU at 89%',
+      rps: '46 req/s', lat: '1,482 ms', latSub: 'SEQ SCAN on 1M pickup_orders!', latChip: 'SLOW', latAlert: true,
+      lag: '14.2 MB · 680 ms', lagSub: 'COPY flood streaming WAL', lagChip: 'BUSY', lagAlert: false,
+      locks: '4 FOR UPDATE', cpu: 89, cpuAlert: true, cache: '61.2%',
+      priConn: '46 conn/s (saturated)', repaConn: '0 conn/s (single-node)', repbConn: '0 conn/s (single-node)',
+      splitA: 50, splitB: 50, splitText: 'Gate 3 Single-Node Baseline',
+      repBDown: false, lsnA: '0/199E1080', lsnB: '0/199E1080', lagA: '14.2 MB', lagB: '14.2 MB', slotB: '14.2 MB',
+      tps: '46 /s', rb: '9 (409)', conns: '42 / 100',
+      hwRepA: 6, hwRepB: 5, disk: '118 MB/s', diskPct: 92, ram: '84%', ramPct: 84, net: '11.4 MB/s', netPct: 82,
+      latBase: [420,610,840,1020,1190,1310,1380,1440,1490,1465,1510,1485,1520,1475,1495,1505,1460,1488,1492,1510,1478,1490,1482],
+      cpuPri: [45,58,72,81,86,88,91,87,90,89,92,88,90,87,91,89,88,90,89,91,89],
+      cpuA: [5,6,5,7,6,5,6,6,5,7,6,5,6,6,5,6,7,5,6,6,6],
+      cpuB: [4,5,5,4,6,5,4,5,5,4,5,5,4,6,5,5,4,5,5,5,5],
+      latNote: 'RED FLAG: Parallel Seq Scan reading 18,420 shared blocks per query!',
+      logs: [
+        ['c-write', 'SEQ SCAN pickup_orders (1M)', '1,482 ms · 18,420 blks'],
+        ['c-gold', 'COPY tmp_synth_orders +10,000', '310 ms · COMMIT'],
+        ['c-write', 'GET /me/orders -> Seq Scan', '942 ms · SLOW'],
+        ['c-write', 'POST /orders -> :5433 Primary', '84 ms · FOR UPDATE'],
+        ['c-gold', 'CPU SPIKE: Michell Win3 89%', 'Disk I/O 118 MB/s'],
+        ['c-write', 'Cache Hit dropped to 61.2%', 'Disk Thrashing']
+      ]
+    },
+    indexed: {
+      nodes: '3/3 DB NODES UP',
+      summary: 'ACT 3 OPTIMIZED · Alembic Migration #2 CREATE INDEX + ANALYZE -> 644x speedup & 24% Primary CPU!',
+      rps: '512 req/s', lat: '2.3 ms', latSub: 'Index Scan (644x faster!)', latChip: '644x', latAlert: false,
+      lag: '0.0 MB · 0 ms', lagSub: 'All replicas synchronized', lagChip: 'SYNCED', lagAlert: false,
+      locks: '1 FOR UPDATE', cpu: 24, cpuAlert: false, cache: '99.7%',
+      priConn: '164 conn/s', repaConn: '175 conn/s (50%)', repbConn: '173 conn/s (50%)',
+      splitA: 50, splitB: 50, splitText: 'Rep A 50% · Rep B 50%',
+      repBDown: false, lsnA: '0/1B02A400', lsnB: '0/1B02A400', lagA: '0 B', lagB: '0 B', slotB: '0 KB',
+      tps: '164 /s', rb: '2 (409)', conns: '14 / 100',
+      hwRepA: 15, hwRepB: 15, disk: '1.9 MB/s', diskPct: 8, ram: '54%', ramPct: 54, net: '2.1 MB/s', netPct: 20,
+      latBase: [1490,1475,1510,1480,1495,1470,1505,1485,1490,1482,1470,95,3.1,2.4,2.3,2.2,2.5,2.3,2.2,2.4,2.3,2.2,2.3],
+      cpuPri: [88,90,87,89,91,88,89,86,88,52,29,25,24,23,25,24,22,25,24,23,24],
+      cpuA: [14,15,16,14,15,16,15,14,15,16,15,14,16,15,15,14,16,15,15,14,15],
+      cpuB: [13,15,14,15,14,16,14,15,14,15,15,14,15,15,14,15,14,16,15,14,15],
+      latNote: 'Index Scan touches 4 B-Tree pages instead of 18,420 heap pages!',
+      logs: [
+        ['c-ok', 'INDEX SCAN pickup_orders (1M)', '2.3 ms · 4 blks hit'],
+        ['c-blue', 'GET /me/orders -> Index Scan', '1.4 ms · 200 OK'],
+        ['c-write', 'POST /orders -> :5433 Primary', '5.1 ms · FOR UPDATE'],
+        ['c-blue', 'GET /catalog -> :5434 Rep A', '1.5 ms · 200 OK'],
+        ['c-ok', 'Win3 Primary CPU: 89% -> 24%', 'Cache Hit 99.7%'],
+        ['c-ok', 'ANALYZE pickup_orders complete', 'Planner Updated']
+      ]
+    },
+    failover: {
+      nodes: '2/3 NODES · REP B DOWN',
+      summary: 'ACT 5 FAILOVER · Rei stopped Replica B -> HAProxy shifted 100% reads to Diane Rep A (0 errors!)',
+      rps: '404 req/s', lat: '3.1 ms', latSub: 'Zero storefront downtime!', latChip: '0 ERR', latAlert: false,
+      lag: 'Slot Buffering', lagSub: 'Primary retaining WAL for Rep B', lagChip: 'BUFFER', lagAlert: true,
+      locks: '1 FOR UPDATE', cpu: 36, cpuAlert: false, cache: '99.2%',
+      priConn: '140 conn/s', repaConn: '264 conn/s (100%)', repbConn: '0 conn/s (DOWN)',
+      splitA: 100, splitB: 0, splitText: 'Rep A 100% · Rep B OFFLINE',
+      repBDown: true, lsnA: '0/1B88E110', lsnB: '0/1B1B9040 (frozen)', lagA: '0 B', lagB: '6.8 MB', slotB: '6.8 MB',
+      tps: '140 /s', rb: '1 (409)', conns: '20 / 100',
+      hwRepA: 34, hwRepB: 0, disk: '5.1 MB/s', diskPct: 18, ram: '60%', ramPct: 60, net: '1.5 MB/s', netPct: 14,
+      latBase: [2.3,2.4,2.2,2.5,2.3,2.4,2.3,2.5,2.4,2.6,8.4,4.2,3.4,3.1,3.2,3.0,3.1,3.2,3.0,3.1,3.2,3.0,3.1],
+      cpuPri: [34,35,34,36,35,37,36,35,36,37,36,35,37,36,35,36,37,36,35,36,36],
+      cpuA: [19,18,20,19,19,20,18,21,28,33,35,34,36,33,35,34,33,35,34,34,34],
+      cpuB: [18,17,19,18,17,18,18,17,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      latNote: 'Primary keeps committing checkouts; Rep B catches up on restart.',
+      logs: [
+        ['c-write', 'ALERT: Rei Replica B -> DOWN', 'HAProxy drained :5434'],
+        ['c-blue', 'GET /catalog -> 100% Rep A', '2.1 ms · 200 OK'],
+        ['c-write', 'POST /orders -> :5433 Primary', '6.4 ms · COMMIT OK'],
+        ['c-gold', 'WAL SLOT sub_replica_b', 'Retaining 6.8 MB on Win3'],
+        ['c-ok', 'Storefront HTTP Error Rate', '0.00% (Zero Downtime)'],
+        ['c-ok', 'sub_replica_a (Diane Mac M2)', 'streaming · 0 B lag']
+      ]
+    }
+  };
+
+  let currentMode = 'normal';
+  let liveSeries = { pri: [], a: [], b: [], lat: [] };
+
+  function buildPolyline(vals, x0, x1, yTop, yBot, maxVal) {
+    const step = (x1 - x0) / Math.max(1, vals.length - 1);
+    return vals.map((v, i) => {
+      const x = x0 + i * step;
+      const clamped = Math.max(0, Math.min(maxVal, v));
+      const y = yBot - (clamped / maxVal) * (yBot - yTop);
+      return [x, y];
+    });
+  }
+
+  function renderLatGraph() {
+    const svg = document.getElementById('lat-graph');
+    const vals = liveSeries.lat;
+    const isFailover = currentMode === 'failover';
+    const maxVal = isFailover ? 20 : 1600;
+    const pts = buildPolyline(vals, 38, 318, 16, 122, maxVal);
+    const dLine = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const dArea = dLine + ' L 318 122 L 38 122 Z';
+    const last = pts[pts.length - 1];
+    const yLabels = isFailover ? ['20ms', '10ms', '0ms'] : ['1.5s', '750ms', '0ms'];
+    const showCliff = currentMode === 'normal' || currentMode === 'indexed';
+    const strokeCol = currentMode === 'flood' ? '#c0281c' : '#2349bf';
+    const fillCol = currentMode === 'flood' ? 'rgba(192,40,28,0.12)' : 'rgba(35,73,191,0.12)';
+
+    svg.innerHTML =
+      '<line x1="38" y1="16" x2="318" y2="16" stroke="#e2eaf8" stroke-width="1"/>' +
+      '<line x1="38" y1="69" x2="318" y2="69" stroke="#e2eaf8" stroke-width="1"/>' +
+      '<line x1="38" y1="122" x2="318" y2="122" stroke="#cbd7ee" stroke-width="1"/>' +
+      '<text x="33" y="20" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">' + yLabels[0] + '</text>' +
+      '<text x="33" y="72" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">' + yLabels[1] + '</text>' +
+      '<text x="33" y="125" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">' + yLabels[2] + '</text>' +
+      '<text x="38" y="138" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">-60s</text>' +
+      '<text x="172" y="138" text-anchor="middle" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">-30s</text>' +
+      '<text x="318" y="138" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">now</text>' +
+      (showCliff
+        ? '<line x1="176" y1="12" x2="176" y2="122" stroke="#d49b00" stroke-width="1.4" stroke-dasharray="4 3"/>' +
+          '<text x="181" y="24" fill="#6a4c00" font-size="8.5" font-family="IBM Plex Mono, monospace" font-weight="700">CREATE INDEX + ANALYZE</text>'
+        : '') +
+      '<path d="' + dArea + '" fill="' + fillCol + '"/>' +
+      '<path d="' + dLine + '" fill="none" stroke="' + strokeCol + '" stroke-width="2"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3.5" fill="' + strokeCol + '" stroke="#fff" stroke-width="1.5"/>';
+  }
+
+  function renderCpuGraph() {
+    const svg = document.getElementById('cpu-graph');
+    const pPts = buildPolyline(liveSeries.pri, 34, 318, 12, 94, 100);
+    const aPts = buildPolyline(liveSeries.a, 34, 318, 12, 94, 100);
+    const bPts = buildPolyline(liveSeries.b, 34, 318, 12, 94, 100);
+    const toD = pts => pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const pLast = pPts[pPts.length - 1];
+    const aLast = aPts[aPts.length - 1];
+    const bLast = bPts[bPts.length - 1];
+
+    svg.innerHTML =
+      '<line x1="34" y1="12" x2="318" y2="12" stroke="#e2eaf8" stroke-width="1"/>' +
+      '<line x1="34" y1="53" x2="318" y2="53" stroke="#e2eaf8" stroke-width="1"/>' +
+      '<line x1="34" y1="94" x2="318" y2="94" stroke="#cbd7ee" stroke-width="1"/>' +
+      '<text x="29" y="16" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">100%</text>' +
+      '<text x="29" y="56" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">50%</text>' +
+      '<text x="29" y="97" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">0%</text>' +
+      '<text x="34" y="110" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">-60s</text>' +
+      '<text x="176" y="110" text-anchor="middle" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">-30s</text>' +
+      '<text x="318" y="110" text-anchor="end" fill="#667799" font-size="8.5" font-family="IBM Plex Mono, monospace">now</text>' +
+      '<path d="' + toD(pPts) + ' L 318 94 L 34 94 Z" fill="rgba(192,40,28,0.08)"/>' +
+      '<path d="' + toD(pPts) + '" fill="none" stroke="#c0281c" stroke-width="2"/>' +
+      '<path d="' + toD(aPts) + '" fill="none" stroke="#2349bf" stroke-width="1.8"/>' +
+      '<path d="' + toD(bPts) + '" fill="none" stroke="#137347" stroke-width="1.7" stroke-dasharray="' + (MODES[currentMode].repBDown ? '3 3' : '') + '"/>' +
+      '<circle cx="' + pLast[0].toFixed(1) + '" cy="' + pLast[1].toFixed(1) + '" r="3" fill="#c0281c"/>' +
+      '<circle cx="' + aLast[0].toFixed(1) + '" cy="' + aLast[1].toFixed(1) + '" r="2.8" fill="#2349bf"/>' +
+      '<circle cx="' + bLast[0].toFixed(1) + '" cy="' + bLast[1].toFixed(1) + '" r="2.8" fill="#137347"/>';
+  }
+
+  function renderCpuHistogram(pct, hot) {
+    const host = document.getElementById('cpu-hist');
+    host.innerHTML = '';
+    const vals = liveSeries.pri.slice(-20);
+    vals.forEach((v, idx) => {
+      const s = document.createElement('span');
+      s.style.height = Math.max(18, Math.min(100, v)) + '%';
+      if (idx === vals.length - 1) s.className = hot ? 'hot' : 'hi';
+      else if (v > 75) s.className = 'hot';
+      host.appendChild(s);
+    });
+  }
+
+  function renderMiniSpark(id, vals, stroke, fill) {
+    const svg = document.getElementById(id);
+    const maxV = Math.max(...vals, 1);
+    const pts = buildPolyline(vals, 0, 140, 3, 21, maxV);
+    const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    svg.innerHTML = '<path d="' + d + ' L 140 24 L 0 24 Z" fill="' + fill + '"/><path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="1.7"/>';
+  }
+
+  function applyMode(name) {
+    currentMode = name;
+    const m = MODES[name];
+    liveSeries = {
+      pri: m.cpuPri.slice(),
+      a: m.cpuA.slice(),
+      b: m.cpuB.slice(),
+      lat: m.latBase.slice()
+    };
+
+    document.querySelectorAll('.act-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === name));
+    document.getElementById('top-nodes').textContent = m.nodes;
+    document.getElementById('mode-summary').textContent = m.summary;
+    document.getElementById('kpi-rps').textContent = m.rps;
+
+    document.getElementById('kpi-lat').textContent = m.lat;
+    document.getElementById('kpi-lat').className = 'kpi-val mono ' + (m.latAlert ? 'write' : 'ok');
+    document.getElementById('kpi-lat-sub').textContent = m.latSub;
+    document.getElementById('chip-lat').textContent = m.latChip;
+    document.getElementById('chip-lat').className = 'kpi-chip ' + (m.latAlert ? 'chip-write' : 'chip-ok');
+    document.getElementById('card-lat').classList.toggle('alert', m.latAlert);
+
+    document.getElementById('kpi-lag').textContent = m.lag;
+    document.getElementById('kpi-lag').className = 'kpi-val mono ' + (m.lagAlert ? 'write' : 'ok');
+    document.getElementById('kpi-lag-sub').textContent = m.lagSub;
+    document.getElementById('chip-lag').textContent = m.lagChip;
+    document.getElementById('chip-lag').className = 'kpi-chip ' + (m.lagAlert ? 'chip-gold' : 'chip-ok');
+
+    document.getElementById('kpi-locks').textContent = m.locks;
+    document.getElementById('kpi-cpu').textContent = m.cpu + '%';
+    document.getElementById('kpi-cpu').className = 'kpi-val mono ' + (m.cpuAlert ? 'write' : '');
+    document.getElementById('card-cpu').classList.toggle('alert', m.cpuAlert);
+    document.getElementById('kpi-cache').textContent = m.cache;
+
+    document.getElementById('t-pri-conn').textContent = m.priConn;
+    document.getElementById('t-repa-conn').textContent = m.repaConn;
+    document.getElementById('t-repb-conn').textContent = m.repbConn;
+    document.getElementById('split-a').style.width = m.splitA + '%';
+    document.getElementById('split-b').style.width = m.splitB + '%';
+    document.getElementById('split-label').textContent = m.splitText;
+
+    const badgeRepB = document.getElementById('badge-repb');
+    badgeRepB.textContent = m.repBDown ? 'DOWN' : 'UP';
+    badgeRepB.className = 'badge ' + (m.repBDown ? 'badge-down' : 'badge-up');
+    document.getElementById('lsn-a').textContent = m.lsnA;
+    document.getElementById('lsn-b').textContent = m.lsnB;
+    document.getElementById('lag-a').textContent = m.lagA;
+    document.getElementById('lag-b').textContent = m.lagB;
+    document.getElementById('lag-b').className = m.repBDown ? 'c-write' : 'c-ok';
+    document.getElementById('state-b').textContent = m.repBDown ? 'offline' : 'streaming';
+    document.getElementById('state-b').className = m.repBDown ? 'c-write' : 'c-ok';
+    document.getElementById('slot-b').textContent = m.slotB;
+    document.getElementById('db-tps').textContent = m.tps;
+    document.getElementById('db-rb').textContent = m.rb;
+    document.getElementById('db-conns').textContent = m.conns;
+
+    document.getElementById('rect-repb').setAttribute('stroke', m.repBDown ? '#c0281c' : '#2349bf');
+    document.getElementById('rect-repb').setAttribute('stroke-dasharray', m.repBDown ? '5 4' : '');
+    document.getElementById('led-repb').setAttribute('fill', m.repBDown ? '#c0281c' : '#137347');
+    document.getElementById('w-hap-repb').setAttribute('opacity', m.repBDown ? '0.25' : '1');
+    document.getElementById('w-wal-b').setAttribute('opacity', m.repBDown ? '0.25' : '1');
+
+    document.getElementById('svg-pri-stat').textContent = 'Win3 (RW) · CPU ' + m.cpu + '% · ' + m.priConn.split(' ')[0] + ' conn/s';
+    document.getElementById('svg-repa-stat').textContent = 'Mac M2 · CPU ' + m.hwRepA + '% · ' + m.splitA + '% reads';
+    document.getElementById('svg-repb-stat').textContent = m.repBDown ? 'Win4 · OFFLINE (STOPPED)' : ('Win4 · CPU ' + m.hwRepB + '% · ' + m.splitB + '% reads');
+
+    document.getElementById('hw-pri-cpu').textContent = m.cpu + '%';
+    document.getElementById('hw-repa-cpu').textContent = m.hwRepA + '%';
+    document.getElementById('hw-repb-cpu').textContent = m.hwRepB + '%';
+    document.getElementById('hw-ram').textContent = m.ram;
+    document.getElementById('bar-ram').style.width = m.ramPct + '%';
+    document.getElementById('hw-disk').textContent = m.disk;
+    document.getElementById('bar-disk').style.width = m.diskPct + '%';
+    document.getElementById('hw-net').textContent = m.net;
+    document.getElementById('bar-net').style.width = m.netPct + '%';
+    document.getElementById('lat-note').textContent = m.latNote;
+
+    const feed = document.getElementById('log-feed');
+    feed.innerHTML = m.logs.map(([cls, left, right]) =>
+      '<div class="log-line"><span class="' + cls + '">' + left + '</span><span style="color:var(--muted);">' + right + '</span></div>'
+    ).join('');
+
+    renderLatGraph();
+    renderCpuGraph();
+    renderCpuHistogram(m.cpu, m.cpuAlert);
+    renderMiniSpark('spark-rps', [380,395,410,405,422,418,430,425,428], '#2349bf', 'rgba(35,73,191,0.12)');
+    renderMiniSpark('spark-lat', m.latBase.slice(-12), m.latAlert ? '#c0281c' : '#137347', m.latAlert ? 'rgba(192,40,28,0.12)' : 'rgba(19,115,71,0.12)');
+    renderMiniSpark('spark-lag', m.lagAlert ? [0,0,1,2,3.5,5,6.8] : [0.1,0.2,0.1,0.0,0.1,0.0,0.0], m.lagAlert ? '#d49b00' : '#137347', m.lagAlert ? 'rgba(212,155,0,0.15)' : 'rgba(19,115,71,0.12)');
+  }
+
+  /* Live 1s subtle telemetry tick so graphs genuinely feel alive! */
+  setInterval(() => {
+    const m = MODES[currentMode];
+    const now = new Date();
+    document.getElementById('utc-clock').textContent = now.toTimeString().slice(0, 8);
+    const jitter = (base, span) => Math.max(0, Math.min(99, Math.round(base + (Math.random() - 0.5) * span)));
+    const nextPri = jitter(m.cpu, 4);
+    const nextA = jitter(m.hwRepA, 3);
+    const nextB = m.repBDown ? 0 : jitter(m.hwRepB, 3);
+    liveSeries.pri = liveSeries.pri.slice(1).concat([nextPri]);
+    liveSeries.a = liveSeries.a.slice(1).concat([nextA]);
+    liveSeries.b = liveSeries.b.slice(1).concat([nextB]);
+    renderCpuGraph();
+    renderCpuHistogram(nextPri, m.cpuAlert);
+  }, 1000);
+
+  /* Smooth live packets traversing the orthogonal wires */
+  const packetLayer = document.getElementById('packet-layer');
+  const pulses = [
+    { pathId: 'w-cli-api', color: '#112d88', speed: 0.00048, t: 0.1 },
+    { pathId: 'w-api-hap', color: '#2349bf', speed: 0.00048, t: 0.45 },
+    { pathId: 'w-hap-pri', color: '#c0281c', speed: 0.00038, t: 0.2 },
+    { pathId: 'w-hap-repa', color: '#2349bf', speed: 0.00042, t: 0.0 },
+    { pathId: 'w-hap-repb', color: '#2349bf', speed: 0.00042, t: 0.55 },
+    { pathId: 'w-wal-a', color: '#137347', speed: 0.00032, t: 0.3 }
+  ];
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const nodes = pulses.map(p => {
+    const c = document.createElementNS(svgNS, 'circle');
+    c.setAttribute('r', '5');
+    c.setAttribute('fill', p.color);
+    c.setAttribute('stroke', '#ffffff');
+    c.setAttribute('stroke-width', '1.8');
+    packetLayer.appendChild(c);
+    return { ...p, el: c, path: document.getElementById(p.pathId) };
+  });
+
+  let lastTs = performance.now();
+  function tick(ts) {
+    const dt = Math.min(60, ts - lastTs);
+    lastTs = ts;
+    const repBDown = MODES[currentMode].repBDown;
+    nodes.forEach(n => {
+      if (repBDown && n.pathId === 'w-hap-repb') {
+        n.el.setAttribute('visibility', 'hidden');
+        return;
+      }
+      n.el.setAttribute('visibility', 'visible');
+      n.t = (n.t + dt * n.speed) % 1;
+      const len = n.path.getTotalLength();
+      const pt = n.path.getPointAtLength(len * n.t);
+      n.el.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')');
+    });
+    requestAnimationFrame(tick);
+  }
+
+  document.querySelectorAll('.act-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyMode(btn.dataset.mode));
+  });
+
+  applyMode('normal');
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

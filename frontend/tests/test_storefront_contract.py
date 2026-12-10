@@ -153,6 +153,136 @@ console.log("Node Option B contract assertions passed.");
         run = subprocess.run([node, "-e", test_script], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, f"Node contract test failed:\n{run.stdout}\n{run.stderr}")
 
+    def test_checkout_401_clears_stale_session_cookie_and_blocks_unconfirmed_double_order(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed in this environment")
+
+        source = (FRONTEND_DIR / "src" / "app.js").read_text(encoding="utf-8")
+        m_consts = re.search(
+            r"(const categories = \[.*?\];\s*const CATEGORY_BY_SLUG = \{.*?\};\s*const CANONICAL_OPTION_ORDER = \[.*?\];)",
+            source,
+            flags=re.DOTALL,
+        )
+        m_helpers = re.search(
+            r"// CONTRACT_HELPERS_START\s*(.*?)\s*// CONTRACT_HELPERS_END",
+            source,
+            flags=re.DOTALL,
+        )
+        m_req = re.search(r"(async function requestJSON\(.*?\n\}\n)", source, flags=re.DOTALL)
+        m_clear = re.search(r"(async function clearStaleSessionCookie\(.*?\n\}\n)", source, flags=re.DOTALL)
+        m_submit = re.search(r"(async function submitOrder\(\) \{.*)", source, flags=re.DOTALL)
+        self.assertIsNotNone(m_consts)
+        self.assertIsNotNone(m_helpers)
+        self.assertIsNotNone(m_req)
+        self.assertIsNotNone(m_clear)
+        self.assertIsNotNone(m_submit)
+
+        behavior_script = f"""
+const assert = require("node:assert/strict");
+{m_consts.group(1)}
+{m_helpers.group(1)}
+{m_req.group(1)}
+{m_clear.group(1)}
+
+let currentUser = {{ user_id: "u-ana", email: "ana@example.com", full_name: "Ana" }};
+let myOrders = [];
+let ordersNextCursor = null;
+let pendingOrder;
+let placingOrder = false;
+let lastReceipt = null;
+let pickup = {{ branch: "valenzuela", time: "30m" }};
+let cart = [{{ productId: "croissant", quantity: 1, selections: {{ serving: 1 }}, total: 95 }}];
+const guestReceiptTokens = new Map();
+const statusEl = {{ textContent: "" }};
+const placeEl = {{ isConnected: true, focus() {{}} }};
+const orderDialog = {{ open: true }};
+const $ = sel => sel === "#place-order" ? placeEl : sel === "#checkout-status" ? statusEl : {{}};
+const $$ = () => [];
+const saveAccountProfileCache = () => {{}};
+const updateAccountButtons = () => {{}};
+const refreshOrderCount = () => {{}};
+const renderReceipt = () => {{}};
+const showModal = () => {{}};
+const fetchMyOrders = () => {{}};
+
+let fetchQueue = [];
+const fetchLog = [];
+global.fetch = async (url, init = {{}}) => {{
+  fetchLog.push({{ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null, headers: init.headers || {{}} }});
+  const next = fetchQueue.shift();
+  if (!next) throw new Error("Unexpected fetch: " + url);
+  if (next.throwError) throw next.throwError;
+  return {{
+    ok: next.status >= 200 && next.status < 300,
+    status: next.status,
+    async text() {{ return next.body ?? ""; }}
+  }};
+}};
+
+{m_submit.group(1)}
+
+(async () => {{
+  // Scenario 1: Revoked session on checkout -> 401 triggers POST /api/v1/auth/logout -> guest retry succeeds (200)
+  fetchQueue = [
+    {{ status: 401, body: JSON.stringify({{ detail: "Sign in again" }}) }},
+    {{ status: 204, body: "" }},
+    {{ status: 200, body: JSON.stringify({{ order_id: "guest-1", total_cents: 9500 }}) }},
+  ];
+  await submitOrder();
+  assert.equal(currentUser, null);
+  assert.equal(pendingOrder, undefined);
+  assert.equal(fetchLog[0].url, "/api/v1/orders");
+  assert.equal(fetchLog[1].url, "/api/v1/auth/logout");
+  assert.equal(fetchLog[1].method, "POST");
+  assert.match(statusEl.textContent, /guest/i);
+
+  // Second click now checks out cleanly as guest with X-Guest-Receipt-Token
+  await submitOrder();
+  assert.equal(fetchLog[2].url, "/api/v1/orders");
+  assert.ok(fetchLog[2].headers["X-Guest-Receipt-Token"]);
+  assert.equal(cart.length, 0);
+
+  // Scenario 2: Timeout (lost response) + revoked session -> 401 preserves pendingOrder.id & blocks guest double-order
+  fetchLog.length = 0;
+  currentUser = {{ user_id: "u-ana", email: "ana@example.com", full_name: "Ana" }};
+  cart = [{{ productId: "croissant", quantity: 1, selections: {{ serving: 1 }}, total: 95 }}];
+  const timeoutErr = new Error("Timed out");
+  timeoutErr.name = "TimeoutError";
+  fetchQueue = [
+    {{ throwError: timeoutErr }},
+    {{ status: 401, body: JSON.stringify({{ detail: "Sign in again" }}) }},
+    {{ status: 204, body: "" }},
+  ];
+  await submitOrder();
+  const originalOrderId = pendingOrder.id;
+  assert.equal(pendingOrder.unconfirmed, true);
+  assert.equal(pendingOrder.account, true);
+
+  // Retry hits 401 -> clears stale cookie via logout, KEEPS unconfirmed pendingOrder
+  await submitOrder();
+  assert.equal(currentUser, null);
+  assert.equal(pendingOrder.id, originalOrderId);
+  assert.equal(fetchLog[2].url, "/api/v1/auth/logout");
+
+  // Attempting guest checkout while unconfirmed account order exists is BLOCKED (no fetch call!)
+  const countBeforeGuestAttempt = fetchLog.length;
+  await submitOrder();
+  assert.equal(fetchLog.length, countBeforeGuestAttempt);
+  assert.match(statusEl.textContent, /Sign in again/i);
+
+  // Re-signing in as Ana and retrying replays the EXACT same originalOrderId
+  currentUser = {{ user_id: "u-ana", email: "ana@example.com", full_name: "Ana" }};
+  fetchQueue = [{{ status: 200, body: JSON.stringify({{ order_id: originalOrderId, total_cents: 9500 }}) }}];
+  await submitOrder();
+  assert.equal(fetchLog[fetchLog.length - 1].body.order_id, originalOrderId);
+  assert.equal(pendingOrder, undefined);
+  console.log("Behavioral 401 + unconfirmed-order replay assertions passed.");
+}})().catch(err => {{ console.error(err); process.exit(1); }});
+"""
+        run = subprocess.run([node, "-e", behavior_script], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, f"Behavioral 401 test failed:\n{run.stdout}\n{run.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1084,6 +1084,14 @@ function updateAccountButtons() {
   });
 }
 
+async function clearStaleSessionCookie() {
+  try {
+    await requestJSON("/api/v1/auth/logout", {method: "POST"});
+  } catch {
+    // Ignore network or already-cleared session errors; local state is still reset.
+  }
+}
+
 async function fetchMyOrders(append = false) {
   if (loadingOrders) return false;
   loadingOrders = true;
@@ -1102,11 +1110,13 @@ async function fetchMyOrders(append = false) {
     return true;
   } catch (error) {
     if (error.status === 401) {
+      const hadCachedSession = Boolean(currentUser || readAccountProfileCache());
       currentUser = null;
       myOrders = [];
       ordersNextCursor = null;
       saveAccountProfileCache(null);
       updateAccountButtons();
+      if (hadCachedSession) await clearStaleSessionCookie();
       return false;
     }
     if (accountDialog?.open) {
@@ -1582,7 +1592,8 @@ async function submitOrder() {
     showModal(orderDialog);
     if (isAccountCheckout) fetchMyOrders(false);
   } catch (error) {
-    if (error.status === 401 && isAccountCheckout) {
+    if (error.status === 401) {
+      await clearStaleSessionCookie();
       currentUser = null;
       myOrders = [];
       ordersNextCursor = null;

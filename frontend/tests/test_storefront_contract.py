@@ -153,6 +153,16 @@ console.log("Node Option B contract assertions passed.");
         run = subprocess.run([node, "-e", test_script], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, f"Node contract test failed:\n{run.stdout}\n{run.stderr}")
 
+    def test_checkout_401_clears_stale_session_cookie_for_guest_retry(self) -> None:
+        source = (FRONTEND_DIR / "src" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('async function clearStaleSessionCookie()', source)
+        self.assertIn('await requestJSON("/api/v1/auth/logout", {method: "POST"})', source)
+        self.assertIn(
+            'if (error.status === 401) {\n      await clearStaleSessionCookie();',
+            source,
+        )
+        self.assertNotIn("if (error.status === 401 && isAccountCheckout)", source)
+
 
 if __name__ == "__main__":
     unittest.main()

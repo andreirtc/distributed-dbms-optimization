@@ -33,7 +33,7 @@ Every lesson traces **one real pickup order**:
 
 ## Visual Interactive Lab (100% Offline)
 
-Prefer learning visually? Open [`visual-lab.html`](visual-lab.html) in your browser for the top-down 6-laptop request/replication flow simulator (with slow step-by-step playback), clickable 7-table Option B ERD, `Argon2id` & Guest checkout walkthrough, 1M-row `Seq Scan` vs. B-Tree workbench, copyable Defense Command Playbook, and 19 Q&A flashcards:
+Prefer learning visually? Open [`visual-lab.html`](visual-lab.html) in your browser for the `kro.`-themed offline study lab: top-down 6-laptop flow simulator (slow step-by-step playback), 4-folder architecture map (where every code block lives and when it runs), clickable 7-table Option B ERD, `Argon2id` & deadlock proof, 1M-row B-Tree workbench, hands-on **Practice Lab** (write-it-yourself SQL & index drills + 6-question mastery quiz), Defense Command Playbook, and 19 Q&A flashcards:
 
 ```powershell
 # Windows (PowerShell, from repo root):

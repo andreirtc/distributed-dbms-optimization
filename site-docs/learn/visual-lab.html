@@ -3,32 +3,39 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Distributed Coffee Shop DBMS — Visual Learning Lab</title>
+<title>kro. DBMS Learning Lab — Distributed Coffee Shop Database</title>
 <style>
   :root {
-    --paper: #f3f5f8;
+    --paper: #f8faff;
     --surface: #ffffff;
-    --surface-2: #e9edf3;
-    --code-bg: #edf1f6;
-    --ink: #1c2434;
-    --muted: #4a5568;
-    --soft: #5a6580;
-    --rule: rgba(28, 36, 52, 0.14);
-    --rule-strong: rgba(28, 36, 52, 0.28);
-    --accent: #173d91;
-    --accent-hover: #102d6e;
-    --accent-tint: rgba(23, 61, 145, 0.08);
-    --focal: #bf4520;
-    --focal-ink: #963214;
-    --focal-tint: rgba(191, 69, 32, 0.08);
-    --ok: #1b6b45;
-    --ok-tint: rgba(27, 107, 69, 0.09);
+    --surface-2: #e9effb;
+    --code-bg: #eef3fc;
+    --ink: #141b2f;
+    --muted: #4a5978;
+    --soft: #54617b;
+    --rule: #dce4f3;
+    --rule-strong: #b6c6e6;
+    --night: #07194a;
+    --night-surface: #0f2560;
+    --night-rule: rgba(255, 255, 255, 0.16);
+    --night-muted: #c9d6f4;
+    --accent: #112d88;
+    --accent-hover: #2349bf;
+    --accent-tint: rgba(35, 73, 191, 0.08);
+    --yellow: #f4cb53;
+    --yellow-ink: #6a4c00;
+    --yellow-tint: rgba(244, 203, 83, 0.24);
+    --focal: #b42318;
+    --focal-ink: #8f1d14;
+    --focal-tint: rgba(180, 35, 24, 0.08);
+    --ok: #146c43;
+    --ok-tint: rgba(20, 108, 67, 0.09);
     --on-accent: #ffffff;
     --radius: 6px;
     --radius-sm: 4px;
     --radius-tag: 3px;
-    --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-    --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-display: 'IBM Plex Sans', 'Aptos', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: 'IBM Plex Sans', 'Aptos', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   }
 
@@ -65,7 +72,7 @@
     outline-offset: 2px;
   }
 
-  button, input, select {
+  button, input, select, textarea {
     font-family: var(--font-sans);
     font-size: 14px;
     color: inherit;
@@ -132,17 +139,18 @@
   }
 
   /* =====================================================================
-     APP SHELL: LEFT CURRICULUM SIDEBAR + MAIN EDITORIAL CANVAS
+     APP SHELL: LEFT KRO. NIGHT SIDEBAR + MAIN EDITORIAL CANVAS
      ===================================================================== */
   .lab-shell {
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
     min-height: 100vh;
   }
 
   .sidebar {
-    background-color: var(--surface-2);
-    border-right: 1px solid var(--rule);
+    background-color: var(--night);
+    color: var(--on-accent);
+    border-right: 1px solid var(--night-rule);
     display: flex;
     flex-direction: column;
     position: sticky;
@@ -151,38 +159,56 @@
     overflow-y: auto;
   }
 
+  .sidebar :focus-visible {
+    outline: 2px solid var(--yellow);
+    outline-offset: 2px;
+  }
+
   .sidebar-head {
     padding: 20px 18px 16px;
-    border-bottom: 1px solid var(--rule);
+    border-bottom: 1px solid var(--night-rule);
   }
 
   .brand-row {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 8px;
   }
 
   .brand-title {
-    font-family: var(--font-serif);
-    font-size: 24px;
-    font-weight: 400;
-    line-height: 1.1;
-    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--on-accent);
+    letter-spacing: -0.03em;
+  }
+
+  .brand-dot {
+    color: var(--yellow);
+  }
+
+  .brand-sub {
+    margin: 5px 0 0;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
     letter-spacing: -0.01em;
+    color: var(--on-accent);
   }
 
   .brand-note {
     margin: 6px 0 0;
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.4;
+    font-size: 12.5px;
+    color: var(--night-muted);
+    line-height: 1.45;
   }
 
   .progress-wrap {
     margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--night-rule);
   }
 
   .progress-meta {
@@ -191,14 +217,18 @@
     justify-content: space-between;
     font-size: 12px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--night-muted);
     margin-bottom: 6px;
+  }
+
+  .progress-meta .tabular {
+    color: var(--yellow);
   }
 
   .progress-track {
     width: 100%;
     height: 4px;
-    background-color: var(--rule);
+    background-color: var(--night-rule);
     border-radius: 2px;
     overflow: hidden;
   }
@@ -206,7 +236,7 @@
   .progress-fill {
     height: 100%;
     width: 0%;
-    background-color: var(--accent);
+    background-color: var(--yellow);
     transition: width 0.2s ease;
   }
 
@@ -216,7 +246,7 @@
     padding: 10px 10px 16px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     flex: 1 1 auto;
   }
 
@@ -229,12 +259,13 @@
   }
 
   .nav-item:hover {
-    background-color: var(--paper);
+    background-color: var(--night-surface);
+    border-color: var(--night-rule);
   }
 
   .nav-item.active {
-    background-color: var(--surface);
-    border-color: var(--rule-strong);
+    background-color: var(--night-surface);
+    border-color: var(--yellow);
   }
 
   .nav-btn {
@@ -249,24 +280,37 @@
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    color: var(--ink);
+    color: var(--on-accent);
+  }
+
+  .nav-btn-step {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--night-muted);
+    line-height: 1.3;
+  }
+
+  .nav-item.active .nav-btn-step {
+    color: var(--yellow);
   }
 
   .nav-btn-title {
     font-size: 13.5px;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--ink);
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--on-accent);
   }
 
   .nav-item.active .nav-btn-title {
-    color: var(--accent);
+    color: var(--on-accent);
   }
 
   .nav-btn-sub {
     font-size: 12px;
-    color: var(--muted);
-    line-height: 1.4;
+    color: var(--night-muted);
+    line-height: 1.35;
   }
 
   .nav-check-wrap {
@@ -278,31 +322,32 @@
   .nav-check {
     width: 18px;
     height: 18px;
-    accent-color: var(--accent);
+    accent-color: var(--yellow);
     cursor: pointer;
     margin: 0;
   }
 
   .sidebar-foot {
     padding: 14px 18px;
-    border-top: 1px solid var(--rule);
+    border-top: 1px solid var(--night-rule);
     font-size: 12px;
-    color: var(--muted);
+    color: var(--night-muted);
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
   .sidebar-foot strong {
-    color: var(--ink);
-    font-weight: 600;
+    color: var(--on-accent);
+    font-weight: 700;
   }
 
   /* Mobile Header Toggle */
   .mobile-bar {
     display: none;
-    background-color: var(--surface-2);
-    border-bottom: 1px solid var(--rule);
+    background-color: var(--night);
+    color: var(--on-accent);
+    border-bottom: 1px solid var(--night-rule);
     padding: 10px 16px;
     align-items: center;
     justify-content: space-between;
@@ -313,10 +358,21 @@
   }
 
   .mobile-bar-title {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
     font-size: 22px;
-    font-weight: 400;
-    color: var(--ink);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--on-accent);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .mobile-bar-sub {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--night-muted);
   }
 
   /* Main Canvas */
@@ -340,12 +396,12 @@
 
   .canvas-head-copy h1 {
     margin: 0;
-    font-family: var(--font-serif);
-    font-size: 36px;
-    font-weight: 400;
-    line-height: 1.12;
-    letter-spacing: -0.015em;
-    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--accent);
     text-wrap: balance;
   }
 
@@ -384,6 +440,24 @@
     color: var(--accent);
   }
 
+  .tag-gold {
+    background-color: var(--yellow);
+    border-color: var(--yellow);
+    color: var(--night);
+  }
+
+  .tag-yellow-soft {
+    background-color: var(--yellow-tint);
+    border-color: var(--yellow);
+    color: var(--ink);
+  }
+
+  .tag-night {
+    background-color: var(--night-surface);
+    border-color: var(--night-rule);
+    color: var(--yellow);
+  }
+
   .tag-focal {
     background-color: var(--focal-tint);
     border-color: var(--focal);
@@ -412,12 +486,12 @@
 
   .lesson-view h2 {
     margin: 28px 0 10px;
-    font-family: var(--font-sans);
-    font-size: 20px;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 700;
     line-height: 1.25;
-    letter-spacing: -0.015em;
-    color: var(--ink);
+    letter-spacing: -0.02em;
+    color: var(--accent);
   }
 
   .lesson-view h2:first-child {
@@ -426,16 +500,17 @@
 
   .lesson-view h3 {
     margin: 20px 0 8px;
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.3;
+    letter-spacing: -0.015em;
     color: var(--ink);
   }
 
   .lesson-view h4 {
     margin: 14px 0 6px;
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     font-size: 14px;
     font-weight: 600;
     color: var(--ink);
@@ -560,6 +635,18 @@
     border-color: var(--accent-hover);
   }
 
+  .btn.btn-night {
+    background-color: var(--night-surface);
+    border-color: var(--night-rule);
+    color: var(--on-accent);
+  }
+
+  .btn.btn-night:hover:not(:disabled) {
+    background-color: var(--night-surface);
+    border-color: var(--yellow);
+    color: var(--yellow);
+  }
+
   /* Segmented Control */
   .seg-group {
     display: inline-flex;
@@ -599,6 +686,27 @@
   /* =====================================================================
      VIEW 0: TOP-DOWN SYSTEM FLOW WORKBENCH
      ===================================================================== */
+  .boundary-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.5;
+  }
+
+  .boundary-banner p {
+    margin: 0;
+    flex: 1 1 360px;
+    color: var(--ink);
+  }
+
   .scenario-bar {
     display: flex;
     flex-direction: column;
@@ -612,33 +720,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-  }
-
-  .telemetry-bar {
-    display: none;
-    padding: 14px 16px;
-    background-color: var(--surface);
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius);
-    gap: 10px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  .telemetry-bar.show {
-    display: flex;
-  }
-
-  .text-input {
-    flex: 1 1 320px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid var(--rule-strong);
-    border-radius: var(--radius-sm);
-    background-color: var(--paper);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 13px;
   }
 
   .workbench-grid {
@@ -1032,6 +1113,75 @@
   }
 
   /* =====================================================================
+     LESSON 1: 4-FOLDER BINDER MAP (WHERE CODE LIVES & WHEN IT RUNS)
+     ===================================================================== */
+  .binder-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 26px;
+  }
+
+  .binder-card {
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+
+  .binder-card.is-highlight {
+    border-color: var(--accent);
+    background-color: var(--accent-tint);
+  }
+
+  .binder-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .binder-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .binder-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .binder-meta strong {
+    color: var(--ink);
+  }
+
+  .binder-connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  @media (max-width: 720px) {
+    .binder-meta {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* =====================================================================
      LESSON 3: TRANSACTION WALKTHROUGH
      ===================================================================== */
   .tx-steps-list {
@@ -1289,6 +1439,256 @@
     color: var(--accent);
   }
 
+  /* =====================================================================
+     LESSON 3: DEADLOCK PROOF INTERACTIVE PANEL
+     ===================================================================== */
+  .deadlock-tracks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .deadlock-track {
+    padding: 16px 20px;
+  }
+
+  .deadlock-track + .deadlock-track {
+    border-left: 1px solid var(--rule);
+  }
+
+  .lock-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .lock-slot {
+    padding: 10px 12px;
+    background-color: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  .lock-slot.is-locked-a {
+    background-color: var(--accent-tint);
+    border-color: var(--accent);
+  }
+
+  .lock-slot.is-locked-b {
+    background-color: var(--yellow-tint);
+    border-color: var(--yellow);
+  }
+
+  .lock-slot.is-deadlock {
+    background-color: var(--focal-tint);
+    border-color: var(--focal);
+  }
+
+  .lock-slot.is-ok {
+    background-color: var(--ok-tint);
+    border-color: var(--ok);
+  }
+
+  .lock-slot-label {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .lock-slot-val {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* =====================================================================
+     LESSON 6: HANDS-ON PRACTICE LAB & 6-SCENARIO MASTERY QUIZ
+     ===================================================================== */
+  .drill-panel {
+    margin-bottom: 24px;
+  }
+
+  .drill-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+
+  .sql-editor {
+    width: 100%;
+    min-height: 152px;
+    padding: 12px 14px;
+    background-color: var(--code-bg);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.55;
+    resize: vertical;
+    tab-size: 2;
+  }
+
+  .sql-editor:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+
+  .drill-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .rule-list {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background-color: var(--paper);
+    overflow: hidden;
+  }
+
+  .rule-item {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .rule-item:last-child {
+    border-bottom: 0;
+  }
+
+  .rule-item.is-warn {
+    background-color: var(--focal-tint);
+    color: var(--focal-ink);
+  }
+
+  .rule-item.is-pass {
+    background-color: var(--ok-tint);
+  }
+
+  .hint-box {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background-color: var(--yellow-tint);
+    border: 1px solid var(--yellow);
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .explain-status {
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--focal);
+    background-color: var(--focal-tint);
+    margin-bottom: 10px;
+  }
+
+  .explain-status.is-mid {
+    border-color: var(--yellow);
+    background-color: var(--yellow-tint);
+  }
+
+  .explain-status.is-fast {
+    border-color: var(--ok);
+    background-color: var(--ok-tint);
+  }
+
+  .quiz-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .quiz-options {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .quiz-opt-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    color: var(--ink);
+    text-align: left;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    cursor: pointer;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .quiz-opt-btn:hover:not(:disabled) {
+    background-color: var(--surface-2);
+    border-color: var(--accent);
+  }
+
+  .quiz-opt-btn.is-correct {
+    background-color: var(--ok-tint);
+    border-color: var(--ok);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .quiz-opt-btn.is-wrong {
+    background-color: var(--focal-tint);
+    border-color: var(--focal);
+    color: var(--focal-ink);
+    font-weight: 600;
+  }
+
+  .quiz-opt-key {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .quiz-explain {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--paper);
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.5;
+  }
+
+  .quiz-explain.is-ok {
+    border-color: var(--ok);
+    background-color: var(--ok-tint);
+  }
+
+  .quiz-explain.is-err {
+    border-color: var(--focal);
+    background-color: var(--focal-tint);
+    color: var(--focal-ink);
+  }
+
   /* Lists */
   .clean-list {
     margin: 0 0 12px;
@@ -1306,10 +1706,13 @@
     .asymmetric-grid {
       grid-template-columns: 1fr;
     }
-    .scan-grid {
+    .scan-grid,
+    .deadlock-tracks,
+    .lock-grid {
       grid-template-columns: 1fr;
     }
-    .scan-half + .scan-half {
+    .scan-half + .scan-half,
+    .deadlock-track + .deadlock-track {
       border-left: 0;
       border-top: 1px solid var(--rule);
     }
@@ -1352,8 +1755,8 @@
 <body>
 
 <div class="mobile-bar">
-  <span class="mobile-bar-title">kro. DBMS Lab</span>
-  <button type="button" class="btn btn-lg" id="btn-mobile-nav" aria-expanded="false" aria-controls="lab-sidebar">
+  <span class="mobile-bar-title">kro<span class="brand-dot">.</span> <span class="mobile-bar-sub">DBMS Learning Lab</span></span>
+  <button type="button" class="btn btn-lg btn-night" id="btn-mobile-nav" aria-expanded="false" aria-controls="lab-sidebar">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
       <path d="M2 4h12M2 8h12M2 12h12"/>
     </svg>
@@ -1362,18 +1765,19 @@
 </div>
 
 <div class="lab-shell">
-  <!-- LEFT CURRICULUM SIDEBAR -->
+  <!-- LEFT CURRICULUM SIDEBAR (KRO. MIDNIGHT NAVY) -->
   <aside class="sidebar" id="lab-sidebar" aria-label="Learning Lab Curriculum">
     <div class="sidebar-head">
       <div class="brand-row">
-        <span class="brand-title">kro. DBMS Lab</span>
-        <span class="tag tag-mono">PG 18</span>
+        <span class="brand-title">kro<span class="brand-dot">.</span></span>
+        <span class="tag tag-night tag-mono">PG 18</span>
       </div>
+      <p class="brand-sub">DBMS Learning Lab</p>
       <p class="brand-note">Offline 6-laptop distributed coffee shop database study guide.</p>
       <div class="progress-wrap">
         <div class="progress-meta">
           <span>Study progress</span>
-          <span class="tabular" id="progress-label">0 / 6 done</span>
+          <span class="tabular" id="progress-label">0 / 7 done</span>
         </div>
         <div class="progress-track" aria-hidden="true">
           <div class="progress-fill" id="progress-fill"></div>
@@ -1384,6 +1788,7 @@
     <ul class="nav-list" role="tablist" aria-orientation="vertical">
       <li class="nav-item active" data-view-item="flow">
         <button type="button" class="nav-btn" role="tab" aria-selected="true" data-view="flow">
+          <span class="nav-btn-step">00 · FLOW</span>
           <span class="nav-btn-title">Top-Down System Flow</span>
           <span class="nav-btn-sub">Step-by-step 6-laptop schematic</span>
         </button>
@@ -1393,6 +1798,7 @@
       </li>
       <li class="nav-item" data-view-item="lesson1">
         <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson1">
+          <span class="nav-btn-step">01 · STACK</span>
           <span class="nav-btn-title">Lesson 1 — Laptops &amp; Tools</span>
           <span class="nav-btn-sub">Official stack categories &amp; roles</span>
         </button>
@@ -1402,6 +1808,7 @@
       </li>
       <li class="nav-item" data-view-item="lesson2">
         <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson2">
+          <span class="nav-btn-step">02 · ERD</span>
           <span class="nav-btn-title">Lesson 2 — Option B ERD</span>
           <span class="nav-btn-sub">7 tables, FKs &amp; normalization</span>
         </button>
@@ -1411,8 +1818,9 @@
       </li>
       <li class="nav-item" data-view-item="lesson3">
         <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson3">
+          <span class="nav-btn-step">03 · ACID</span>
           <span class="nav-btn-title">Lesson 3 — Auth &amp; Row Locks</span>
-          <span class="nav-btn-sub">Argon2id, guests &amp; FOR UPDATE</span>
+          <span class="nav-btn-sub">Argon2id, SQL layers &amp; deadlocks</span>
         </button>
         <div class="nav-check-wrap">
           <input type="checkbox" class="nav-check" data-check="lesson3" aria-label="Mark Lesson 3 complete">
@@ -1420,6 +1828,7 @@
       </li>
       <li class="nav-item" data-view-item="lesson4">
         <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson4">
+          <span class="nav-btn-step">04 · INDEX</span>
           <span class="nav-btn-title">Lesson 4 — 1M Rows &amp; B-Tree</span>
           <span class="nav-btn-sub">COPY flood, live views &amp; indexes</span>
         </button>
@@ -1429,6 +1838,7 @@
       </li>
       <li class="nav-item" data-view-item="lesson5">
         <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson5">
+          <span class="nav-btn-step">05 · DEFENSE</span>
           <span class="nav-btn-title">Lesson 5 — Playbook &amp; Q&amp;A</span>
           <span class="nav-btn-sub">WAL DDL, commands &amp; 19 Q&amp;As</span>
         </button>
@@ -1436,11 +1846,21 @@
           <input type="checkbox" class="nav-check" data-check="lesson5" aria-label="Mark Lesson 5 complete">
         </div>
       </li>
+      <li class="nav-item" data-view-item="lesson6">
+        <button type="button" class="nav-btn" role="tab" aria-selected="false" data-view="lesson6">
+          <span class="nav-btn-step">06 · PRACTICE</span>
+          <span class="nav-btn-title">Lesson 6 — Practice Lab</span>
+          <span class="nav-btn-sub">Write SQL &amp; 6-question mastery quiz</span>
+        </button>
+        <div class="nav-check-wrap">
+          <input type="checkbox" class="nav-check" data-check="lesson6" aria-label="Mark Lesson 6 Practice Lab complete">
+        </div>
+      </li>
     </ul>
 
     <div class="sidebar-foot">
       <strong>100% Offline Single File</strong>
-      <span>Zero CDN assets · Local LAN demo</span>
+      <span>Zero CDN assets · Team Learning Lab</span>
     </div>
   </aside>
 
@@ -1452,37 +1872,33 @@
         <p id="page-lead">Trace how one ₱315 pickup order travels top-down from Ralph's storefront through FastAPI and HAProxy to PostgreSQL 18 Primary, WAL replicas, and JC's live monitor.</p>
       </div>
       <div class="head-status">
-        <span class="tag tag-focal" id="global-mode-tag">Simulation Mode</span>
+        <span class="tag tag-gold" id="global-mode-tag">Study Simulator</span>
         <span class="tag">3 DB Nodes · 6 Laptops</span>
       </div>
     </header>
 
     <!-- ===============================================================
-         VIEW 0: TOP-DOWN LIVE SYSTEM FLOW WORKBENCH
+         VIEW 0: TOP-DOWN SYSTEM FLOW TEACHING WORKBENCH
          =============================================================== -->
-    <section class="lesson-view active" id="view-flow" aria-label="Top-Down Live System Flow">
+    <section class="lesson-view active" id="view-flow" aria-label="Top-Down System Flow">
+      <div class="boundary-banner" role="note" aria-label="Study Simulator vs. Live Monitor">
+        <span class="tag tag-gold">Study Simulator vs. Live Monitor</span>
+        <p>This workbench is our offline <strong>Team Learning Lab</strong> (<code>site-docs/learn/</code>) for learning and defense practice. During defense, real live traffic, HAProxy connection splits, WAL lag, and query latency run separately on <strong>Windows 2 (JC)</strong> in the standalone <code>monitoring/</code> dashboard.</p>
+      </div>
+
       <div class="scenario-bar">
         <div class="scenario-row">
-          <div class="seg-group" role="group" aria-label="Select system scenario">
+          <div class="seg-group" role="group" aria-label="Select teaching simulation scenario">
             <button type="button" class="seg-btn active" data-scenario="account">1. Account Order (₱315)</button>
             <button type="button" class="seg-btn" data-scenario="guest">2. Guest Checkout</button>
             <button type="button" class="seg-btn" data-scenario="reads">3. 6-Read Load Balance</button>
             <button type="button" class="seg-btn" data-scenario="race">4. Last-Croissant Race</button>
             <button type="button" class="seg-btn" data-scenario="failover">5. Replica B Failover</button>
-            <button type="button" class="seg-btn" data-scenario="live">6. Gate 4 Live Telemetry</button>
           </div>
           <div class="seg-group">
             <button type="button" class="btn" id="btn-toggle-repb">Toggle Replica B Offline</button>
             <button type="button" class="btn" id="btn-reset-flow">Reset Counters</button>
           </div>
-        </div>
-
-        <div class="telemetry-bar" id="telemetry-bar">
-          <span class="tag tag-ok">Live Telemetry Poll</span>
-          <label for="live-url" class="sr-only">FastAPI Telemetry Endpoint URL</label>
-          <input type="text" id="live-url" class="text-input" value="http://127.0.0.1:8000/api/v1/telemetry/recent">
-          <button type="button" class="btn btn-primary btn-lg" id="btn-live-poll">Start Polling (1s)</button>
-          <span class="tag" id="live-status">Idle — switch back to scenarios 1–5 for guided teaching steps.</span>
         </div>
       </div>
 
@@ -1769,6 +2185,68 @@
          LESSON 1: THE 6 LAPTOPS & OFFICIAL REAL-WORLD TOOLS
          =============================================================== -->
     <section class="lesson-view" id="view-lesson1" aria-label="Lesson 1: Laptops and Official Tools">
+      <h2>4-Folder Map: Where Every Code Block Lives &amp; When It Runs</h2>
+      <p class="prose muted-text">Picture the whole project like a school binder with 4 labeled folders. Follow what happens top-down the instant <strong>Ana clicks "Place Order"</strong>:</p>
+
+      <div class="binder-stack">
+        <article class="binder-card">
+          <div class="binder-head">
+            <h3 class="binder-title">Folder 1: Website UI — <code>frontend/src/app.js</code> (Browser)</h3>
+            <span class="tag">Zero SQL · Sends HTTP Only</span>
+          </div>
+          <div class="binder-meta">
+            <div><strong>When it runs:</strong> The instant Ana clicks <em>Place Order</em> in Chrome.</div>
+            <div><strong>What it calls next:</strong> Sends a plain JSON message over Wi-Fi to Menard's laptop (<code>:8000</code>).</div>
+          </div>
+          <pre><code>fetch("/api/v1/orders", { method: "POST", body: JSON.stringify(cart) })</code></pre>
+        </article>
+
+        <div class="binder-connector" aria-hidden="true">| HTTP POST /api/v1/orders (over Wi-Fi to Menard :8000) v</div>
+
+        <article class="binder-card is-highlight">
+          <div class="binder-head">
+            <h3 class="binder-title">Folder 2: Backend API — <code>backend/</code> (Menard · FastAPI Python)</h3>
+            <span class="tag tag-gold">Experiment 1 SQL Lives Here</span>
+          </div>
+          <div class="binder-meta">
+            <div><strong>When it runs:</strong> Automatically on every <code>POST /api/v1/orders</code> (runs twice at once if Ana &amp; Ben click together).</div>
+            <div><strong>What it calls next:</strong> Sends the transaction SQL through <code>psycopg</code> to Diane's HAProxy Write door (<code>:5433</code>).</div>
+          </div>
+          <pre><code>@app.post("/api/v1/orders")
+def place_order(cart):
+    with write_conn.transaction():  # sends BEGIN ... commits on exit
+        # SELECT ... ORDER BY product_slug FOR UPDATE -> UPDATE branch_stock -> INSERT pickup_orders</code></pre>
+        </article>
+
+        <div class="binder-connector" aria-hidden="true">| TCP Write Connection (to Diane HAProxy :5433) v</div>
+
+        <article class="binder-card">
+          <div class="binder-head">
+            <h3 class="binder-title">Folder 3: Traffic Director — <code>infra/haproxy.cfg</code> (Diane · HAProxy)</h3>
+            <span class="tag tag-accent">Zero SQL · Pure Traffic Cop</span>
+          </div>
+          <div class="binder-meta">
+            <div><strong>When it runs:</strong> 24/7 in the background watching ports <code>:5433</code> (Write) and <code>:5434</code> (Read).</div>
+            <div><strong>What it calls next:</strong> Forwards <code>:5433</code> straight to Michell's Primary; splits <code>:5434</code> across Replica A &amp; B.</div>
+          </div>
+          <pre><code>:5433 (WRITE door) -> Michell Primary :5432   |   :5434 (READ door) -> Diane Rep A / Rei Rep B</code></pre>
+        </article>
+
+        <div class="binder-connector" aria-hidden="true">| Live SQL Transaction Delivered to Michell PostgreSQL :5432 v</div>
+
+        <article class="binder-card">
+          <div class="binder-head">
+            <h3 class="binder-title">Folder 4: Database — <code>schema/migrations/</code> + PostgreSQL 18 (Michell Primary)</h3>
+            <span class="tag tag-focal">Real Lock Engine &amp; Tables</span>
+          </div>
+          <div class="binder-meta">
+            <div><strong>Migrations (run ONCE by Michell):</strong> <code>alembic upgrade head</code> creates empty tables &amp; Gate 3 indexes.</div>
+            <div><strong>Live Engine (runs on every checkout):</strong> Enforces <code>ORDER BY product_slug FOR UPDATE</code> so Ana &amp; Ben lock A-to-Z with zero deadlock.</div>
+          </div>
+          <pre><code>Ana locks 'cafe-latte' first -> Ben waits cleanly on 'cafe-latte' -> Ana COMMITs -> Ben reads fresh stock!</code></pre>
+        </article>
+      </div>
+
       <h2>6-Laptop Team Hardware Allocation</h2>
       <p class="prose muted-text">Our target deployment uses <strong>3 PostgreSQL 18 database nodes</strong> (1 Primary + 2 Replicas) while the other 3 laptops host the application server, performance monitoring dashboard, and storefront / load-testing tooling over local Wi-Fi with zero cloud dependency.</p>
 
@@ -2193,6 +2671,117 @@
           </div>
         </div>
       </div>
+
+      <h2>Where Does SQL Actually Live? (Schema vs. Stored Procedure vs. Backend Python vs. Migration vs. <code>psql</code>)</h2>
+      <p class="prose muted-text">Students often confuse a database <em>schema</em> with runnable application queries. In our distributed coffee shop project, each kind of SQL has one exact home:</p>
+
+      <div class="panel panel-table" style="margin-bottom:24px;">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Where / Layer</th>
+                <th>What It Actually Is</th>
+                <th>What Lives Here in <code>kro.</code></th>
+                <th>Owner &amp; Exact Path</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Schema</strong><br><code>public</code> inside PostgreSQL</td>
+                <td>Just a folder/namespace holding tables, views, indexes, and constraints — <strong>NOT</strong> runnable checkout logic.</td>
+                <td>Stores our 7 Option B tables and their PK/FK/<code>CHECK</code> definitions inside <code>coffee_db</code>.</td>
+                <td>All 3 PostgreSQL 18 nodes (Michell, Diane, Rei)</td>
+              </tr>
+              <tr>
+                <td><strong>2. Stored Procedure / Function</strong><br><code>CREATE PROCEDURE</code> / <code>CREATE FUNCTION</code></td>
+                <td>SQL logic saved and executed <em>inside</em> the database server (common in MS SQL / legacy enterprise ERP).</td>
+                <td>Not used for <code>kro.</code> checkout — keeping checkout logic in Python makes Git code review, unit testing, and HTTP <code>409</code> error handling transparent.</td>
+                <td>Optional DB-side pattern (good contrast for professor Q&amp;A)</td>
+              </tr>
+              <tr class="row-chosen">
+                <td><strong>3. Backend App Code</strong><br>FastAPI + <code>psycopg</code> / SQLAlchemy</td>
+                <td><strong>Where our checkout <code>BEGIN ... FOR UPDATE ... COMMIT</code> lives!</strong> Every HTTP checkout opens a DB transaction in Python, sends parameterized SQL, and handles <code>409 Conflict</code> cleanly in Git-versioned code.</td>
+                <td>Checkout transactions, Argon2id verification, server-side centavo pricing, and Write (<code>:5433</code>) vs. Read (<code>:5434</code>) pool selection.</td>
+                <td>Menard (Windows 1) · <code>backend/</code></td>
+              </tr>
+              <tr>
+                <td><strong>4. Alembic Migration</strong><br>Versioned DDL scripts</td>
+                <td>Ordered Python/SQL DDL revisions that run <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, and <code>CREATE INDEX</code> identically on every node.</td>
+                <td>Option B table definitions (Migration #1) and Gate 3 composite B-Tree indexes + <code>ANALYZE</code> (Migration #2).</td>
+                <td>Michell (Windows 3) · <code>schema/migrations/</code></td>
+              </tr>
+              <tr>
+                <td><strong>5. <code>psql</code> Terminal</strong><br>Interactive SQL shell</td>
+                <td>Direct command-line client for inspecting tables (<code>\dt</code>, <code>\d</code>), practicing Modules 1–6 in <code>coffee_learn</code>, and measuring queries.</td>
+                <td>Live lock demos, <code>EXPLAIN (ANALYZE, BUFFERS)</code> runs, <code>workloads.sql</code>, and WAL lag inspection.</td>
+                <td>All 6 teammates · <code>psql -d coffee_learn</code> / <code>coffee_db</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2>Deadlock Proof: Why <code>ORDER BY product_slug</code> Prevents Deadlocks</h2>
+      <p class="prose muted-text">Suppose <strong>Customer A (Ana)</strong> checks out <code>[cafe-latte, ham-cheese-croissant]</code> at the exact same millisecond <strong>Customer B (Ben)</strong> checks out <code>[ham-cheese-croissant, cafe-latte]</code>. Toggle between the two locking orders below and step through why alphabetical sorting makes circular waits mathematically impossible.</p>
+
+      <div class="panel" id="deadlock-panel">
+        <div class="panel-section">
+          <div class="scenario-row">
+            <div class="seg-group" role="group" aria-label="Deadlock proof mode">
+              <button type="button" class="seg-btn focal-active" id="btn-dl-bad">Without ORDER BY -&gt; DEADLOCK</button>
+              <button type="button" class="seg-btn" id="btn-dl-good">With ORDER BY product_slug -&gt; SAFE QUEUE</button>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="btn btn-lg" id="btn-dl-prev">Previous Step</button>
+              <button type="button" class="btn btn-primary btn-lg" id="btn-dl-next">Next Step</button>
+              <button type="button" class="btn btn-lg" id="btn-dl-reset">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="step-head">
+            <h3 style="margin:0;" id="dl-step-title">Step 1 of 4</h3>
+            <span class="tag tag-focal" id="dl-step-badge">Circular Risk</span>
+          </div>
+          <p class="prose muted-text" id="dl-step-summary" style="margin-bottom:14px;"></p>
+
+          <div class="lock-grid">
+            <div class="lock-slot" id="dl-slot-latte">
+              <div class="lock-slot-label">ROW LOCK: (valenzuela, cafe-latte)</div>
+              <div class="lock-slot-val" id="dl-val-latte">Unlocked</div>
+            </div>
+            <div class="lock-slot" id="dl-slot-croissant">
+              <div class="lock-slot-label">ROW LOCK: (valenzuela, ham-cheese-croissant)</div>
+              <div class="lock-slot-val" id="dl-val-croissant">Unlocked</div>
+            </div>
+            <div class="lock-slot" id="dl-slot-graph">
+              <div class="lock-slot-label">WAIT-FOR GRAPH STATUS</div>
+              <div class="lock-slot-val" id="dl-val-graph">No waits</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="deadlock-tracks" style="border-top:1px solid var(--rule);">
+          <div class="deadlock-track">
+            <div class="step-head">
+              <h4 style="margin:0;">Customer A (Ana) — Cart: <code>[Latte, Croissant]</code></h4>
+              <span class="tag tag-accent" id="dl-a-state">Running</span>
+            </div>
+            <p class="muted-text" id="dl-a-note" style="font-size:13.5px; margin-bottom:10px;"></p>
+            <pre><code id="dl-a-sql"></code></pre>
+          </div>
+          <div class="deadlock-track">
+            <div class="step-head">
+              <h4 style="margin:0;">Customer B (Ben) — Cart: <code>[Croissant, Latte]</code></h4>
+              <span class="tag tag-yellow-soft" id="dl-b-state">Running</span>
+            </div>
+            <p class="muted-text" id="dl-b-note" style="font-size:13.5px; margin-bottom:10px;"></p>
+            <pre><code id="dl-b-sql"></code></pre>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ===============================================================
@@ -2423,6 +3012,180 @@ ORDER BY n_tup_ins DESC;</code></pre>
 
       <div class="qa-list" id="qa-list"></div>
     </section>
+
+    <!-- ===============================================================
+         LESSON 6: PRACTICE LAB (WRITE IT YOURSELF)
+         =============================================================== -->
+    <section class="lesson-view" id="view-lesson6" aria-label="Lesson 6: Hands-On Practice Lab">
+      <h2>Practice Lab: Write the SQL &amp; Defend the Architecture Yourself</h2>
+      <p class="prose muted-text">Reading diagrams builds intuition; writing real PostgreSQL constraints, locking transactions, and composite indexes builds defense-ready competence. Every drill below validates your actual SQL live offline and flags subtle bugs like missing <code>ORDER BY product_slug</code> or reversed B-Tree columns.</p>
+
+      <!-- DRILL 1 -->
+      <div class="panel drill-panel" id="drill1-panel">
+        <div class="panel-section">
+          <div class="cmd-head">
+            <h3 style="margin:0;">Drill 1 — Write Database Guardrails (<code>CHECK</code> + <code>ON DELETE RESTRICT</code>)</h3>
+            <span class="tag tag-accent" id="drill1-badge">0 / 5 rules</span>
+          </div>
+          <p class="prose muted-text" style="margin-bottom:10px;">Complete the <code>branch_stock</code> table definition below so PostgreSQL itself blocks deleting any product referenced by branch stock (<code>REFERENCES products(product_slug) ON DELETE RESTRICT</code>) and refuses negative inventory (<code>CHECK (quantity &gt;= 0)</code>).</p>
+          <label class="drill-label" for="drill1-input">Your <code>CREATE TABLE branch_stock</code> SQL:</label>
+          <textarea id="drill1-input" class="sql-editor" spellcheck="false">CREATE TABLE branch_stock (
+    branch_code  text NOT NULL REFERENCES branches(branch_code) ON DELETE RESTRICT,
+    product_slug text NOT NULL /* TODO: add FK to products(product_slug) with safe delete rule */,
+    quantity     integer NOT NULL /* TODO: add CHECK constraint blocking negative stock */,
+    PRIMARY KEY (branch_code, product_slug)
+);</textarea>
+          <div class="drill-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-drill1-check">Check My SQL</button>
+            <button type="button" class="btn btn-lg" id="btn-drill1-hint">Show Hint</button>
+            <button type="button" class="btn btn-lg" id="btn-drill1-sol">Load Solution</button>
+            <button type="button" class="btn btn-lg" id="btn-drill1-reset">Reset</button>
+          </div>
+          <div class="hint-box hidden" id="drill1-hint">
+            <strong>Hint:</strong> On <code>product_slug</code>, mirror <code>branch_code</code> with <code>REFERENCES products(product_slug) ON DELETE RESTRICT</code>. On <code>quantity</code>, allow <code>0</code> (sold out is valid!) with <code>CHECK (quantity &gt;= 0)</code>.
+          </div>
+          <ul class="rule-list" id="drill1-feedback" aria-live="polite">
+            <li class="rule-item"><span class="tag">Ready</span><span>Edit the SQL above and click <strong>Check My SQL</strong> for rule-by-rule feedback.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- DRILL 2 -->
+      <div class="panel drill-panel" id="drill2-panel">
+        <div class="panel-section">
+          <div class="cmd-head">
+            <h3 style="margin:0;">Drill 2 — Write Safe Checkout Transaction Yourself (Module 3 Applied)</h3>
+            <span class="tag tag-accent" id="drill2-badge">0 / 6 rules</span>
+          </div>
+          <p class="prose muted-text" style="margin-bottom:10px;">Write the 4-step ACID transaction on <code>branch_stock</code> that locks both <code>'cafe-latte'</code> and <code>'ham-cheese-croissant'</code> at branch <code>'valenzuela'</code> without overselling OR deadlocking, subtracts <code>1</code> from each row, and commits durably.</p>
+          <label class="drill-label" for="drill2-input">Your Checkout Transaction SQL:</label>
+          <textarea id="drill2-input" class="sql-editor" style="min-height:190px;" spellcheck="false">-- 1. Start the atomic transaction
+
+-- 2. Lock both Valenzuela rows in alphabetical product_slug order
+
+-- 3. Subtract 1 unit from both rows in branch_stock
+
+-- 4. Commit durably and release row locks
+</textarea>
+          <div class="drill-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-drill2-check">Check My SQL</button>
+            <button type="button" class="btn btn-lg" id="btn-drill2-hint">Show Hint</button>
+            <button type="button" class="btn btn-lg" id="btn-drill2-sol">Load Solution</button>
+            <button type="button" class="btn btn-lg" id="btn-drill2-reset">Reset</button>
+          </div>
+          <div class="hint-box hidden" id="drill2-hint">
+            <strong>Hint:</strong> Wrap your statements in <code>BEGIN;</code> and <code>COMMIT;</code>. Inside, use <code>SELECT product_slug, quantity FROM branch_stock WHERE branch_code = 'valenzuela' AND product_slug IN ('cafe-latte', 'ham-cheese-croissant') ORDER BY product_slug FOR UPDATE;</code> followed by <code>UPDATE branch_stock SET quantity = quantity - 1 WHERE ...;</code>.
+          </div>
+          <ul class="rule-list" id="drill2-feedback" aria-live="polite">
+            <li class="rule-item"><span class="tag">Ready</span><span>Write the transaction above and click <strong>Check My SQL</strong> — missing <code>ORDER BY product_slug</code> or <code>FOR UPDATE</code> triggers explicit deadlock/race warnings.</span></li>
+          </ul>
+        </div>
+
+        <div class="panel-section">
+          <div class="cmd-head">
+            <h4 style="margin:0;">Where Menard Runs This Exact Transaction in FastAPI (<code>backend/</code>)</h4>
+            <span class="tag tag-mono">Python + psycopg v3 · Write Pool :5433</span>
+          </div>
+          <p class="muted-text prose" style="font-size:13.5px; margin-bottom:10px;">Your SQL is NOT pasted inside a schema folder — Menard's FastAPI backend opens a <code>psycopg</code> transaction block and sends parameterized SQL over HAProxy Write Port <code>:5433</code> to Michell's Primary:</p>
+          <pre><code># backend/services/checkout.py (Menard · Windows 1 -&gt; HAProxy :5433 -&gt; Primary)
+with write_conn.transaction():  # executes BEGIN ... COMMIT (or ROLLBACK on exception)
+    locked_rows = cur.execute(
+        """
+        SELECT product_slug, quantity
+        FROM branch_stock
+        WHERE branch_code = %s AND product_slug = ANY(%s)
+        ORDER BY product_slug
+        FOR UPDATE
+        """,
+        (branch_code, sorted_slugs),
+    ).fetchall()
+    # Verify every requested item has sufficient stock; raise HTTP 409 Conflict otherwise
+    cur.execute(
+        """
+        UPDATE branch_stock
+        SET quantity = quantity - %s
+        WHERE branch_code = %s AND product_slug = %s
+        """,
+        (qty, branch_code, slug),
+    )</code></pre>
+        </div>
+      </div>
+
+      <!-- DRILL 3 -->
+      <div class="panel drill-panel" id="drill3-panel">
+        <div class="panel-section">
+          <div class="cmd-head">
+            <h3 style="margin:0;">Drill 3 — Speed Up a Crawling 1M-Row Query Yourself (Module 4 Applied)</h3>
+            <span class="tag tag-focal" id="drill3-badge">Slow: 1,482.4 ms</span>
+          </div>
+          <p class="prose muted-text" style="margin-bottom:10px;">Valenzuela's store manager opens recent orders from the last 30 days on a 1,000,000-row <code>pickup_orders</code> table. Without a composite index, PostgreSQL reads 18,420 pages from disk and discards 972,590 rows:</p>
+
+          <div class="two-col" style="margin-bottom:14px;">
+            <div>
+              <h4 style="margin-top:0;">Target Slow Query (<code>workloads.sql</code>)</h4>
+              <pre><code>SELECT order_id, total_cents, created_at
+FROM pickup_orders
+WHERE branch_code = 'valenzuela'
+  AND created_at &gt;= now() - interval '30 days'
+ORDER BY created_at DESC
+LIMIT 50;</code></pre>
+            </div>
+            <div>
+              <div class="explain-status" id="drill3-explain-status">
+                <div class="step-head" style="margin-bottom:4px;">
+                  <strong id="drill3-plan-title">BEFORE: Seq Scan on pickup_orders</strong>
+                  <span class="tag tag-focal tabular" id="drill3-plan-ms">1,482.4 ms</span>
+                </div>
+                <span style="font-size:12.5px;" id="drill3-plan-sub">shared read=18420 · Rows Removed by Filter: 972,590</span>
+              </div>
+              <pre><code id="drill3-explain-code">Limit  (actual time=1481.9..1482.1 rows=50 loops=1)
+  -&gt; Sort  (Sort Key: created_at DESC, top-N heapsort)
+     -&gt; Seq Scan on pickup_orders  (actual time=0.04..1446.8 rows=27410)
+          Filter: (branch_code = 'valenzuela' AND created_at &gt;= ...)
+          Rows Removed by Filter: 972590
+          Buffers: shared hit=128 read=18420
+Execution Time: 1482.4 ms</code></pre>
+            </div>
+          </div>
+
+          <label class="drill-label" for="drill3-input">Write your composite index and <code>ANALYZE pickup_orders;</code> statement:</label>
+          <textarea id="drill3-input" class="sql-editor" style="min-height:112px;" spellcheck="false">-- Create the right composite B-Tree index on pickup_orders, then refresh planner statistics:
+</textarea>
+          <div class="drill-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-drill3-check">Test Index on Planner</button>
+            <button type="button" class="btn btn-lg" id="btn-drill3-hint">Show Hint</button>
+            <button type="button" class="btn btn-lg" id="btn-drill3-sol">Load Solution</button>
+            <button type="button" class="btn btn-lg" id="btn-drill3-reset">Reset</button>
+          </div>
+          <div class="hint-box hidden" id="drill3-hint">
+            <strong>Hint (Equality-Before-Range B-Tree Rule):</strong> Put the equality filter (<code>branch_code</code>) FIRST and the range/sort key (<code>created_at DESC</code>) SECOND: <code>CREATE INDEX idx_pickup_orders_branch_created ON pickup_orders (branch_code, created_at DESC);</code> followed by <code>ANALYZE pickup_orders;</code>.
+          </div>
+          <ul class="rule-list" id="drill3-feedback" aria-live="polite">
+            <li class="rule-item"><span class="tag">Ready</span><span>Write your index and stats refresh above, then click <strong>Test Index on Planner</strong> to see the live <code>EXPLAIN</code> plan flip.</span></li>
+          </ul>
+          <p class="muted-text prose" style="margin:12px 0 0; font-size:13.5px;"><strong>Project location:</strong> In our repository, Michell puts this exact index and statistics migration inside <strong>Alembic Migration #2 (<code>schema/migrations/</code>)</strong> so Primary (Michell), Replica A (Diane), and Replica B (Rei) build the exact same index cleanly before Gate 3/4 benchmarks.</p>
+        </div>
+      </div>
+
+      <!-- DRILL 4 -->
+      <div class="panel drill-panel" id="drill4-panel">
+        <div class="panel-section">
+          <div class="scenario-row" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">Drill 4 — 6-Scenario Defense Mastery Quiz</h3>
+              <p class="muted-text prose" style="margin:4px 0 0; font-size:13.5px;">Answer all 6 realistic professor and backend interview questions. Each click shows immediate mentor reasoning and updates your saved mastery score.</p>
+            </div>
+            <div class="seg-group">
+              <span class="tag tag-gold tabular" id="quiz-score-tag">Score: 0 / 6</span>
+              <button type="button" class="btn" id="btn-quiz-reset">Reset Quiz</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-section">
+          <div class="quiz-stack" id="quiz-container"></div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -2436,7 +3199,7 @@ ORDER BY n_tup_ins DESC;</code></pre>
   const VIEW_META = {
     flow: {
       title: 'Top-Down Distributed System Flow',
-      lead: 'Trace how one ₱315 pickup order travels top-down from Ralph\'s storefront through FastAPI and HAProxy to PostgreSQL 18 Primary, WAL replicas, and JC\'s live monitor.'
+      lead: 'Trace how one ₱315 pickup order travels top-down from Ralph\'s storefront through FastAPI and HAProxy to PostgreSQL 18 Primary, WAL replicas, and JC\'s monitoring view.'
     },
     lesson1: {
       title: 'Lesson 1 — The 6 Laptops & Official Tools',
@@ -2447,8 +3210,8 @@ ORDER BY n_tup_ins DESC;</code></pre>
       lead: 'Click any table in our orthogonal ERD to inspect keys, foreign-key delete rules, CHECK constraints, and why we chose 7 tables + JSONB over 10-table bloat.'
     },
     lesson3: {
-      title: 'Lesson 3 — Accounts, Guest Checkout & Row Locks',
-      lead: 'Compare Argon2id + HttpOnly sessions against zero-PII guest receipts, review fake-order defenses, and step through ACID checkout locks.'
+      title: 'Lesson 3 — Accounts, SQL Layers & Deadlock-Safe Row Locks',
+      lead: 'Compare Argon2id + HttpOnly sessions against zero-PII guest receipts, clarify where SQL actually lives, and prove why ORDER BY product_slug prevents deadlocks.'
     },
     lesson4: {
       title: 'Lesson 4 — 1M Rows, Live Monitor & B-Tree Speedups',
@@ -2457,6 +3220,10 @@ ORDER BY n_tup_ins DESC;</code></pre>
     lesson5: {
       title: 'Lesson 5 — Logical Replication, Playbook & Q&A',
       lead: 'Safe multi-node Alembic DDL rollout, filterable teammate defense commands, and 19 professor Q&A flashcards.'
+    },
+    lesson6: {
+      title: 'Lesson 6 — Practice Lab (Write It Yourself)',
+      lead: 'Write real PostgreSQL CHECK/RESTRICT guardrails, deadlock-safe checkout transactions, and 1M-row composite B-Tree indexes with instant validation, plus a 6-scenario mastery quiz.'
     }
   };
 
@@ -2544,7 +3311,6 @@ ORDER BY n_tup_ins DESC;</code></pre>
     stepIndex: 0,
     playing: false,
     speed: 1, // 0.5x = slow, 1x = normal (2000ms travel + 900ms hold), 1.5x = fast
-    mode: 'sim',
     writes: 0,
     repAReads: 0,
     repBReads: 0,
@@ -2555,17 +3321,13 @@ ORDER BY n_tup_ins DESC;</code></pre>
     lagText: '0 ms',
     runToken: 0,
     rafId: null,
-    holdTimer: null,
-    liveTimer: null,
-    liveSeenIds: new Set()
+    holdTimer: null
   };
 
   const packetLayer = document.getElementById('packet-layer');
   const allWires = Array.from(document.querySelectorAll('#topo-wires .topo-wire'));
   const allNodes = Array.from(document.querySelectorAll('.topo-node'));
   const traceListEl = document.getElementById('trace-list');
-  const globalModeTag = document.getElementById('global-mode-tag');
-  const telemetryBar = document.getElementById('telemetry-bar');
   const btnToggleRepB = document.getElementById('btn-toggle-repb');
 
   function formatTime() {
@@ -3134,7 +3896,6 @@ ORDER BY n_tup_ins DESC;</code></pre>
 
   function selectScenario(name) {
     stopPlayback();
-    stopLivePolling();
     flowState.scenario = name;
     flowState.stepIndex = 0;
 
@@ -3142,111 +3903,8 @@ ORDER BY n_tup_ins DESC;</code></pre>
       btn.classList.toggle('active', btn.dataset.scenario === name);
     });
 
-    const isLive = name === 'live';
-    flowState.mode = isLive ? 'live' : 'sim';
-    telemetryBar.classList.toggle('show', isLive);
-
-    if (isLive) {
-      globalModeTag.textContent = 'Gate 4 Live Telemetry';
-      globalModeTag.className = 'tag tag-ok';
-      clearPacketLayer();
-      highlightActive([], '');
-      document.getElementById('step-counter').textContent = 'Live Mode';
-      document.getElementById('step-kind-tag').textContent = 'Polling 1s';
-      document.getElementById('step-kind-tag').className = 'tag tag-ok';
-      document.getElementById('step-title').textContent = 'Poll real Gate 4 FastAPI telemetry events';
-      document.getElementById('step-desc').textContent = 'Click Start Polling (1s) above when Menard\'s FastAPI server is running on LAN. Every incoming event maps onto the exact orthogonal wires — zero fabricated metrics.';
-      document.getElementById('step-code').textContent = 'GET http://127.0.0.1:8000/api/v1/telemetry/recent\n-- Expected JSON array of {id, path, pool, served_by, db_ms, order_id}';
-      document.getElementById('btn-step-prev').disabled = true;
-      document.getElementById('btn-step-next').disabled = true;
-      document.getElementById('btn-step-play').disabled = true;
-      document.getElementById('btn-step-replay').disabled = true;
-    } else {
-      globalModeTag.textContent = 'Simulation Mode';
-      globalModeTag.className = 'tag tag-focal';
-      document.getElementById('btn-step-play').disabled = false;
-      document.getElementById('btn-step-replay').disabled = false;
-      renderStep(0, false);
-    }
+    renderStep(0, false);
   }
-
-  /* Live Telemetry Polling (Gate 4 Ready) */
-  const btnLivePoll = document.getElementById('btn-live-poll');
-  const liveStatusEl = document.getElementById('live-status');
-  const liveUrlInput = document.getElementById('live-url');
-
-  function stopLivePolling() {
-    if (flowState.liveTimer) {
-      clearInterval(flowState.liveTimer);
-      flowState.liveTimer = null;
-    }
-    btnLivePoll.textContent = 'Start Polling (1s)';
-  }
-
-  function showLiveEvent(ev) {
-    const pool = String(ev.pool || 'read').toLowerCase();
-    const served = String(ev.served_by || 'primary').toLowerCase();
-    const path = String(ev.path || '/api/v1/catalog');
-    const ms = ev.db_ms != null ? (ev.db_ms + ' ms') : '';
-    const isWrite = pool === 'write' || served.includes('primary');
-    const toRepB = served.includes('replica_b') || served.includes('repb') || served.includes('rei');
-
-    const wires = isWrite
-      ? ['wire-api-haproxy-w', 'wire-haproxy-primary']
-      : ['wire-api-haproxy-r', toRepB ? 'wire-haproxy-repb' : 'wire-haproxy-repa'];
-    const node = isWrite ? 'node-primary' : (toRepB ? 'node-repb' : 'node-repa');
-
-    if (isWrite) flowState.writes += 1;
-    else if (toRepB) flowState.repBReads += 1;
-    else flowState.repAReads += 1;
-    updateCountersUI();
-
-    flowState.runToken += 1;
-    animateWiresStep({
-      wires,
-      node,
-      kind: isWrite ? 'focal' : 'accent',
-      marker: (isWrite ? 'LIVE W ' : 'LIVE R ') + ms
-    }, flowState.runToken);
-
-    appendTrace('LIVE ' + path + ' -> ' + served + (ms ? ' (' + ms + ')' : ''));
-  }
-
-  async function pollLiveOnce() {
-    const url = liveUrlInput.value.trim();
-    if (!url) return;
-    try {
-      const resp = await fetch(url, { cache: 'no-store' });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
-      const events = Array.isArray(data) ? data : (Array.isArray(data.events) ? data.events : []);
-      liveStatusEl.className = 'tag tag-ok';
-      liveStatusEl.textContent = 'Connected · ' + events.length + ' recent events';
-      events.slice(0, 3).forEach((ev, idx) => {
-        const key = String(ev.id || ev.event_id || (ev.timestamp + '|' + ev.path + '|' + idx));
-        if (!flowState.liveSeenIds.has(key)) {
-          flowState.liveSeenIds.add(key);
-          showLiveEvent(ev);
-        }
-      });
-      if (flowState.liveSeenIds.size > 300) flowState.liveSeenIds.clear();
-    } catch (err) {
-      liveStatusEl.className = 'tag tag-focal';
-      liveStatusEl.textContent = 'Unreachable — start FastAPI telemetry on LAN or pick Scenarios 1–5.';
-    }
-  }
-
-  btnLivePoll.addEventListener('click', () => {
-    if (flowState.liveTimer) {
-      stopLivePolling();
-      liveStatusEl.className = 'tag';
-      liveStatusEl.textContent = 'Polling paused.';
-    } else {
-      pollLiveOnce();
-      flowState.liveTimer = setInterval(pollLiveOnce, 1000);
-      btnLivePoll.textContent = 'Stop Polling';
-    }
-  });
 
   /* Wire up Flow controls */
   document.querySelectorAll('[data-scenario]').forEach(btn => {
@@ -3264,7 +3922,6 @@ ORDER BY n_tup_ins DESC;</code></pre>
   });
 
   document.getElementById('btn-step-play').addEventListener('click', () => {
-    if (flowState.mode === 'live') return;
     if (flowState.playing) {
       stopPlayback();
     } else {
@@ -3277,7 +3934,6 @@ ORDER BY n_tup_ins DESC;</code></pre>
   });
 
   document.getElementById('btn-step-replay').addEventListener('click', () => {
-    if (flowState.mode === 'live') return;
     stopPlayback();
     flowState.playing = true;
     updatePlayButtonUI();
@@ -3308,7 +3964,7 @@ ORDER BY n_tup_ins DESC;</code></pre>
     setLockBadge('Lock: Idle');
     updateCountersUI();
     appendTrace('Counters reset to 0 and Valenzuela croissant stock restored to 30.');
-    if (flowState.mode === 'sim') renderStep(0, false);
+    renderStep(0, false);
   });
 
   document.getElementById('btn-clear-trace').addEventListener('click', () => {
@@ -3318,7 +3974,7 @@ ORDER BY n_tup_ins DESC;</code></pre>
   /* Keyboard shortcuts inside Flow Workbench */
   document.addEventListener('keydown', (e) => {
     const flowActive = document.getElementById('view-flow').classList.contains('active');
-    if (!flowActive || flowState.mode === 'live') return;
+    if (!flowActive) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     const inWorkbench = document.getElementById('flow-workbench').contains(e.target) || e.target === document.body;
@@ -3832,6 +4488,189 @@ ORDER BY n_tup_ins DESC;</code></pre>
   document.getElementById('btn-tx-prev').addEventListener('click', () => { txIdx -= 1; renderTxWalkthrough(); });
   document.getElementById('btn-tx-next').addEventListener('click', () => { txIdx += 1; renderTxWalkthrough(); });
   renderTxWalkthrough();
+
+  /* =========================================================================
+     LESSON 3: INTERACTIVE DEADLOCK PROOF (WITHOUT VS WITH ORDER BY)
+     ========================================================================= */
+  const DEADLOCK_SCENARIOS = {
+    bad: [
+      {
+        title: 'Step 1 of 4 — Both customers lock their own first cart item',
+        badge: 'Opposite First Locks', badgeClass: 'tag-focal',
+        summary: 'Without ORDER BY product_slug, each request locks items in raw cart arrival order. Customer A locks cafe-latte first while Customer B locks ham-cheese-croissant first.',
+        latte: 'HELD BY ANA (TX 1)', latteClass: 'is-locked-a',
+        croissant: 'HELD BY BEN (TX 2)', croissantClass: 'is-locked-b',
+        graph: 'No waits yet (cross-locks primed)', graphClass: '',
+        aState: 'Holds Latte', aStateClass: 'tag-accent',
+        aNote: 'TX 1 locks its first item (cafe-latte) cleanly.',
+        aSql: 'BEGIN;\nSELECT quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug = \'cafe-latte\'\nFOR UPDATE; -- LOCK ACQUIRED',
+        bState: 'Holds Croissant', bStateClass: 'tag-yellow-soft',
+        bNote: 'TX 2 locks its first item (ham-cheese-croissant) cleanly.',
+        bSql: 'BEGIN;\nSELECT quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug = \'ham-cheese-croissant\'\nFOR UPDATE; -- LOCK ACQUIRED'
+      },
+      {
+        title: 'Step 2 of 4 — Ana asks for item #2 (Croissant) & blocks on Ben',
+        badge: 'Ana Waits on Ben', badgeClass: 'tag-focal',
+        summary: 'Customer A now tries to lock ham-cheese-croissant. Because Customer B already holds that row lock, PostgreSQL suspends Ana (Wait-For edge: Ana -> Ben).',
+        latte: 'HELD BY ANA (TX 1)', latteClass: 'is-locked-a',
+        croissant: 'HELD BY BEN (ANA WAITING)', croissantClass: 'is-locked-b',
+        graph: 'Ana -> Ben (1-way wait)', graphClass: 'is-locked-b',
+        aState: 'BLOCKED on Ben', aStateClass: 'tag-focal',
+        aNote: 'TX 1 freezes waiting for Ben to release ham-cheese-croissant.',
+        aSql: 'SELECT quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug = \'ham-cheese-croissant\'\nFOR UPDATE; -- BLOCKED BY TX 2 (BEN)!',
+        bState: 'Holds Croissant', bStateClass: 'tag-yellow-soft',
+        bNote: 'TX 2 still holds croissant and is about to request item #2.',
+        bSql: '-- TX 2 still holds (valenzuela, ham-cheese-croissant)\n-- Next statement: lock cafe-latte...'
+      },
+      {
+        title: 'Step 3 of 4 — Ben asks for item #2 (Latte) -> CIRCULAR DEADLOCK!',
+        badge: 'DEADLOCK CYCLE', badgeClass: 'tag-focal',
+        summary: 'Customer B requests cafe-latte, which Ana holds while waiting for Ben! The wait-for graph forms a closed loop (Ana -> Ben -> Ana). Neither transaction can EVER finish on its own.',
+        latte: 'HELD BY ANA (BEN WAITING)', latteClass: 'is-deadlock',
+        croissant: 'HELD BY BEN (ANA WAITING)', croissantClass: 'is-deadlock',
+        graph: 'CYCLE: Ana -> Ben -> Ana!', graphClass: 'is-deadlock',
+        aState: 'FROZEN (Deadlock)', aStateClass: 'tag-focal',
+        aNote: 'Ana holds cafe-latte and waits forever for Ben\'s croissant.',
+        aSql: '-- TX 1 STILL BLOCKED waiting for TX 2\n-- Holds: cafe-latte | Wants: ham-cheese-croissant',
+        bState: 'FROZEN (Deadlock)', bStateClass: 'tag-focal',
+        bNote: 'Ben holds croissant and waits forever for Ana\'s cafe-latte.',
+        bSql: 'SELECT quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug = \'cafe-latte\'\nFOR UPDATE; -- BLOCKED BY TX 1 -> CYCLE!'
+      },
+      {
+        title: 'Step 4 of 4 — PostgreSQL Deadlock Detector kills one victim (40P01)',
+        badge: 'SQLSTATE 40P01 ABORT', badgeClass: 'tag-focal',
+        summary: 'After deadlock_timeout (1,000 ms), PostgreSQL breaks the cycle by forcibly aborting Ben\'s transaction with ERROR: deadlock detected. Users suffer a 1-second stall plus failed checkout.',
+        latte: 'Ana commits & releases', latteClass: 'is-locked-a',
+        croissant: 'Released after Ben ROLLBACK', croissantClass: 'is-deadlock',
+        graph: 'Victim aborted after 1000 ms', graphClass: 'is-deadlock',
+        aState: 'Unblocked (delayed 1s)', aStateClass: 'tag-accent',
+        aNote: 'Ana finally finishes, but only after a full 1,000 ms deadlock stall.',
+        aSql: '-- TX 1 unblocks once PG aborts TX 2:\nUPDATE branch_stock SET quantity = quantity - 1 ...;\nCOMMIT; -- Delayed by deadlock_timeout!',
+        bState: 'ABORTED (40P01)', bStateClass: 'tag-focal',
+        bNote: 'PostgreSQL aborts TX 2 automatically to break the circular wait.',
+        bSql: 'ERROR: deadlock detected (SQLSTATE 40P01)\nDETAIL: Process TX 2 waits for ShareLock on TX 1;\n        Process TX 1 waits for ShareLock on TX 2.\nROLLBACK;'
+      }
+    ],
+    good: [
+      {
+        title: 'Step 1 of 4 — ORDER BY product_slug enforces ONE global lock order',
+        badge: 'Sorted Lock Order', badgeClass: 'tag-ok',
+        summary: 'Before locking, PostgreSQL sorts target rows alphabetically: \'cafe-latte\' ALWAYS comes before \'ham-cheese-croissant\'. Even though Ben\'s cart arrived reversed, BOTH shoppers request cafe-latte first.',
+        latte: 'Requested 1st by BOTH A & B', latteClass: 'is-locked-a',
+        croissant: 'Unlocked (2nd in order)', croissantClass: '',
+        graph: 'Strict total order: latte < croissant', graphClass: 'is-ok',
+        aState: 'Sorted: [latte, croissant]', aStateClass: 'tag-accent',
+        aNote: 'Ana requests rows in alphabetical product_slug order.',
+        aSql: 'BEGIN;\nSELECT product_slug, quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug IN (\'cafe-latte\', \'ham-cheese-croissant\')\nORDER BY product_slug FOR UPDATE;',
+        bState: 'Sorted: [latte, croissant]', bStateClass: 'tag-yellow-soft',
+        bNote: 'Ben\'s cart [croissant, latte] is sorted to the EXACT same lock order!',
+        bSql: 'BEGIN;\nSELECT product_slug, quantity FROM branch_stock\nWHERE branch_code = \'valenzuela\'\n  AND product_slug IN (\'ham-cheese-croissant\', \'cafe-latte\')\nORDER BY product_slug FOR UPDATE;'
+      },
+      {
+        title: 'Step 2 of 4 — Ana locks cafe-latte; Ben queues holding ZERO locks',
+        badge: 'Safe Queue (No Cycle)', badgeClass: 'tag-ok',
+        summary: 'Ana wins the lock on cafe-latte first. Ben pauses waiting for cafe-latte — crucially, Ben holds ZERO other row locks, so Ana can NEVER be blocked by Ben.',
+        latte: 'HELD BY ANA (BEN QUEUED)', latteClass: 'is-locked-a',
+        croissant: 'Unlocked (nobody holds it)', croissantClass: '',
+        graph: 'Ben -> Ana (DAG, 0 locks held by Ben)', graphClass: 'is-ok',
+        aState: 'Holds Latte (Moving)', aStateClass: 'tag-accent',
+        aNote: 'TX 1 acquired cafe-latte and proceeds straight to croissant.',
+        aSql: '-- TX 1 acquires row #1: (valenzuela, cafe-latte)\n-- Moving immediately to row #2: ham-cheese-croissant',
+        bState: 'Queued (0 Locks Held)', bStateClass: 'tag-yellow-soft',
+        bNote: 'TX 2 waits cleanly at row #1 without holding any lock that could block Ana.',
+        bSql: '-- TX 2 pauses at row #1: (valenzuela, cafe-latte)\n-- Holds: NONE -> Cannot block TX 1!'
+      },
+      {
+        title: 'Step 3 of 4 — Ana locks croissant, updates stock & COMMITs in ~2 ms',
+        badge: 'Ana 200 OK', badgeClass: 'tag-ok',
+        summary: 'Because croissant is unlocked, Ana grabs it immediately, deducts stock, commits durably to WAL, and releases BOTH row locks in milliseconds.',
+        latte: 'Released by Ana (COMMIT)', latteClass: 'is-ok',
+        croissant: 'Released by Ana (COMMIT)', croissantClass: 'is-ok',
+        graph: 'Ana finished -> Ben unblocking', graphClass: 'is-ok',
+        aState: 'COMMITTED (200 OK)', aStateClass: 'tag-ok',
+        aNote: 'TX 1 finishes with zero deadlock delay and releases both locks.',
+        aSql: '-- TX 1 locks ham-cheese-croissant immediately!\nUPDATE branch_stock SET quantity = quantity - 1\nWHERE branch_code = \'valenzuela\'\n  AND product_slug IN (\'cafe-latte\', \'ham-cheese-croissant\');\nCOMMIT;',
+        bState: 'Unblocking...', bStateClass: 'tag-yellow-soft',
+        bNote: 'As soon as Ana commits, PostgreSQL wakes Ben immediately.',
+        bSql: '-- TX 2 wakes up immediately with fresh post-commit quantities!'
+      },
+      {
+        title: 'Step 4 of 4 — Ben locks both rows cleanly & commits (or clean 409)',
+        badge: 'Deadlock Mathematically Impossible', badgeClass: 'tag-ok',
+        summary: 'Ben locks cafe-latte then ham-cheese-croissant in order, checks fresh post-commit stock, and either commits (200 OK) or cleanly returns HTTP 409 Conflict if stock hit 0. Because locks only move forward alphabetically, a cycle can NEVER form.',
+        latte: 'Released by Ben', latteClass: 'is-ok',
+        croissant: 'Released by Ben', croissantClass: 'is-ok',
+        graph: '0 Deadlocks · Strict DAG Proven', graphClass: 'is-ok',
+        aState: 'Done (200 OK)', aStateClass: 'tag-ok',
+        aNote: 'Receipt saved; stock accurately decremented.',
+        aSql: '-- TX 1 completed cleanly (~2 ms)',
+        bState: 'Done (200 OK or 409)', bStateClass: 'tag-ok',
+        bNote: 'TX 2 reads post-commit quantities and commits or rolls back cleanly.',
+        bSql: '-- TX 2 acquires cafe-latte -> ham-cheese-croissant:\nUPDATE branch_stock SET quantity = quantity - 1 ...;\nCOMMIT; -- Zero 40P01 deadlocks!'
+      }
+    ]
+  };
+
+  let dlMode = 'bad';
+  let dlIdx = 0;
+
+  function renderDeadlockProof() {
+    const steps = DEADLOCK_SCENARIOS[dlMode];
+    dlIdx = Math.max(0, Math.min(steps.length - 1, dlIdx));
+    const st = steps[dlIdx];
+
+    document.getElementById('dl-step-title').textContent = st.title;
+    const badge = document.getElementById('dl-step-badge');
+    badge.textContent = st.badge;
+    badge.className = 'tag ' + st.badgeClass;
+    document.getElementById('dl-step-summary').textContent = st.summary;
+
+    const slotL = document.getElementById('dl-slot-latte');
+    slotL.className = 'lock-slot' + (st.latteClass ? ' ' + st.latteClass : '');
+    document.getElementById('dl-val-latte').textContent = st.latte;
+
+    const slotC = document.getElementById('dl-slot-croissant');
+    slotC.className = 'lock-slot' + (st.croissantClass ? ' ' + st.croissantClass : '');
+    document.getElementById('dl-val-croissant').textContent = st.croissant;
+
+    const slotG = document.getElementById('dl-slot-graph');
+    slotG.className = 'lock-slot' + (st.graphClass ? ' ' + st.graphClass : '');
+    document.getElementById('dl-val-graph').textContent = st.graph;
+
+    const aState = document.getElementById('dl-a-state');
+    aState.textContent = st.aState;
+    aState.className = 'tag ' + st.aStateClass;
+    document.getElementById('dl-a-note').textContent = st.aNote;
+    document.getElementById('dl-a-sql').textContent = st.aSql;
+
+    const bState = document.getElementById('dl-b-state');
+    bState.textContent = st.bState;
+    bState.className = 'tag ' + st.bStateClass;
+    document.getElementById('dl-b-note').textContent = st.bNote;
+    document.getElementById('dl-b-sql').textContent = st.bSql;
+
+    document.getElementById('btn-dl-prev').disabled = (dlIdx === 0);
+    document.getElementById('btn-dl-next').disabled = (dlIdx === steps.length - 1);
+  }
+
+  document.getElementById('btn-dl-bad').addEventListener('click', () => {
+    dlMode = 'bad';
+    dlIdx = 0;
+    document.getElementById('btn-dl-bad').className = 'seg-btn focal-active';
+    document.getElementById('btn-dl-good').className = 'seg-btn';
+    renderDeadlockProof();
+  });
+  document.getElementById('btn-dl-good').addEventListener('click', () => {
+    dlMode = 'good';
+    dlIdx = 0;
+    document.getElementById('btn-dl-good').className = 'seg-btn active';
+    document.getElementById('btn-dl-bad').className = 'seg-btn';
+    renderDeadlockProof();
+  });
+  document.getElementById('btn-dl-prev').addEventListener('click', () => { dlIdx -= 1; renderDeadlockProof(); });
+  document.getElementById('btn-dl-next').addEventListener('click', () => { dlIdx += 1; renderDeadlockProof(); });
+  document.getElementById('btn-dl-reset').addEventListener('click', () => { dlIdx = 0; renderDeadlockProof(); });
+  renderDeadlockProof();
 
   /* =========================================================================
      LESSON 4: CALM 1M-ROW SEQ SCAN VS B-TREE INDEX SCAN WORKBENCH
@@ -4453,6 +5292,611 @@ ORDER BY n_tup_ins DESC;</code></pre>
     qaListEl.querySelectorAll('.qa-trigger').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
     qaListEl.querySelectorAll('.qa-body').forEach(b => b.classList.remove('open'));
   });
+
+  /* =========================================================================
+     LESSON 6: HANDS-ON PRACTICE LAB (DRILLS 1-4)
+     ========================================================================= */
+  function stripSqlComments(sql) {
+    return String(sql || '')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/--[^\n]*/g, ' ');
+  }
+
+  function renderRuleList(ulEl, rules) {
+    ulEl.innerHTML = '';
+    rules.forEach(r => {
+      const li = document.createElement('li');
+      li.className = 'rule-item ' + (r.pass ? 'is-pass' : (r.warn ? 'is-warn' : ''));
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + (r.pass ? 'tag-ok' : (r.warn ? 'tag-focal' : 'tag-accent'));
+      tag.textContent = r.pass ? 'PASS' : (r.warn ? 'WARN' : 'TODO');
+      const txt = document.createElement('span');
+      txt.textContent = r.msg;
+      li.appendChild(tag);
+      li.appendChild(txt);
+      ulEl.appendChild(li);
+    });
+  }
+
+  /* ----- DRILL 1: branch_stock CHECK + ON DELETE RESTRICT ----- */
+  const DRILL1_STARTER =
+    'CREATE TABLE branch_stock (\n' +
+    '    branch_code  text NOT NULL REFERENCES branches(branch_code) ON DELETE RESTRICT,\n' +
+    '    product_slug text NOT NULL /* TODO: add FK to products(product_slug) with safe delete rule */,\n' +
+    '    quantity     integer NOT NULL /* TODO: add CHECK constraint blocking negative stock */,\n' +
+    '    PRIMARY KEY (branch_code, product_slug)\n' +
+    ');';
+
+  const DRILL1_SOLUTION =
+    'CREATE TABLE branch_stock (\n' +
+    '    branch_code  text NOT NULL REFERENCES branches(branch_code) ON DELETE RESTRICT,\n' +
+    '    product_slug text NOT NULL REFERENCES products(product_slug) ON DELETE RESTRICT,\n' +
+    '    quantity     integer NOT NULL CHECK (quantity >= 0),\n' +
+    '    PRIMARY KEY (branch_code, product_slug)\n' +
+    ');';
+
+  const drill1Input = document.getElementById('drill1-input');
+  const drill1Badge = document.getElementById('drill1-badge');
+  const drill1Feedback = document.getElementById('drill1-feedback');
+  const drill1Hint = document.getElementById('drill1-hint');
+
+  function validateDrill1() {
+    const clean = stripSqlComments(drill1Input.value);
+    const hasRefProducts = /\breferences\s+(?:public\.)?products(?:\s*\(\s*product_slug\s*\))?/i.test(clean);
+    const hasRefProductsCol = /\breferences\s+(?:public\.)?products\s*\(\s*product_slug\s*\)/i.test(clean);
+
+    const slugInlineMatch = clean.match(/\bproduct_slug\s+text[\s\S]*?(?=,\s*(?:quantity|primary\s+key|foreign\s+key|constraint|\))|\bquantity\s+integer|$)/i);
+    const slugSeg = slugInlineMatch ? slugInlineMatch[0] : '';
+    const hasRestrictInline = /\bon\s+delete\s+restrict\b/i.test(slugSeg);
+    const hasRestrictTableFk = /\bforeign\s+key\s*\(\s*product_slug\s*\)\s*references\s+(?:public\.)?products[\s\S]*?\bon\s+delete\s+restrict\b/i.test(clean);
+    const hasRestrict = hasRestrictInline || hasRestrictTableFk;
+    const usedCascadeOnProd = /\bon\s+delete\s+cascade\b/i.test(slugSeg) ||
+      /\bforeign\s+key\s*\(\s*product_slug\s*\)\s*references\s+(?:public\.)?products[\s\S]*?\bon\s+delete\s+cascade\b/i.test(clean);
+
+    const hasCheck = /\bcheck\s*\(/i.test(clean);
+    const hasQtyGteZero = /\bcheck\s*\(\s*(?:quantity\s*>=\s*0|0\s*<=\s*quantity)\s*\)/i.test(clean);
+    const usedQtyGtZero = !hasQtyGteZero && /\bcheck\s*\(\s*(?:quantity\s*>\s*0|0\s*<\s*quantity)\s*\)/i.test(clean);
+    const hasPk = /\bprimary\s+key\s*\(\s*branch_code\s*,\s*product_slug\s*\)/i.test(clean);
+
+    const rules = [
+      {
+        pass: hasRefProducts,
+        warn: false,
+        msg: hasRefProducts
+          ? (hasRefProductsCol
+            ? 'REFERENCES products(product_slug) links branch stock to the master menu catalog.'
+            : 'REFERENCES products found (tip: writing products(product_slug) makes the target column explicit).')
+          : 'Missing foreign key: add REFERENCES products(product_slug) on product_slug.'
+      },
+      {
+        pass: hasRestrict,
+        warn: usedCascadeOnProd,
+        msg: hasRestrict
+          ? 'ON DELETE RESTRICT blocks accidentally deleting a product that still has branch inventory.'
+          : (usedCascadeOnProd
+            ? 'Dangerous ON DELETE CASCADE detected on product_slug! CASCADE silently wipes stock rows on product delete — change it to ON DELETE RESTRICT.'
+            : 'Missing ON DELETE RESTRICT on the product_slug foreign key.')
+      },
+      {
+        pass: hasCheck,
+        warn: false,
+        msg: hasCheck
+          ? 'CHECK (...) constraint keyword found on branch_stock.'
+          : 'Missing CHECK (...) constraint on quantity.'
+      },
+      {
+        pass: hasQtyGteZero,
+        warn: usedQtyGtZero,
+        msg: hasQtyGteZero
+          ? 'CHECK (quantity >= 0) enforces non-negative inventory at the PostgreSQL engine layer.'
+          : (usedQtyGtZero
+            ? 'Too strict! CHECK (quantity > 0) prevents selling the last croissant (0 is valid sold-out stock). Use CHECK (quantity >= 0).'
+            : 'Missing non-negative stock guard: add CHECK (quantity >= 0).')
+      },
+      {
+        pass: hasPk,
+        warn: false,
+        msg: hasPk
+          ? 'Composite PRIMARY KEY (branch_code, product_slug) prevents duplicate stock rows per branch.'
+          : 'Keep PRIMARY KEY (branch_code, product_slug) so each branch holds at most one row per product.'
+      }
+    ];
+
+    const passed = rules.filter(r => r.pass).length;
+    drill1Badge.textContent = passed + ' / ' + rules.length + ' rules';
+    drill1Badge.className = 'tag ' + (passed === rules.length ? 'tag-ok' : 'tag-accent');
+    renderRuleList(drill1Feedback, rules);
+  }
+
+  document.getElementById('btn-drill1-check').addEventListener('click', validateDrill1);
+  document.getElementById('btn-drill1-hint').addEventListener('click', () => {
+    drill1Hint.classList.toggle('hidden');
+  });
+  document.getElementById('btn-drill1-sol').addEventListener('click', () => {
+    drill1Input.value = DRILL1_SOLUTION;
+    validateDrill1();
+  });
+  document.getElementById('btn-drill1-reset').addEventListener('click', () => {
+    drill1Input.value = DRILL1_STARTER;
+    drill1Badge.textContent = '0 / 5 rules';
+    drill1Badge.className = 'tag tag-accent';
+    drill1Hint.classList.add('hidden');
+    drill1Feedback.innerHTML = '<li class="rule-item"><span class="tag">Ready</span><span>Edit the SQL above and click <strong>Check My SQL</strong> for rule-by-rule feedback.</span></li>';
+  });
+
+  /* ----- DRILL 2: Safe Checkout Transaction (Module 3 Applied) ----- */
+  const DRILL2_STARTER =
+    '-- 1. Start the atomic transaction\n\n' +
+    '-- 2. Lock both Valenzuela rows in alphabetical product_slug order\n\n' +
+    '-- 3. Subtract 1 unit from both rows in branch_stock\n\n' +
+    '-- 4. Commit durably and release row locks\n';
+
+  const DRILL2_SOLUTION =
+    'BEGIN;\n\n' +
+    'SELECT product_slug, quantity\n' +
+    'FROM branch_stock\n' +
+    'WHERE branch_code = \'valenzuela\'\n' +
+    '  AND product_slug IN (\'cafe-latte\', \'ham-cheese-croissant\')\n' +
+    'ORDER BY product_slug\n' +
+    'FOR UPDATE;\n\n' +
+    'UPDATE branch_stock\n' +
+    'SET quantity = quantity - 1\n' +
+    'WHERE branch_code = \'valenzuela\'\n' +
+    '  AND product_slug IN (\'cafe-latte\', \'ham-cheese-croissant\');\n\n' +
+    'COMMIT;';
+
+  const drill2Input = document.getElementById('drill2-input');
+  const drill2Badge = document.getElementById('drill2-badge');
+  const drill2Feedback = document.getElementById('drill2-feedback');
+  const drill2Hint = document.getElementById('drill2-hint');
+
+  function validateDrill2() {
+    const clean = stripSqlComments(drill2Input.value);
+    const beginMatch = clean.match(/\b(begin|start\s+transaction)\b/i);
+    const commitMatch = clean.match(/\bcommit\b/i);
+    const hasBegin = Boolean(beginMatch);
+    const hasSelectStock = /\bselect\b[\s\S]*?\bfrom\s+(?:public\.)?branch_stock\b/i.test(clean);
+    const hasTargets = /valenzuela/i.test(clean) && /cafe-latte/i.test(clean) && /ham-cheese-croissant/i.test(clean);
+    const hasOrderBy = /\border\s+by\s+[a-z0-9_."]*product_slug\b/i.test(clean);
+    const hasForUpdate = /\bfor\s+update\b/i.test(clean);
+    const hasUpdate = /\bupdate\s+(?:public\.)?branch_stock\b[\s\S]*?\bset\s+quantity\s*=\s*quantity\s*-\s*(?:1|\$1|%s|\d+)\b/i.test(clean);
+    const hasCommit = Boolean(commitMatch) && (!beginMatch || commitMatch.index > beginMatch.index);
+
+    const rules = [
+      {
+        pass: hasBegin,
+        warn: false,
+        msg: hasBegin
+          ? 'BEGIN opens one indivisible ACID transaction block.'
+          : 'Missing BEGIN; — without a transaction block, PostgreSQL runs autocommit and FOR UPDATE locks release immediately!'
+      },
+      {
+        pass: hasSelectStock && hasTargets,
+        warn: false,
+        msg: (hasSelectStock && hasTargets)
+          ? 'SELECT ... FROM branch_stock targets valenzuela + cafe-latte + ham-cheese-croissant.'
+          : (!hasSelectStock
+            ? 'Missing SELECT ... FROM branch_stock statement to lock the target inventory rows.'
+            : 'Filter branch_stock for branch_code = \'valenzuela\' and both \'cafe-latte\' and \'ham-cheese-croissant\'.')
+      },
+      {
+        pass: hasOrderBy,
+        warn: !hasOrderBy,
+        msg: hasOrderBy
+          ? 'ORDER BY product_slug guarantees identical alphabetical lock ordering across every checkout (zero deadlocks!).'
+          : 'DEADLOCK WARNING: Missing ORDER BY product_slug! Customer A ([latte, croissant]) and Customer B ([croissant, latte]) can acquire locks in opposite order and deadlock (SQLSTATE 40P01).'
+      },
+      {
+        pass: hasForUpdate,
+        warn: !hasForUpdate,
+        msg: hasForUpdate
+          ? 'FOR UPDATE acquires exclusive row-level locks on Primary so concurrent buyers queue safely.'
+          : 'OVERSELL / RACE WARNING: Missing FOR UPDATE! Without row locks, two concurrent buyers both read quantity = 1 and oversell the last croissant.'
+      },
+      {
+        pass: hasUpdate,
+        warn: false,
+        msg: hasUpdate
+          ? 'UPDATE branch_stock SET quantity = quantity - 1 decrements stock safely under the row lock.'
+          : 'Missing UPDATE branch_stock SET quantity = quantity - 1 ... statement.'
+      },
+      {
+        pass: hasCommit,
+        warn: false,
+        msg: hasCommit
+          ? 'COMMIT flushes changes durably to WAL, streams to replicas, and releases the row locks.'
+          : 'Missing COMMIT; after your statements to persist the transaction and release locks.'
+      }
+    ];
+
+    const passed = rules.filter(r => r.pass).length;
+    drill2Badge.textContent = passed + ' / ' + rules.length + ' rules';
+    drill2Badge.className = 'tag ' + (passed === rules.length ? 'tag-ok' : (passed >= 3 ? 'tag-accent' : 'tag-focal'));
+    renderRuleList(drill2Feedback, rules);
+  }
+
+  document.getElementById('btn-drill2-check').addEventListener('click', validateDrill2);
+  document.getElementById('btn-drill2-hint').addEventListener('click', () => {
+    drill2Hint.classList.toggle('hidden');
+  });
+  document.getElementById('btn-drill2-sol').addEventListener('click', () => {
+    drill2Input.value = DRILL2_SOLUTION;
+    validateDrill2();
+  });
+  document.getElementById('btn-drill2-reset').addEventListener('click', () => {
+    drill2Input.value = DRILL2_STARTER;
+    drill2Badge.textContent = '0 / 6 rules';
+    drill2Badge.className = 'tag tag-accent';
+    drill2Hint.classList.add('hidden');
+    drill2Feedback.innerHTML = '<li class="rule-item"><span class="tag">Ready</span><span>Write the transaction above and click <strong>Check My SQL</strong> — missing <code>ORDER BY product_slug</code> or <code>FOR UPDATE</code> triggers explicit deadlock/race warnings.</span></li>';
+  });
+
+  /* ----- DRILL 3: 1M-Row Composite B-Tree Index + Live EXPLAIN Flip ----- */
+  const DRILL3_STARTER =
+    '-- Create the right composite B-Tree index on pickup_orders, then refresh planner statistics:\n';
+
+  const DRILL3_SOLUTION =
+    'CREATE INDEX idx_pickup_orders_branch_created\n' +
+    'ON pickup_orders (branch_code, created_at DESC);\n\n' +
+    'ANALYZE pickup_orders;';
+
+  const EXPLAIN_SLOW =
+    'Limit  (actual time=1481.9..1482.1 rows=50 loops=1)\n' +
+    '  -> Sort  (Sort Key: created_at DESC, top-N heapsort)\n' +
+    '     -> Seq Scan on pickup_orders  (actual time=0.04..1446.8 rows=27410)\n' +
+    '          Filter: (branch_code = \'valenzuela\' AND created_at >= ...)\n' +
+    '          Rows Removed by Filter: 972590\n' +
+    '          Buffers: shared hit=128 read=18420\n' +
+    'Execution Time: 1482.4 ms';
+
+  const EXPLAIN_REVERSED =
+    'Limit  (actual time=12.4..194.2 rows=50 loops=1)\n' +
+    '  -> Index Scan using idx_reversed on pickup_orders\n' +
+    '       Index Cond: (created_at >= now() - interval \'30 days\')\n' +
+    '       Filter: (branch_code = \'valenzuela\')\n' +
+    '       Rows Removed by Filter: 54820   -- wrong branches scanned first!\n' +
+    '       Buffers: shared hit=1420 read=3110\n' +
+    'Execution Time: 194.6 ms   (Suboptimal: Equality column came SECOND)';
+
+  const EXPLAIN_FAST =
+    'Limit  (actual time=0.06..2.14 rows=50 loops=1)\n' +
+    '  -> Index Scan using idx_pickup_orders_branch_created on pickup_orders\n' +
+    '       Index Cond: (branch_code = \'valenzuela\' AND created_at >= ...)\n' +
+    '       Rows Removed by Filter: 0\n' +
+    '       Buffers: shared hit=54 read=0\n' +
+    'Execution Time: 2.3 ms   (644x faster · 0 Rows Removed)';
+
+  const drill3Input = document.getElementById('drill3-input');
+  const drill3Badge = document.getElementById('drill3-badge');
+  const drill3Feedback = document.getElementById('drill3-feedback');
+  const drill3Hint = document.getElementById('drill3-hint');
+  const drill3ExplainStatus = document.getElementById('drill3-explain-status');
+  const drill3PlanTitle = document.getElementById('drill3-plan-title');
+  const drill3PlanMs = document.getElementById('drill3-plan-ms');
+  const drill3PlanSub = document.getElementById('drill3-plan-sub');
+  const drill3ExplainCode = document.getElementById('drill3-explain-code');
+
+  function setDrill3PlanCard(mode) {
+    if (mode === 'fast') {
+      drill3ExplainStatus.className = 'explain-status is-fast';
+      drill3PlanTitle.textContent = 'AFTER: Index Scan on pickup_orders (644x faster!)';
+      drill3PlanMs.textContent = '2.3 ms (644x faster)';
+      drill3PlanMs.className = 'tag tag-ok tabular';
+      drill3PlanSub.textContent = 'shared hit=54 read=0 · Rows Removed by Filter: 0';
+      drill3ExplainCode.textContent = EXPLAIN_FAST;
+      drill3Badge.textContent = 'Index Scan — 2.3 ms (644x faster)';
+      drill3Badge.className = 'tag tag-ok';
+    } else if (mode === 'reversed') {
+      drill3ExplainStatus.className = 'explain-status is-mid';
+      drill3PlanTitle.textContent = 'SUBOPTIMAL: Reversed Column Order (created_at, branch_code)';
+      drill3PlanMs.textContent = '194.6 ms';
+      drill3PlanMs.className = 'tag tag-yellow-soft tabular';
+      drill3PlanSub.textContent = 'Scans all 3 branches over 30 days & discards ~54,820 rows';
+      drill3ExplainCode.textContent = EXPLAIN_REVERSED;
+      drill3Badge.textContent = 'Reversed Columns — 194.6 ms';
+      drill3Badge.className = 'tag tag-yellow-soft';
+    } else if (mode === 'needs-analyze') {
+      drill3ExplainStatus.className = 'explain-status is-mid';
+      drill3PlanTitle.textContent = 'ALMOST DONE: Index Created, Refresh pg_statistic!';
+      drill3PlanMs.textContent = 'Run ANALYZE';
+      drill3PlanMs.className = 'tag tag-yellow-soft tabular';
+      drill3PlanSub.textContent = 'Add ANALYZE pickup_orders; so the Query Planner updates row histograms';
+      drill3ExplainCode.textContent = EXPLAIN_SLOW;
+      drill3Badge.textContent = 'Missing ANALYZE pickup_orders;';
+      drill3Badge.className = 'tag tag-yellow-soft';
+    } else {
+      drill3ExplainStatus.className = 'explain-status';
+      drill3PlanTitle.textContent = 'BEFORE: Seq Scan on pickup_orders';
+      drill3PlanMs.textContent = '1,482.4 ms';
+      drill3PlanMs.className = 'tag tag-focal tabular';
+      drill3PlanSub.textContent = 'shared read=18420 · Rows Removed by Filter: 972,590';
+      drill3ExplainCode.textContent = EXPLAIN_SLOW;
+      drill3Badge.textContent = 'Slow: 1,482.4 ms';
+      drill3Badge.className = 'tag tag-focal';
+    }
+  }
+
+  function validateDrill3() {
+    const clean = stripSqlComments(drill3Input.value);
+    const hasCreateIndex = /\bcreate\s+(?:unique\s+)?index(?:\s+concurrently)?\b/i.test(clean);
+    const hasOnTable = /\bon\s+(?:public\.)?pickup_orders\b/i.test(clean);
+    const colListMatch = clean.match(/\bon\s+(?:public\.)?pickup_orders\s*(?:using\s+\w+\s*)?\(([^)]+)\)/i);
+
+    let cols = [];
+    let hasDescOnCreated = false;
+    if (colListMatch) {
+      const parts = colListMatch[1].split(',').map(s => s.trim()).filter(Boolean);
+      cols = parts.map(p => p.split(/\s+/)[0].replace(/["`]/g, '').toLowerCase());
+      const createdPart = parts.find(p => /^["`]?created_at["`]?\b/i.test(p));
+      if (createdPart && /\bdesc\b/i.test(createdPart)) hasDescOnCreated = true;
+    }
+
+    const posBranch = cols.indexOf('branch_code');
+    const posCreated = cols.indexOf('created_at');
+    const hasBothCols = posBranch !== -1 && posCreated !== -1;
+    const isReversed = hasBothCols && posCreated < posBranch;
+    const isRightOrder = hasBothCols && posBranch === 0 && posCreated === 1;
+    const hasAnalyze = /\banalyze(?:\s+verbose)?\s+(?:public\.)?pickup_orders\b/i.test(clean);
+    const hasBareAnalyze = !hasAnalyze && /\banalyze\s*;/i.test(clean);
+
+    const rules = [
+      {
+        pass: hasCreateIndex,
+        warn: false,
+        msg: hasCreateIndex
+          ? 'CREATE INDEX statement detected.'
+          : 'Missing CREATE INDEX statement (e.g., CREATE INDEX idx_pickup_orders_branch_created ...).'
+      },
+      {
+        pass: hasOnTable,
+        warn: false,
+        msg: hasOnTable
+          ? 'Targets table pickup_orders.'
+          : 'Specify ON pickup_orders as the indexed table.'
+      },
+      {
+        pass: isRightOrder,
+        warn: isReversed,
+        msg: isRightOrder
+          ? (hasDescOnCreated
+            ? 'Optimal column order (branch_code, created_at DESC)! Equality filter first narrows to Valenzuela, then walks pre-sorted newest-first rows.'
+            : 'Correct column order (branch_code, created_at)! Tip: adding DESC matches ORDER BY created_at DESC directly (PostgreSQL can also scan backward).')
+          : (isReversed
+            ? 'REVERSED COLUMN ORDER! Putting created_at BEFORE branch_code violates the Equality-Before-Range B-Tree Rule: PostgreSQL scans 30 days across ALL branches (sta-mesa, quezon-city, valenzuela) and throws away ~67% of rows. Put branch_code FIRST: (branch_code, created_at DESC).'
+            : (posBranch !== -1 && posCreated === -1
+              ? 'Include created_at DESC as the second column so PostgreSQL avoids sorting all Valenzuela orders.'
+              : (posCreated !== -1 && posBranch === -1
+                ? 'Include branch_code as the FIRST column (equality filter before range/sort column).'
+                : 'Specify composite columns (branch_code, created_at DESC) inside parentheses.')))
+      },
+      {
+        pass: hasAnalyze,
+        warn: hasBareAnalyze,
+        msg: hasAnalyze
+          ? 'ANALYZE pickup_orders refreshes pg_statistic histograms so the Query Planner switches to Index Scan.'
+          : (hasBareAnalyze
+            ? 'Target the table explicitly with ANALYZE pickup_orders; so statistics refresh immediately on pickup_orders.'
+            : 'Add ANALYZE pickup_orders; after CREATE INDEX to update planner statistics.')
+      }
+    ];
+
+    renderRuleList(drill3Feedback, rules);
+
+    if (hasCreateIndex && hasOnTable && isRightOrder && hasAnalyze) {
+      setDrill3PlanCard('fast');
+    } else if (hasCreateIndex && hasOnTable && isReversed) {
+      setDrill3PlanCard('reversed');
+    } else if (hasCreateIndex && hasOnTable && isRightOrder && !hasAnalyze) {
+      setDrill3PlanCard('needs-analyze');
+    } else {
+      setDrill3PlanCard('slow');
+    }
+  }
+
+  document.getElementById('btn-drill3-check').addEventListener('click', validateDrill3);
+  document.getElementById('btn-drill3-hint').addEventListener('click', () => {
+    drill3Hint.classList.toggle('hidden');
+  });
+  document.getElementById('btn-drill3-sol').addEventListener('click', () => {
+    drill3Input.value = DRILL3_SOLUTION;
+    validateDrill3();
+  });
+  document.getElementById('btn-drill3-reset').addEventListener('click', () => {
+    drill3Input.value = DRILL3_STARTER;
+    drill3Hint.classList.add('hidden');
+    setDrill3PlanCard('slow');
+    drill3Feedback.innerHTML = '<li class="rule-item"><span class="tag">Ready</span><span>Write your index + <code>ANALYZE</code> above and click <strong>Test Index on Planner</strong> to see the live <code>EXPLAIN</code> plan flip.</span></li>';
+  });
+
+  /* ----- DRILL 4: 6-Scenario Defense Mastery Quiz ----- */
+  const QUIZ_STORAGE_KEY = 'kro_dbms_visual_lab_quiz_v1';
+  const QUIZ_QUESTIONS = [
+    {
+      id: 'q1',
+      topic: '1 · SQL Architecture',
+      prompt: 'The professor asks: "Where does your checkout BEGIN ... FOR UPDATE ... COMMIT logic actually live in your project?"',
+      options: [
+        'Inside the PostgreSQL public schema folder itself, which automatically executes checkout rules.',
+        'In Menard\'s FastAPI backend (backend/) using psycopg/SQLAlchemy parameterized transactions — while CREATE TABLE and CREATE INDEX DDL live in Alembic (schema/migrations/).',
+        'Generated automatically inside Diane\'s HAProxy configuration on port :5433.',
+        'Inside Ralph\'s storefront browser JavaScript before sending HTTP POST.'
+      ],
+      correct: 1,
+      explain: 'A PostgreSQL schema (public) is just a namespace holding tables and constraints. Our runnable checkout transaction lives in Menard\'s Git-versioned FastAPI backend (backend/) over HAProxy Write :5433, while DDL lives in Alembic migrations (schema/migrations/).'
+    },
+    {
+      id: 'q2',
+      topic: '2 · Deadlock Prevention',
+      prompt: 'Customer A checks out [cafe-latte, ham-cheese-croissant] while Customer B simultaneously checks out [ham-cheese-croissant, cafe-latte]. Why does ORDER BY product_slug before FOR UPDATE kill deadlocks?',
+      options: [
+        'It disables row locking on branch_stock so both transactions edit the rows simultaneously.',
+        'It forces every transaction to acquire row locks in the exact same alphabetical order, making circular waits mathematically impossible.',
+        'It sends Customer B to Replica A so Primary handles only one shopper at a time.',
+        'It converts row locks into a full table lock on pickup_orders.'
+      ],
+      correct: 1,
+      explain: 'With ORDER BY product_slug, both Ana and Ben request cafe-latte first. Whoever arrives second queues holding zero locks, so a circular wait-for cycle (Ana -> Ben -> Ana) can never exist.'
+    },
+    {
+      id: 'q3',
+      topic: '3 · Composite B-Tree Order',
+      prompt: 'To accelerate WHERE branch_code = \'valenzuela\' AND created_at >= now() - interval \'30 days\' ORDER BY created_at DESC LIMIT 50 on 1M rows, which index column order is optimal?',
+      options: [
+        '(created_at DESC, branch_code) — timestamp columns should always be leftmost in a B-Tree.',
+        '(branch_code, created_at DESC) — equality filter first narrows straight to Valenzuela, then walks pre-sorted newest-first rows.',
+        'Two separate single-column indexes on every column of pickup_orders.',
+        'A HASH index on created_at so range queries skip B-Tree traversal.'
+      ],
+      correct: 1,
+      explain: 'Equality-Before-Range B-Tree Rule (Leftmost Prefix): placing equality column branch_code first eliminates all other branches immediately, and created_at DESC lets PostgreSQL read the newest 50 rows with 0 Rows Removed and no Sort node.'
+    },
+    {
+      id: 'q4',
+      topic: '4 · Logical Replication DDL',
+      prompt: 'In Gate 4, what happens if Michell runs ALTER TABLE products ADD COLUMN ... on Primary BEFORE Diane and Rei apply the matching Alembic migration on Replicas A & B?',
+      options: [
+        'PostgreSQL automatically streams the ALTER TABLE DDL over coffee_pub to both replicas.',
+        'Logical replication does NOT replicate DDL — as soon as Primary writes a row using the new column, subscribers fail to apply WAL and replication stalls until matching DDL runs on replicas.',
+        'HAProxy automatically runs alembic upgrade head on Replica A and Replica B.',
+        'Replicas silently ignore the new column and stay fully synced without error.'
+      ],
+      correct: 1,
+      explain: 'PostgreSQL logical replication streams row-level DML only — never DDL or SERIAL sequences. Always apply additive Alembic migrations to Replicas A & B FIRST, then Primary.'
+    },
+    {
+      id: 'q5',
+      topic: '5 · Publication Scope',
+      prompt: 'Why did our team explicitly publish only 6 Option B tables in CREATE PUBLICATION coffee_pub and EXCLUDE user_sessions (and alembic_version)?',
+      options: [
+        'PostgreSQL forbids replicating tables that use UUID primary keys.',
+        'Keeping user_sessions Primary-only guarantees instant login/logout with zero replication lag, and excluding alembic_version avoids migration PK collisions.',
+        'user_sessions holds 1,000,000 synthetic rows that exceed Chromebook disk capacity.',
+        'Read replicas cannot store timestamptz columns.'
+      ],
+      correct: 1,
+      explain: 'Auth session reads/deletes must be strongly consistent (zero lag after login or logout), so user_sessions stays Primary-only. Excluding alembic_version prevents each node\'s local migration tracker from colliding over WAL.'
+    },
+    {
+      id: 'q6',
+      topic: '6 · HAProxy Layer-4 Routing',
+      prompt: 'The professor asks: "Does HAProxy inspect your SQL queries and automatically send SELECTs to replicas and INSERTs to Primary?"',
+      options: [
+        'Yes — HAProxy parses PostgreSQL SQL ASTs on port :5432.',
+        'No — HAProxy runs at Layer 4 (mode tcp) and balances NEW TCP CONNECTIONS only; Menard\'s FastAPI chooses Write Port :5433 vs. Read Port :5434.',
+        'Yes — PostgreSQL sends a READ/WRITE HTTP header that HAProxy reads.',
+        'No — HAProxy sends all queries to Primary unless Primary goes offline.'
+      ],
+      correct: 1,
+      explain: 'HAProxy in mode tcp does not parse SQL at all — it routes raw TCP connections per port (:5433 -> Primary, :5434 -> round-robin Replica A / Replica B). Application code (FastAPI dual SQLAlchemy pools) decides which operations are replica-safe.'
+    }
+  ];
+
+  function loadQuizAnswers() {
+    try {
+      const raw = localStorage.getItem(QUIZ_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveQuizAnswers(map) {
+    try {
+      localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {
+      /* ignore private-mode storage blocks */
+    }
+  }
+
+  let quizAnswers = loadQuizAnswers();
+  const quizContainer = document.getElementById('quiz-container');
+  const quizScoreTag = document.getElementById('quiz-score-tag');
+
+  function renderQuiz() {
+    let correctCount = 0;
+    QUIZ_QUESTIONS.forEach(q => {
+      if (quizAnswers[q.id] === q.correct) correctCount += 1;
+    });
+    quizScoreTag.textContent = 'Score: ' + correctCount + ' / ' + QUIZ_QUESTIONS.length;
+    quizScoreTag.className = 'tag tabular ' + (correctCount === QUIZ_QUESTIONS.length ? 'tag-ok' : 'tag-gold');
+
+    quizContainer.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+
+    QUIZ_QUESTIONS.forEach(q => {
+      const chosen = quizAnswers[q.id];
+      const answered = typeof chosen === 'number';
+      const isRight = answered && chosen === q.correct;
+
+      const wrap = document.createElement('div');
+      wrap.style.paddingBottom = '16px';
+      wrap.style.borderBottom = '1px solid var(--rule)';
+
+      const head = document.createElement('div');
+      head.className = 'cmd-head';
+      head.innerHTML =
+        '<span class="tag tag-accent">' + q.topic + '</span>' +
+        (answered
+          ? '<span class="tag ' + (isRight ? 'tag-ok' : 'tag-focal') + '">' + (isRight ? 'Correct' : 'Review Mentor Note') + '</span>'
+          : '<span class="tag">Unanswered</span>');
+      wrap.appendChild(head);
+
+      const promptP = document.createElement('p');
+      promptP.className = 'prose';
+      promptP.style.fontWeight = '600';
+      promptP.style.margin = '0';
+      promptP.textContent = q.prompt;
+      wrap.appendChild(promptP);
+
+      const optsDiv = document.createElement('div');
+      optsDiv.className = 'quiz-options';
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quiz-opt-btn';
+        if (answered) {
+          if (idx === q.correct) btn.classList.add('is-correct');
+          else if (idx === chosen) btn.classList.add('is-wrong');
+        }
+        const keySpan = document.createElement('span');
+        keySpan.className = 'quiz-opt-key';
+        keySpan.textContent = letters[idx] + '.';
+        const txtSpan = document.createElement('span');
+        txtSpan.textContent = optText;
+        btn.appendChild(keySpan);
+        btn.appendChild(txtSpan);
+        btn.addEventListener('click', () => {
+          quizAnswers[q.id] = idx;
+          saveQuizAnswers(quizAnswers);
+          renderQuiz();
+        });
+        optsDiv.appendChild(btn);
+      });
+      wrap.appendChild(optsDiv);
+
+      if (answered) {
+        const exp = document.createElement('div');
+        exp.className = 'quiz-explain ' + (isRight ? 'is-ok' : 'is-err');
+        exp.innerHTML = '<strong>' + (isRight ? 'Correct — ' : 'Not quite — ') + 'Mentor Explanation:</strong> ' + q.explain;
+        wrap.appendChild(exp);
+      }
+
+      quizContainer.appendChild(wrap);
+    });
+
+    if (quizContainer.lastElementChild) {
+      quizContainer.lastElementChild.style.borderBottom = '0';
+      quizContainer.lastElementChild.style.paddingBottom = '0';
+    }
+  }
+
+  document.getElementById('btn-quiz-reset').addEventListener('click', () => {
+    quizAnswers = {};
+    saveQuizAnswers(quizAnswers);
+    renderQuiz();
+  });
+  renderQuiz();
 })();
 </script>
 </body>

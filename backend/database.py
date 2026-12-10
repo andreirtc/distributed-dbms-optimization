@@ -14,7 +14,7 @@ def open_engine(database_url: str) -> Engine:
         hide_parameters=True,
         pool_pre_ping=True,
         pool_timeout=5,
-        connect_args={"connect_timeout": 5},
+        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=5s"},
     )
 
 

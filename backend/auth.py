@@ -124,6 +124,10 @@ def session_user(conn: Connection, request: Request) -> UUID | None:
     )
 
 
+def clear_session_cookie(request: Request, response: Response) -> None:
+    response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=request.url.scheme == "https")
+
+
 @router.post("/register", status_code=201, dependencies=[Depends(require_storefront_origin)])
 def register(payload: Registration, request: Request):
     request.app.state.auth_limiter.check(request)
@@ -178,5 +182,5 @@ def logout(request: Request):
         with database(request).begin() as conn:
             conn.execute(delete(sessions).where(sessions.c.token_hash == digest))
     response = Response(status_code=204)
-    response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=request.url.scheme == "https")
+    clear_session_cookie(request, response)
     return response

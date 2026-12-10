@@ -5,8 +5,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from psycopg.errors import LockNotAvailable, QueryCanceled, ReadOnlySqlTransaction
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeoutError
+from sqlalchemy.exc import DBAPIError, OperationalError, TimeoutError as PoolTimeoutError
 
 from . import auth, orders
 from .database import database, open_engine
@@ -51,7 +52,11 @@ def create_app(
     @app.get("/api/v1/health", tags=["health"])
     def readiness(request: Request) -> dict[str, str]:
         with database(request).connect() as conn:
-            conn.execute(text("SELECT 1"))
+            read_only = conn.scalar(text(
+                "SELECT pg_is_in_recovery() OR current_setting('transaction_read_only') = 'on'"
+            ))
+        if read_only:
+            raise HTTPException(503, "The configured database is read-only.")
         return {"status": "ok"}
 
     @app.exception_handler(RequestValidationError)
@@ -66,7 +71,19 @@ def create_app(
     async def unavailable(_request: Request, _error: Exception):
         return JSONResponse({"detail": "The local database is unavailable."}, status_code=503)
 
-    app.add_exception_handler(OperationalError, unavailable)
+    @app.exception_handler(DBAPIError)
+    async def database_error(request: Request, error: DBAPIError):
+        if isinstance(error.orig, (LockNotAvailable, QueryCanceled)):
+            return JSONResponse(
+                {"detail": "The database is busy. Please retry."},
+                status_code=503, headers={"Retry-After": "1"},
+            )
+        if isinstance(error.orig, ReadOnlySqlTransaction):
+            return JSONResponse({"detail": "The configured database is read-only."}, status_code=503)
+        if isinstance(error, OperationalError):
+            return await unavailable(request, error)
+        raise error
+
     app.add_exception_handler(PoolTimeoutError, unavailable)
 
     @app.middleware("http")

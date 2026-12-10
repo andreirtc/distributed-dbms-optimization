@@ -4,12 +4,13 @@ import os
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import Barrier
+from time import monotonic
 import unittest
 from uuid import UUID, uuid4
 
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, event, select, text, update
 from sqlalchemy.engine import make_url
 
 from backend.auth import SESSION_COOKIE
@@ -48,6 +49,7 @@ class PostgreSQLTests(unittest.TestCase):
         target = make_url(url)
         if target.database != "coffee_gate2_test" or target.host not in {"localhost", "127.0.0.1", "::1"}:
             raise RuntimeError("Integration tests require the isolated local coffee_gate2_test database.")
+        cls.url = url
         cls.app = create_app(database_url=url, storefront_origin=ORIGIN)
         cls.client = TestClient(cls.app, base_url=ORIGIN)
         cls.client.__enter__()
@@ -102,6 +104,27 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertEqual(croissant["options"]["serving"]["values"][1], ["Warmed", 0])
         self.assertEqual(croissant["price_cents"], 9500)
         self.assertEqual({slot["code"] for slot in catalog["pickup_slots"]}, {"asap", "30m", "60m"})
+
+    def test_read_only_database_is_unready_and_rejects_writes(self):
+        app = create_app(database_url=self.url, storefront_origin=ORIGIN)
+
+        @event.listens_for(app.state.engine, "connect")
+        def set_read_only(conn, _record):
+            conn.execute("SET default_transaction_read_only = on")
+            conn.commit()
+
+        with TestClient(app, base_url=ORIGIN) as client:
+            self.assertEqual(client.get("/health").status_code, 200)
+            ready = client.get("/api/v1/health")
+            register = client.post("/api/v1/auth/register", json={
+                "email": "read-only@example.test", "password": PASSWORD, "full_name": "Test Customer",
+            })
+            checkout = client.post("/api/v1/orders", json=self.pickup(), headers={
+                "X-Guest-Receipt-Token": token_urlsafe(32),
+            })
+            for result in (ready, register, checkout):
+                self.assertEqual(result.status_code, 503, result.text)
+                self.assertEqual(result.json()["detail"], "The configured database is read-only.")
 
     def test_register_login_logout_and_secret_handling(self):
         account, registered, login = self.account()
@@ -179,6 +202,52 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertEqual(saved["guest_receipt_token_hash"], sha256(token.encode()).hexdigest())
         self.account()
         self.assertEqual(self.client.get("/api/v1/me/orders").json()["orders"], [])
+
+    def test_revoked_session_clears_cookie_before_guest_retry(self):
+        self.prepare_stock("croissant", 1)
+        self.account()
+        session_digest = sha256(self.client.cookies[SESSION_COOKIE].encode()).hexdigest()
+        with self.engine.begin() as conn:
+            conn.execute(delete(sessions).where(sessions.c.token_hash == session_digest))
+
+        payload, token = self.pickup(), token_urlsafe(32)
+        rejected = self.guest_order(payload, token)
+        self.assertEqual(rejected.status_code, 401, rejected.text)
+        for flag in ("max-age=0", "path=/", "httponly", "secure", "samesite=lax"):
+            self.assertIn(flag, rejected.headers["set-cookie"].lower())
+        self.assertNotIn(SESSION_COOKIE, self.client.cookies)
+        self.assertEqual(self.stock_quantity("croissant"), 1)
+        retry = self.guest_order(payload, token)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        with self.engine.connect() as conn:
+            saved_user = conn.scalar(select(orders.c.user_id).where(
+                orders.c.order_id == UUID(payload["order_id"])
+            ))
+        self.assertIsNone(saved_user)
+        self.assertEqual(self.stock_quantity("croissant"), 0)
+
+    def test_checkout_times_out_on_locked_stock_and_can_retry(self):
+        self.prepare_stock("croissant", 1)
+        payload, token = self.pickup(), token_urlsafe(32)
+        with self.engine.begin() as blocker:
+            self.assertEqual(blocker.scalar(text("SHOW statement_timeout")), "5s")
+            blocker.execute(select(stock.c.quantity).where(
+                stock.c.branch_code == "sta-mesa", stock.c.product_slug == "croissant",
+            ).with_for_update()).one()
+            started = monotonic()
+            busy = self.guest_order(payload, token)
+            self.assertLess(monotonic() - started, 5)
+            self.assertEqual(busy.status_code, 503, busy.text)
+            self.assertEqual(busy.headers.get("Retry-After"), "1")
+            provisional_order = blocker.scalar(select(orders.c.order_id).where(
+                orders.c.order_id == UUID(payload["order_id"])
+            ))
+            self.assertIsNone(provisional_order)
+
+        self.assertEqual(self.stock_quantity("croissant"), 1)
+        retry = self.guest_order(payload, token)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(self.stock_quantity("croissant"), 0)
 
     def test_shortage_rolls_back_partial_order(self):
         self.prepare_stock("croissant", 1)

@@ -8,14 +8,18 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import insert, select, tuple_, update
+from sqlalchemy import insert, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import Connection, RowMapping
 
 from schema.models import Branch, BranchStock, OrderItem, PickupOrder, Product, pickup_order_timestamps
 
-from .auth import SESSION_COOKIE, require_private_transport, require_storefront_origin, session_user, token_digest
+from .auth import (
+    SESSION_COOKIE, clear_session_cookie, require_private_transport, require_storefront_origin, session_user,
+    token_digest,
+)
 from .database import database
 
 
@@ -189,7 +193,15 @@ def create_order(payload: Checkout, request: Request):
     with database(request).begin() as conn:
         user_id = session_user(conn, request)
         if user_id is None and SESSION_COOKIE in request.cookies:
-            raise HTTPException(401, "Sign in again before placing this order.")
+            response = JSONResponse({"detail": "Sign in again before placing this order."}, status_code=401)
+            clear_session_cookie(request, response)
+            return response
+
+        conn.execute(text("SET LOCAL lock_timeout = '2s'"))
+        # Serialize retries of the same UUID before reading the receipt or pricing a new order.
+        conn.execute(text(
+            "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:order_id AS text), 0))"
+        ), {"order_id": payload.order_id})
         existing = _find_order(conn, payload.order_id)
         if existing is not None:
             return _retry(conn, existing, user_id, guest_digest, request_hash)
@@ -199,17 +211,6 @@ def create_order(payload: Checkout, request: Request):
             raise HTTPException(422, "Choose an available pickup branch.")
         created_at, pickup_at = pickup_order_timestamps(SLOTS[payload.slot][0])
 
-        # Claim the idempotency key before touching stock. PostgreSQL waits for a concurrent
-        # insert of the same UUID, so only its winner can price and deduct the order.
-        inserted = conn.scalar(pg_insert(orders).values(
-            order_id=payload.order_id, user_id=user_id,
-            guest_receipt_token_hash=guest_digest if user_id is None else None,
-            branch_code=payload.branch, request_hash=request_hash, created_at=created_at,
-            pickup_at=pickup_at, total_cents=0,
-        ).on_conflict_do_nothing(index_elements=[orders.c.order_id]).returning(orders.c.order_id))
-        if inserted is None:
-            return _retry(conn, _find_order(conn, payload.order_id), user_id, guest_digest, request_hash)
-
         product_ids = {line.product_id for line in payload.items}
         menu = {
             row["product_slug"]: row for row in conn.execute(
@@ -217,13 +218,24 @@ def create_order(payload: Checkout, request: Request):
             ).mappings()
         }
         lines = price_lines(payload.items, menu)
+        total = sum(line["unit_price_cents"] * line["quantity"] for line in lines)
+
+        # Save the final total on the append-only order. Keep the UUID constraint as a backstop
+        # if another writer inserts the same UUID without taking the application's advisory lock.
+        inserted = conn.scalar(pg_insert(orders).values(
+            order_id=payload.order_id, user_id=user_id,
+            guest_receipt_token_hash=guest_digest if user_id is None else None,
+            branch_code=payload.branch, request_hash=request_hash, created_at=created_at,
+            pickup_at=pickup_at, total_cents=total,
+        ).on_conflict_do_nothing(index_elements=[orders.c.order_id]).returning(orders.c.order_id))
+        if inserted is None:
+            return _retry(conn, _find_order(conn, payload.order_id), user_id, guest_digest, request_hash)
+
         _lock_and_deduct(conn, payload.branch, lines)
         conn.execute(insert(items), [
             {**line, "order_id": inserted, "line_number": index}
             for index, line in enumerate(lines, start=1)
         ])
-        total = sum(line["unit_price_cents"] * line["quantity"] for line in lines)
-        conn.execute(update(orders).where(orders.c.order_id == inserted).values(total_cents=total))
         return _receipts(conn, [_find_order(conn, inserted)])[0]
 
 

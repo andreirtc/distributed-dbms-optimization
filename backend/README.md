@@ -13,7 +13,7 @@ python -m venv .venv
 
 Reuse the existing virtual environment if it is already set up. Before running Uvicorn, create a local `.env` using [the template](../.env.example). Set `DATABASE_URL` to the least-privilege application role. Keep `MIGRATION_DATABASE_URL` and migration credentials in the administrator’s migration environment.
 
-The application role needs `CONNECT`, `USAGE` on the application schema, and `SELECT` on the seven Option B tables. Grant `INSERT` on `users`, `user_sessions`, `pickup_orders`, and `order_items`, column updates on `branch_stock.quantity` and `pickup_orders.total_cents`, and `DELETE` on `user_sessions`. Use the separate migration role to change tables and load the development seed.
+Use the [approved role setup](../schema/README.md) to grant `coffee_app` access. The app can read and insert orders and their line items. Checkout calculates the final receipt total before inserting the order. The app can update `branch_stock.quantity` and delete sessions. Use the separate migration role to change tables and load the development seed.
 
 `STOREFRONT_ORIGIN` defaults to `http://127.0.0.1:8000`. Open that exact address for loopback development. Account and order requests outside loopback require HTTPS. Serve the storefront and the API on the same origin so the browser can send session cookies. The single-worker development server applies per-client in-memory limits to login and registration.
 
@@ -25,7 +25,7 @@ curl.exe -i http://127.0.0.1:8000/api/v1/health
 (Invoke-RestMethod http://127.0.0.1:8000/api/v1/catalog).products.Count
 ```
 
-Expect HTTP `200` with `{"status":"ok"}` from each health check when PostgreSQL is up, and `120` catalog products with the full seed. `/health` works without a database. `/api/v1/health` returns `503` when the configured database is unavailable. Browse to `http://127.0.0.1:8000/` for the bundled storefront.
+Expect HTTP `200` with `{"status":"ok"}` from each health check when the configured PostgreSQL primary accepts writes, and `120` catalog products with the full seed. `/health` works without a database. `/api/v1/health` returns `503` when the configured database is unavailable or read-only. Browse to `http://127.0.0.1:8000/` for the bundled storefront.
 
 ## Run automated tests
 
@@ -37,10 +37,11 @@ Provision a separate local database named `coffee_gate2_test` with the same migr
 .\.venv\Scripts\python.exe -B -m unittest discover -s frontend\tests -v
 ```
 
-Look for passing account, receipt-ownership, retry, rollback, and concurrent checkout tests. Without the separate test URL, only the database-independent test runs and the PostgreSQL suite reports a skip.
+Look for passing account, receipt-ownership, retry, rollback, and concurrent checkout tests, as well as the read-only, lock timeout, and stale-cookie checks. Without the separate test URL, only the database-independent test runs and the PostgreSQL suite reports a skip.
 
 ## Defense practice
 
 - **What prevents overselling?** PostgreSQL locks the branch’s product stock rows in sorted order. A competing checkout waits and then sees the quantity left by the committed order.
 - **What if the network cuts out during checkout?** PostgreSQL commits the order and stock together. The same authorized UUID and payload return the saved receipt on retry.
+- **What if checkout waits too long for a lock?** The checkout transaction waits up to two seconds for a lock. All database connections also have a five-second per-statement timeout. On either timeout, checkout rolls back and returns HTTP `503`, so the browser can retry using the same order ID.
 - **Why save the option label and unit price?** The receipt must still show what was purchased if the menu changes later.

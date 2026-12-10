@@ -3890,6 +3890,52 @@ ON pickup_orders (created_at, branch_code);</textarea>
       </section>
 
       <section class="lesson-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>On-Camera Recording &amp; Live Typing Guide (Acts 1 to 3 — Know Every Line You Type)</h2>
+        <div class="card-grid-2">
+          <div class="card">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-check"/></svg>Act 1 — Normal Working Website (6 Shots · Windows 1)</h3>
+            <p><strong>1. Terminal proof:</strong> <code>SELECT version();</code> + 120 products + 360 stock rows + FastAPI running as <code>coffee_app</code>.</p>
+            <p style="margin-top:6px;"><strong>2. Storefront:</strong> Browse 120 items, pick Valenzuela, add Café Latte + Croissant.</p>
+            <p style="margin-top:6px;"><strong>3. Account order:</strong> Register (Argon2id + <code>HttpOnly</code> session) -> checkout ₱315 -> verify My Orders + <code>psql</code> stock drop <code>30 -> 29</code>.</p>
+            <p style="margin-top:6px;"><strong>4. Guest &amp; Oversell:</strong> Sign out -> guest order (<code>user_id IS NULL</code>, SHA-256 token) -> try ordering past stock -> prove HTTP <code>409 Conflict</code> &amp; zero negative stock.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>Act 2 -> Act 3 — Prove Slowdown, Type Real Indexes &amp; Prove Speedup</h3>
+            <p><strong>Why we type it ourselves:</strong> The professor wants to see us diagnose a real <code>Seq Scan</code> bottleneck on 500k–1M rows, write the exact composite B-Tree indexes (equality column FIRST, range/sort SECOND), refresh stats with <code>ANALYZE</code>, and re-run the exact same query on the exact same data.</p>
+            <p style="margin-top:6px;"><strong>Tradeoff to explain out loud:</strong> Indexes turn <code>O(N)</code> scans into <code>O(log N)</code> lookups at the cost of extra disk space and tiny <code>INSERT/UPDATE</code> maintenance — so we only index proven bottleneck queries.</p>
+          </div>
+        </div>
+
+        <div class="example-box" style="margin-top:14px;">
+          <div class="example-head">
+            <span class="example-title">Exact Act 2 -> Act 3 Optimization SQL (Typed Live &amp; Versioned in Alembic Migration #2)</span>
+            <button type="button" class="btn btn-sm copy-btn" data-copy-target="l16-opt-sql">
+              <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy</span>
+            </button>
+          </div>
+          <pre id="l16-opt-sql"><code><span class="tok-cmt">-- STEP 1 (Act 2 — Slow Baseline): spot Parallel Seq Scan + high buffers/ms</span>
+<span class="tok-kw">EXPLAIN</span> (<span class="tok-kw">ANALYZE</span>, <span class="tok-kw">BUFFERS</span>)
+<span class="tok-kw">SELECT</span> order_id, branch_code, total_cents, created_at
+<span class="tok-kw">FROM</span> pickup_orders
+<span class="tok-kw">WHERE</span> branch_code = <span class="tok-str">'sta-mesa'</span>
+  <span class="tok-kw">AND</span> created_at &gt;= <span class="tok-kw">TIMESTAMPTZ</span> <span class="tok-str">'2026-11-30 23:59:59+08'</span> - <span class="tok-kw">INTERVAL</span> <span class="tok-str">'30 days'</span>
+<span class="tok-kw">ORDER BY</span> created_at <span class="tok-kw">DESC</span> <span class="tok-kw">LIMIT</span> <span class="tok-num">50</span>;
+
+<span class="tok-cmt">-- STEP 2 (Act 3 — Real Optimization): 3 targeted composite B-Tree indexes</span>
+<span class="tok-kw">CREATE INDEX</span> idx_pickup_orders_branch_created
+    <span class="tok-kw">ON</span> pickup_orders (branch_code, created_at <span class="tok-kw">DESC</span>);
+<span class="tok-kw">CREATE INDEX</span> idx_pickup_orders_user_created_id
+    <span class="tok-kw">ON</span> pickup_orders (user_id, created_at <span class="tok-kw">DESC</span>, order_id <span class="tok-kw">DESC</span>)
+    <span class="tok-kw">WHERE</span> user_id <span class="tok-kw">IS NOT NULL</span>;
+<span class="tok-kw">CREATE INDEX</span> idx_order_items_product_slug
+    <span class="tok-kw">ON</span> order_items (product_slug);
+
+<span class="tok-cmt">-- STEP 3: refresh planner stats, then re-run STEP 1 -> watch Index Scan drop to ~2 ms!</span>
+<span class="tok-kw">ANALYZE</span> pickup_orders, order_items;</code></pre>
+        </div>
+      </section>
+
+      <section class="lesson-section">
         <h2><svg class="ic" aria-hidden="true"><use href="#ic-terminal"/></svg>Filterable 6-Member Defense Command Playbook</h2>
         <div class="card" style="display:flex; flex-direction:column; gap:12px;">
           <div class="preset-row" id="l16-owner-filters"></div>

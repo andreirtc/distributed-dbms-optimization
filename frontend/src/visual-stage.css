@@ -1,0 +1,41 @@
+.preview-photo-frame {
+  position: absolute; inset: 7% 13% 12%;
+  display: grid; place-items: center; pointer-events: none;
+}
+.preview-photo-frame[hidden] {display: none}
+.preview-photo-object {
+  position: relative; height: 88%; width: max-content; max-width: 100%;
+  display: grid; place-items: center;
+  transition: scale 420ms cubic-bezier(.23,.8,.32,1);
+}
+.preview-photo-object[data-large="true"] {scale: 1.12}
+.preview-photo-object > img:first-child {
+  position: static;
+  display: block; width: auto; height: 100%; max-width: 100%;
+  object-fit: contain; filter: drop-shadow(0 15px 13px rgba(28,34,57,.16));
+}
+.preview-photo-object > .preview-photo-mark {
+  position: absolute; inset: 60% auto auto 50%; translate: -50% -50%;
+  width: 30%; max-width: 92px; height: auto;
+  filter: brightness(0) invert(1) drop-shadow(0 1px 2px #0005);
+}
+.preview-temperature {
+  position: absolute; top: 0; right: 0; margin: 0;
+  font-size: .72rem; color: #2e477c; font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-photo-object {transition: none}
+}
+
+.bakehouse-visual .model-frame #model-fallback {
+  inset: 8% 12% 6%;
+  width: 76%;
+  height: 86%;
+  filter: drop-shadow(0 15px 16px rgba(30, 50, 88, .16));
+}
+.bakehouse-visual #model-size {
+  padding: .32rem .75rem;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #f5f8ff;
+}

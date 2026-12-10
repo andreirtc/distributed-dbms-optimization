@@ -31,6 +31,24 @@ Every lesson traces **one real pickup order**:
 
 ---
 
+## Visual Interactive Lab (100% Offline)
+
+Prefer learning visually? Open [`visual-lab.html`](visual-lab.html) in your browser for the `kro.`-themed offline study lab: top-down 6-laptop flow simulator (slow step-by-step playback), 4-folder architecture map (where every code block lives and when it runs), clickable 7-table Option B ERD, `Argon2id` & deadlock proof, 1M-row B-Tree workbench, hands-on **Practice Lab** (write-it-yourself SQL & index drills + 6-question mastery quiz), Defense Command Playbook, and 19 Q&A flashcards:
+
+```powershell
+# Windows (PowerShell, from repo root):
+py -3 -m http.server 4174 --bind 127.0.0.1 --directory site-docs/learn
+```
+
+```bash
+# macOS / Linux / Chromebook (from repo root):
+python3 -m http.server 4174 --bind 127.0.0.1 --directory site-docs/learn
+```
+
+Then open `http://127.0.0.1:4174/visual-lab.html` (no internet or npm install needed).
+
+---
+
 ## Curriculum Map
 
 Everyone completes **Modules 1–3** hands-on. Role owners lead **Modules 4–6**, and everyone reads all six before defense.

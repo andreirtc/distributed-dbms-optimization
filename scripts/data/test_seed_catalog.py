@@ -120,8 +120,6 @@ class TestSeedCatalog(unittest.TestCase):
                 executed_sql.append(sql)
                 if "inet_server_addr" in sql:
                     return _FakeResult(("127.0.0.1/32", "off", False))
-                if "has_table_privilege" in sql:
-                    return _FakeResult((True,))
                 if "pg_subscription" in sql:
                     return _FakeResult((0,))
                 raise AssertionError(f"Unexpected SQL: {sql}")
@@ -134,6 +132,8 @@ class TestSeedCatalog(unittest.TestCase):
         sub_queries = [q for q in executed_sql if "FROM pg_subscription" in q]
         self.assertEqual(len(sub_queries), 1)
         self.assertIn("WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())", sub_queries[0])
+        self.assertFalse(any("pg_stat_subscription" in q for q in executed_sql))
+        self.assertFalse(any("has_table_privilege" in q for q in executed_sql))
 
     def test_seed_postgres_uses_autocommit_before_transaction(self) -> None:
         connect_calls: list[tuple[tuple, dict]] = []
@@ -161,8 +161,6 @@ class TestSeedCatalog(unittest.TestCase):
             def execute(self, sql: str, params: object = None) -> _FakeResult:
                 if "inet_server_addr" in sql:
                     return _FakeResult([("127.0.0.1/32", "off", False)])
-                if "has_table_privilege" in sql:
-                    return _FakeResult([(True,)])
                 if "FROM pg_subscription" in sql:
                     return _FakeResult([(0,)])
                 if "SELECT product_slug, position" in sql:

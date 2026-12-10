@@ -1362,7 +1362,9 @@ function renderAccountDrawer() {
         });
         currentUser = {user_id: user.user_id, email: user.email, full_name: user.full_name};
         prefillEmail = user.email ?? "";
-        pendingOrder = undefined;
+        if (!(pendingOrder?.account && pendingOrder.unconfirmed && (!pendingOrder.userId || pendingOrder.userId === currentUser.user_id))) {
+          pendingOrder = undefined;
+        }
         saveAccountProfileCache(currentUser);
         updateAccountButtons();
         authMessage = {text: "", ok: false};
@@ -1555,6 +1557,10 @@ async function submitOrder() {
   const place = $("#place-order");
   const status = $("#checkout-status");
   const isAccountCheckout = Boolean(currentUser);
+  if (!isAccountCheckout && pendingOrder?.account && pendingOrder.unconfirmed) {
+    status.textContent = "We could not confirm your earlier account order. Sign in again to check it before placing a new order.";
+    return;
+  }
   const rawCartShape = {
     branch: pickup.branch,
     slot: pickup.time,
@@ -1565,6 +1571,9 @@ async function submitOrder() {
   if (pendingOrder?.fingerprint !== fingerprint) {
     pendingOrder = {
       fingerprint,
+      account: isAccountCheckout,
+      userId: currentUser?.user_id ?? null,
+      unconfirmed: false,
       id: crypto.randomUUID(),
       guestToken: isAccountCheckout ? null : generateGuestToken(),
     };
@@ -1594,15 +1603,22 @@ async function submitOrder() {
   } catch (error) {
     if (error.status === 401) {
       await clearStaleSessionCookie();
+      const keepUnconfirmedAccount = Boolean(pendingOrder?.account && pendingOrder.unconfirmed);
       currentUser = null;
       myOrders = [];
       ordersNextCursor = null;
-      pendingOrder = undefined;
+      if (!keepUnconfirmedAccount) pendingOrder = undefined;
       saveAccountProfileCache(null);
       updateAccountButtons();
-      status.textContent = "Your session expired. Sign in again to save this to your account, or click Place pickup order again to check out as a guest.";
+      status.textContent = keepUnconfirmedAccount
+        ? "Your session expired before we could confirm your order. Sign in again to check the same order instead of placing a duplicate."
+        : "Your session expired. Sign in again to save this to your account, or click Place pickup order again to check out as a guest.";
     } else {
-      status.textContent = error instanceof TypeError || error instanceof SyntaxError || error.name === "TimeoutError"
+      const isTransportAmbiguous = error instanceof TypeError || error instanceof SyntaxError || error.name === "TimeoutError";
+      if (isTransportAmbiguous && pendingOrder) {
+        pendingOrder.unconfirmed = true;
+      }
+      status.textContent = isTransportAmbiguous
         ? "Could not confirm your order. Try placing it again to check the same order."
         : error.message;
     }

@@ -160,13 +160,12 @@ def verify_live_connection(conn: Any, allow_remote: bool) -> None:
         server_addr, read_only, in_recovery = cur.execute(
             "SELECT inet_server_addr()::text, current_setting('default_transaction_read_only'), pg_is_in_recovery()"
         ).fetchone()
-        can_read_pg_sub = cur.execute(
-            "SELECT has_table_privilege('pg_catalog.pg_subscription', 'SELECT')"
-        ).fetchone()[0]
-        if can_read_pg_sub:
-            sub_count = int(cur.execute("SELECT count(*) FROM pg_subscription").fetchone()[0])
-        else:
-            sub_count = int(cur.execute("SELECT count(*) FROM pg_stat_subscription").fetchone()[0])
+        sub_count = int(
+            cur.execute(
+                "SELECT count(*) FROM pg_subscription "
+                "WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
+            ).fetchone()[0]
+        )
     validate_server_target(server_addr, read_only, bool(in_recovery), sub_count, allow_remote)
 
 
@@ -324,7 +323,7 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
     )
 
     t0 = time.perf_counter()
-    with psycopg.connect(dsn) as conn:
+    with psycopg.connect(dsn, autocommit=True) as conn:
         verify_live_connection(conn, args.allow_remote)
 
         with conn.cursor() as cur:

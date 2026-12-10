@@ -24,8 +24,8 @@ schema/
 ├── fixtures/
 │   └── sample_pickup_seed.sql                       # Tiny deterministic Option B synthetic fixture
 └── scripts/
-    ├── setup_roles.sql                              # Idempotent 4-role least-privilege setup (no hardcoded passwords)
-    ├── verify_roles.sql                             # 25 positive/negative least-privilege role verification tests
+    ├── setup_roles.sql                              # Idempotent primary/replica 4-role setup (zero passwords in SQL/argv)
+    ├── verify_roles.sql                             # 26 primary / 15 replica least-privilege role verification tests
     ├── verify_integrity.sql                         # 6 read-only zero-violation integrity checks
     └── verify_constraints.sql                       # 11 negative constraint tests + 1 ASAP single-clock test
 ```
@@ -126,74 +126,73 @@ Remove-Item Env:PGPASSWORD, Env:MIGRATION_DATABASE_URL, Env:DATABASE_URL -ErrorA
 
 ## 5. Least-Privilege PostgreSQL 18 Roles (Gate 2 / Issue #22)
 
-No application service, monitoring dashboard, or replication subscriber may connect as the `postgres` superuser. Run [`scripts/setup_roles.sql`](scripts/setup_roles.sql) after `alembic upgrade head` on **Windows 3 (Primary)** and again on **MacBook M2 (Replica A)** and **Windows 4 (Replica B)** in Gate 4.
+No application service, monitoring dashboard, or replication subscriber may connect as the `postgres` superuser. Run [`scripts/setup_roles.sql`](scripts/setup_roles.sql) **as a PostgreSQL superuser** (`postgres` on Windows/Linux, or the local Homebrew superuser on macOS) after `alembic upgrade head`:
+- **Primary (`Windows 3 — Michell`):** run with `-v node=primary` *(the default)* to configure all 4 roles (`coffee_app`, `coffee_readonly`, `jc_monitor`, `replicator`).
+- **Logical Replicas (`MacBook M2 — Diane`, `Windows 4 — Rei`, Gate 4):** run with **`-v node=replica`** so **only** `coffee_readonly` and `jc_monitor` get access — `coffee_app` and `replicator` are explicitly omitted/revoked on subscribers so a misrouted write URL can never write locally and break logical replication.
+- **Optional dedicated Alembic login (`MIGRATION_DATABASE_URL`):** if Alembic connects as a separate non-owner role, pass **`-v migration_role=<your_migrator_role>`** so its `CONNECT` privilege on `coffee_db` is preserved after `REVOKE ALL ON DATABASE ... FROM PUBLIC` (the database owner always keeps `CONNECT` automatically).
 
 ### Role Privilege Matrix
 
-| Role | Consumer | Role Attributes & Defaults | Allowed on `coffee_db` | Explicitly Blocked |
-| --- | --- | --- | --- | --- |
-| **`coffee_app`** | Menard FastAPI Write pool (`DATABASE_URL` / Gate 4 `:5433`) | `LOGIN`, no superuser/DDL/replication | `SELECT` on `branches, products`; `SELECT, UPDATE` on `branch_stock`; `SELECT, INSERT` on `users, pickup_orders, order_items`; `SELECT, INSERT, DELETE` on `user_sessions` | DDL (`CREATE`/`DROP`/`ALTER`), `DELETE` on `users`/`branch_stock`/`pickup_orders`/`order_items`, `UPDATE` on `products`/`pickup_orders`/`order_items`, `alembic_version` |
-| **`coffee_readonly`** | Menard FastAPI Read-Replica pool (Gate 4 `:5434`) | `LOGIN`, `default_transaction_read_only = on` | `SELECT` on `branches, products, branch_stock, pickup_orders, order_items` + public columns `(user_id, email, full_name, is_synthetic, created_at)` of `users` | All DML/DDL writes, `users.password_hash`, `user_sessions`, `alembic_version` |
-| **`jc_monitor`** | JC Benchmarks & Monitoring Dashboard (Windows 2) | `LOGIN`, `default_transaction_read_only = on`, member of `pg_monitor` | `SELECT` on `branches, products, branch_stock, pickup_orders, order_items, alembic_version` + `(user_id, is_synthetic, created_at)` of `users`; `pg_stat_*` / `pg_replication_slots` views | All DML/DDL writes, `users.password_hash`, `users.email`, `users.full_name`, `user_sessions` |
-| **`replicator`** | Diane (Replica A) & Rei (Replica B) logical subscriptions (Gate 4) | `LOGIN`, `REPLICATION` (NOT superuser) | `SELECT` on the **6 published domain tables** (`users, branches, products, branch_stock, pickup_orders, order_items`) for initial table-sync `COPY` | All DML/DDL writes, `user_sessions` (Primary-only), `alembic_version` (per-node DDL) |
+| Role | Node(s) | Consumer | Role Attributes & Defaults | Allowed on `coffee_db` | Explicitly Blocked |
+| --- | --- | --- | --- | --- | --- |
+| **`coffee_app`** | **Primary only** | Menard FastAPI Write pool (`DATABASE_URL` / Gate 4 `:5433`) | `LOGIN`, no superuser/DDL/replication | `SELECT` on `branches, products`; `SELECT, UPDATE (quantity)` on `branch_stock`; `SELECT, INSERT` on `users, pickup_orders, order_items`; `SELECT, INSERT, DELETE` on `user_sessions` | DDL (`CREATE`/`DROP`/`ALTER`), `UPDATE` on `branch_stock` key columns, `DELETE` on `users`/`branch_stock`/`pickup_orders`/`order_items`, `UPDATE` on `products`/`pickup_orders`/`order_items` *(Option A append-only receipts)*, `alembic_version` |
+| **`coffee_readonly`** | **Primary + Replicas** | Menard FastAPI Read-Replica pool (Gate 4 `:5434`) | `LOGIN`, `default_transaction_read_only = on` *(convenience default; enforced by zero write GRANTs)* | `SELECT` on `branches, products, branch_stock, pickup_orders, order_items` + public columns `(user_id, email, full_name, is_synthetic, created_at)` of `users` | All DML/DDL writes, `users.password_hash`, `user_sessions`, `alembic_version`, `pg_monitor` |
+| **`jc_monitor`** | **Primary + Replicas** | JC Benchmarks & Monitoring Dashboard (Windows 2) | `LOGIN`, `default_transaction_read_only = on` *(convenience default; enforced by zero write GRANTs)*, member of `pg_monitor` | `SELECT` on `branches, products, branch_stock, pickup_orders, order_items, alembic_version` + `(user_id, is_synthetic, created_at)` of `users`; `pg_stat_*` / `pg_replication_slots` views | All DML/DDL writes, `users.password_hash`, `users.email`, `users.full_name`, `user_sessions` |
+| **`replicator`** | **Primary only** | Diane (Replica A) & Rei (Replica B) logical subscriptions (Gate 4) | `LOGIN`, `REPLICATION` (NOT superuser) | `SELECT` on the **6 published domain tables** (`users, branches, products, branch_stock, pickup_orders, order_items`) for initial table-sync `COPY` | All DML/DDL writes, `user_sessions` (Primary-only), `alembic_version` (per-node DDL) |
 
-*(In Gate 4, HAProxy's `option pgsql-check user ...` on MacBook M2 can use `coffee_readonly` or a dedicated non-superuser health-check role scoped strictly to HAProxy's LAN IP in `pg_hba.conf`.)*
+> **Security note on `default_transaction_read_only`:** Any session can override `default_transaction_read_only` with `SET`. It is a helpful guardrail against accidental writes, while the **real security enforcement** is that `coffee_readonly` and `jc_monitor` hold **zero write `GRANT`s** (`SQLSTATE 42501 insufficient_privilege` even if a session runs `SET default_transaction_read_only = off`).
+>
+> *(In Gate 4, HAProxy's `option pgsql-check user ...` on MacBook M2 can use `coffee_readonly` or a dedicated non-superuser health-check role scoped strictly to HAProxy's LAN IP in `pg_hba.conf`.)*
 
-### Step 1: Set masked runtime passwords in Windows PowerShell (NEVER commit real passwords)
-Run each 1-line prompt **separately** so PowerShell never consumes the next pasted line as a password *(use letters, numbers, and symbols like `@`, `_`, `-`, `!`, `#`; avoid double quotes `"` or spaces)*:
+### Step 1: Apply roles & grants (NO passwords in SQL or command-line arguments!)
 
-```powershell
-# 1. Existing local postgres superuser password
-$env:PGHOST="127.0.0.1"; $env:PGPORT="5432"; $env:PGUSER="postgres"; $env:PGDATABASE="coffee_db"; $env:PGCLIENTENCODING="UTF8"; $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Enter postgres password" -AsSecureString)).Password
-```
-```powershell
-# 2. Local password for coffee_app
-$appPw = [System.Net.NetworkCredential]::new("", (Read-Host "Enter local password for coffee_app" -AsSecureString)).Password
-```
-```powershell
-# 3. Local password for coffee_readonly
-$roPw = [System.Net.NetworkCredential]::new("", (Read-Host "Enter local password for coffee_readonly" -AsSecureString)).Password
-```
-```powershell
-# 4. Local password for jc_monitor
-$monPw = [System.Net.NetworkCredential]::new("", (Read-Host "Enter local password for jc_monitor" -AsSecureString)).Password
-```
-```powershell
-# 5. Local password for replicator
-$replPw = [System.Net.NetworkCredential]::new("", (Read-Host "Enter local password for replicator" -AsSecureString)).Password
-```
+Run as superuser (`postgres` on Windows) — connect using `PG*` env vars from Section 4 Step 1:
 
-### Step 2: Apply `setup_roles.sql`, run the 25-check `verify_roles.sql`, and verify live logins
 ```powershell
 $psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
 
-# Apply all 4 roles & least-privilege grants (pass -v *_pw on initial setup; omit -v *_pw to re-apply grants only)
-& $psql -v ON_ERROR_STOP=1 `
-  -v "app_pw=$appPw" -v "ro_pw=$roPw" -v "mon_pw=$monPw" -v "repl_pw=$replPw" `
-  -f schema\scripts\setup_roles.sql
+# On Primary (Windows 3 — default node=primary):
+& $psql -v ON_ERROR_STOP=1 -v node=primary -f schema\scripts\setup_roles.sql
+& $psql -v ON_ERROR_STOP=1 -v node=primary -f schema\scripts\verify_roles.sql
 
-# Run all 25 positive/negative privilege tests inside a rolled-back transaction
-& $psql -v ON_ERROR_STOP=1 -f schema\scripts\verify_roles.sql
+# On Replicas (MacBook M2 / Windows 4 in Gate 4 — skips & revokes coffee_app + replicator):
+# & $psql -v ON_ERROR_STOP=1 -v node=replica -f schema\scripts\setup_roles.sql
+# & $psql -v ON_ERROR_STOP=1 -v node=replica -f schema\scripts\verify_roles.sql
 
-# Verify real SCRAM-SHA-256 login + session default_transaction_read_only for all 4 roles
-@(
-  @{ User = "coffee_app";      Pw = $appPw  },
-  @{ User = "coffee_readonly"; Pw = $roPw   },
-  @{ User = "jc_monitor";      Pw = $monPw  },
-  @{ User = "replicator";      Pw = $replPw }
-) | ForEach-Object {
-  $env:PGUSER = $_.User
-  $env:PGPASSWORD = $_.Pw
-  & $psql -v ON_ERROR_STOP=1 -c "SELECT current_user, current_database(), current_setting('default_transaction_read_only') AS read_only;"
-}
-
-# Clear all passwords from PowerShell memory
-Remove-Item Env:PGPASSWORD, Env:PGUSER -ErrorAction SilentlyContinue
-Remove-Variable appPw, roPw, monPw, replPw -ErrorAction SilentlyContinue
+# Optional: if Alembic uses a separate non-owner MIGRATION_DATABASE_URL login:
+# & $psql -v ON_ERROR_STOP=1 -v node=primary -v migration_role=coffee_migrator -f schema\scripts\setup_roles.sql
+# & $psql -v ON_ERROR_STOP=1 -v node=primary -v migration_role=coffee_migrator -f schema\scripts\verify_roles.sql
 ```
 
-> **macOS / Linux equivalent:** Pass the same `-v app_pw="$APP_PW" -v ro_pw="$RO_PW" -v mon_pw="$MON_PW" -v repl_pw="$REPL_PW"` variables with `read -s` prompts to `psql -v ON_ERROR_STOP=1 -f schema/scripts/setup_roles.sql`, then run `psql -v ON_ERROR_STOP=1 -f schema/scripts/verify_roles.sql`.
->
-> **Re-applying grants without changing passwords:** After rebuilding a dev database (`DROP DATABASE` → `CREATE DATABASE` → `alembic upgrade head`), simply run `psql -v ON_ERROR_STOP=1 -f schema/scripts/setup_roles.sql` with **no** `-v *_pw` flags — cluster-wide passwords are preserved while per-database grants are cleanly restored.
+### Step 2: Set role passwords safely with `psql`'s `\password` (client-side SCRAM-SHA-256 hashing)
+
+Never pass plaintext passwords in `psql -v` command-line arguments (visible in process listings) or `ALTER ROLE ... WITH PASSWORD '...'` SQL (logged in plain text when `log_statement = 'ddl'` is enabled). Instead, connect interactively as superuser and use **`\password <role>`**, which hashes each password on the client with `SCRAM-SHA-256` before sending the verifier to PostgreSQL:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U postgres -d coffee_db
+```
+
+Inside `coffee_db=#`, run *(on replicas, only set `coffee_readonly` and `jc_monitor`)*:
+```sql
+\password coffee_app
+\password coffee_readonly
+\password jc_monitor
+\password replicator
+\q
+```
+
+> **Windows typing tip:** `\password <role>` hides all characters as you type (no `*` stars appear) and prompts twice to prevent typos. Once set, cluster-wide passwords are preserved automatically whenever you re-run `setup_roles.sql` after rebuilding a local dev database.
+
+### Step 3: Verify real SCRAM-SHA-256 logins
+Confirm each configured role can log in and receives its expected session default (`coffee_app`/`replicator` → `off`, `coffee_readonly`/`jc_monitor` → `on`):
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U coffee_app -d coffee_db -c "SELECT current_user, current_database(), current_setting('default_transaction_read_only') AS read_only;"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U coffee_readonly -d coffee_db -c "SELECT current_user, current_database(), current_setting('default_transaction_read_only') AS read_only;"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U jc_monitor -d coffee_db -c "SELECT current_user, current_database(), current_setting('default_transaction_read_only') AS read_only;"
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U replicator -d coffee_db -c "SELECT current_user, current_database(), current_setting('default_transaction_read_only') AS read_only;"
+```
+
+> **macOS / Linux equivalent:** Use `psql -v ON_ERROR_STOP=1 -v node=replica -f schema/scripts/setup_roles.sql`, `psql -v ON_ERROR_STOP=1 -v node=replica -f schema/scripts/verify_roles.sql`, and `\password <role>` inside `psql`.
 >
 > **Local-only security reminder (Gates 1–3):** Keep `listen_addresses = 'localhost'` until Gate 4 LAN testing. Only open `listen_addresses` and private-LAN `scram-sha-256` entries in `pg_hba.conf` during approved Gate 4 offline Wi-Fi integration.

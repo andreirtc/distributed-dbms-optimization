@@ -33,7 +33,7 @@ Every lesson traces **one real pickup order**:
 
 ## Visual Interactive Lab (100% Offline)
 
-Prefer learning visually? Open [`visual-lab.html`](visual-lab.html) in your browser for the `kro.`-themed offline study lab: top-down 6-laptop flow simulator (slow step-by-step playback), 4-folder architecture map (where every code block lives and when it runs), clickable 7-table Option B ERD, `Argon2id` & deadlock proof, 1M-row B-Tree workbench, hands-on **Practice Lab** (write-it-yourself SQL & index drills + 6-question mastery quiz), Defense Command Playbook, and 19 Q&A flashcards:
+Prefer learning interactively? Open [`visual-lab.html`](visual-lab.html) in your browser for the `kro.`-themed **16-Lesson W3Schools-Style DBMS Academy** (100% offline): starts from SQL basics (`DB/Schema/Tables`, `CREATE TABLE`, live `SELECT`/`WHERE`/`ORDER BY` runner, live `INSERT`/`UPDATE`/`DELETE` safety guard) up through Option B `JOIN`s/`JSONB`/7-table ERD, 4-folder architecture map, `FOR UPDATE` deadlock proof, `Argon2id` & guest security, 1M-row `EXPLAIN ANALYZE` & B-Tree `CREATE INDEX` validator, slow top-down WAL replication & HAProxy simulator, Defense Playbook, 19 Q&As, and a 6-question Mastery Exam:
 
 ```powershell
 # Windows (PowerShell, from repo root):

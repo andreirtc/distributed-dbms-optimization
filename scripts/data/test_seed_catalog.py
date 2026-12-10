@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+import types
 import unittest
+from unittest import mock
 
 import seed_catalog
 
@@ -95,6 +98,119 @@ class TestSeedCatalog(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("spanish", warnings[0])
         self.assertIn("price_cents", warnings[0])
+
+    def test_verify_live_connection_filters_pg_subscription_by_current_database(self) -> None:
+        executed_sql: list[str] = []
+
+        class _FakeResult:
+            def __init__(self, row: tuple) -> None:
+                self._row = row
+
+            def fetchone(self) -> tuple:
+                return self._row
+
+        class _FakeCursor:
+            def __enter__(self) -> "_FakeCursor":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def execute(self, sql: str, params: object = None) -> _FakeResult:
+                executed_sql.append(sql)
+                if "inet_server_addr" in sql:
+                    return _FakeResult(("127.0.0.1/32", "off", False))
+                if "has_table_privilege" in sql:
+                    return _FakeResult((True,))
+                if "pg_subscription" in sql:
+                    return _FakeResult((0,))
+                raise AssertionError(f"Unexpected SQL: {sql}")
+
+        class _FakeConn:
+            def cursor(self) -> _FakeCursor:
+                return _FakeCursor()
+
+        seed_catalog.verify_live_connection(_FakeConn(), allow_remote=False)
+        sub_queries = [q for q in executed_sql if "FROM pg_subscription" in q]
+        self.assertEqual(len(sub_queries), 1)
+        self.assertIn("WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())", sub_queries[0])
+
+    def test_seed_postgres_uses_autocommit_before_transaction(self) -> None:
+        connect_calls: list[tuple[tuple, dict]] = []
+
+        class _FakeResult:
+            def __init__(self, rows: list[tuple]) -> None:
+                self._rows = rows
+
+            def fetchone(self) -> tuple:
+                return self._rows[0]
+
+            def fetchall(self) -> list[tuple]:
+                return self._rows
+
+        class _FakeCursor:
+            def __init__(self) -> None:
+                self.rowcount = 0
+
+            def __enter__(self) -> "_FakeCursor":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def execute(self, sql: str, params: object = None) -> _FakeResult:
+                if "inet_server_addr" in sql:
+                    return _FakeResult([("127.0.0.1/32", "off", False)])
+                if "has_table_privilege" in sql:
+                    return _FakeResult([(True,)])
+                if "FROM pg_subscription" in sql:
+                    return _FakeResult([(0,)])
+                if "SELECT product_slug, position" in sql:
+                    return _FakeResult([])
+                if "SELECT count(*)" in sql:
+                    return _FakeResult([(29,)])
+                self.rowcount = 1
+                return _FakeResult([])
+
+        class _FakeTx:
+            def __enter__(self) -> "_FakeTx":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+        class _FakeConn:
+            def __enter__(self) -> "_FakeConn":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def cursor(self) -> _FakeCursor:
+                return _FakeCursor()
+
+            def transaction(self) -> _FakeTx:
+                return _FakeTx()
+
+        fake_psycopg = types.ModuleType("psycopg")
+        fake_types = types.ModuleType("psycopg.types")
+        fake_json = types.ModuleType("psycopg.types.json")
+        fake_json.Jsonb = lambda obj: obj  # type: ignore[attr-defined]
+        fake_psycopg.connect = lambda *a, **kw: (connect_calls.append((a, kw)) or _FakeConn())  # type: ignore[attr-defined]
+
+        args = seed_catalog.parse_args(["--catalog", "29"])
+        with mock.patch.dict(
+            sys.modules,
+            {
+                "psycopg": fake_psycopg,
+                "psycopg.types": fake_types,
+                "psycopg.types.json": fake_json,
+            },
+        ):
+            seed_catalog.seed_postgres(args)
+
+        self.assertEqual(len(connect_calls), 1)
+        self.assertIs(connect_calls[0][1].get("autocommit"), True)
 
 
 if __name__ == "__main__":

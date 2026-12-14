@@ -53,6 +53,8 @@ class TestStorefrontHandoff(unittest.TestCase):
                 "X-Guest-Receipt-Token",
             ):
                 self.assertIn(required, html)
+            self.assertNotIn('class="hero-chooser"', html)
+            self.assertNotIn("data-hero-option=", html)
 
     def test_app_js_syntax_and_option_b_contract_helpers(self) -> None:
         node = shutil.which("node")

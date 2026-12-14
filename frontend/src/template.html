@@ -330,7 +330,7 @@ footer nav a:hover{text-decoration:underline}
 .hero[data-hero="night"] .counter-product[data-label-side]::after{right:max(12%,50% - var(--product-height) * .31)}
 .catalog{min-height:calc(100svh - 50px)}
 .shelf-row{grid-template-columns:repeat(var(--shelf-count,4),minmax(0,25%));justify-content:center}
-@media(max-width:1000px){
+@media(max-width:600px){
   .hero[data-hero="night"]{min-height:max(100svh,1080px)}
   .hero[data-hero="night"] .counter-wordmark{width:min(32vw,113px)}
   .hero[data-hero="night"] .hero-title{margin-top:0}
@@ -351,15 +351,20 @@ footer nav a:hover{text-decoration:underline}
   .hero[data-hero="night"] .counter-product[data-label-side] .counter-caption{
     top:auto;bottom:calc(100% + 4px);max-width:min(43vw,160px);
   }
-  .hero[data-hero="night"] .hero-chooser{bottom:51px}
   .hero[data-hero="night"] .scroll-cue{gap:3px;padding-bottom:8px}
   .hero[data-hero="night"] .scroll-stem{display:none}
   .hero[data-hero="night"] .scroll-circle{width:26px;height:26px;font-size:1rem}
   .hero[data-hero="night"] .counter-motion{bottom:12px}
 }
-@media(min-width:751px) and (max-width:1000px){
-  .hero[data-hero="night"] .counter-product .counter-caption{font-size:.73rem}
-  .hero[data-hero="night"] h1{font-size:clamp(1.75rem,4.8vw,2.7rem)}
+@media(min-width:601px) and (max-width:1000px){
+  .hero[data-hero="night"]{min-height:clamp(540px,92svh,780px)}
+  .hero[data-hero="night"] .counter-scene{--table-line:58%}
+  .hero[data-hero="night"] .counter-wordmark{width:clamp(112px,18vw,185px);margin-bottom:8px}
+  .hero[data-hero="night"] .hero-title{margin-top:clamp(8px,2.2svh,24px)}
+  .hero[data-hero="night"] h1{font-size:clamp(1.45rem,4vw,2.45rem)}
+  .hero[data-hero="night"] .counter-instruction{margin-top:6px;font-size:.74rem}
+  .hero[data-hero="night"] .counter-product .counter-caption{font-size:.62rem;padding:3px 5px;max-width:calc(100% + 16px)}
+  .hero[data-hero="night"] .counter-motion{bottom:16px;left:3vw;font-size:.66rem;padding:5px 7px}
 }
 @media(max-width:750px){.shelf-row{grid-template-columns:repeat(var(--shelf-count,2),minmax(0,50%))}}
 @media(prefers-reduced-motion:no-preference){
@@ -628,12 +633,6 @@ footer nav a:hover{text-decoration:underline}
     <h1 id="hero-title"><span>well <em>made.</em></span><span>well <em>priced.</em></span></h1>
     <p class="counter-instruction">Choose something from the counter.</p>
     <a class="film-menu" href="#menu">Explore the menu <span aria-hidden="true">↓</span></a>
-  </div>
-  <div class="hero-chooser" role="group" aria-label="Landing display">
-    <button type="button" data-hero-option="daylight" aria-pressed="false">Daylight</button>
-    <button type="button" data-hero-option="graphic" aria-pressed="false">Color block</button>
-    <button type="button" data-hero-option="night" aria-pressed="true">Counter</button>
-    <button type="button" data-hero-option="film" aria-pressed="false">Video</button>
   </div>
   <button type="button" class="counter-motion" aria-pressed="false">Pause motion</button>
   <button type="button" class="film-motion" aria-pressed="false">Play video</button>

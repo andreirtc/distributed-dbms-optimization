@@ -786,10 +786,6 @@ function setHero(option) {
   }));
   $$("[data-hero-option]").forEach(button=>button.setAttribute("aria-pressed",button.dataset.heroOption===option));
 }
-$(".hero-chooser").addEventListener("click",event=>{
-  const button=event.target.closest("[data-hero-option]");
-  if(button) setHero(button.dataset.heroOption);
-});
 const counterProducts = $(".counter-products");
 const counterItems = [
   // Center, distance from the bottom, display width, image height.

@@ -1,7 +1,7 @@
 -- ============================================================================
--- Gate 1 Option B SQL Benchmark Workloads (for Gate 3 Execution)
+-- Gate 3 Option B SQL Benchmark Workloads (Aligned with Issue #22 & backend/orders.py)
 -- Owner: JC (@johncarloesquillo13-hash) — Windows 2 (JC)
--- Target Schema: PR #11 Option B Release 1 (schema/models.py, Revision 20261207_0001)
+-- Target Schema: Option B Release 1 (`schema/models.py`, Revision 20261207_0001)
 --   Tables: users, user_sessions (Primary-only), branches, products,
 --           branch_stock, pickup_orders, order_items
 --
@@ -10,11 +10,12 @@
 --   psql -v as_of='2026-11-30T23:59:59+08:00' \
 --        -v target_branch='sta-mesa' \
 --        -v target_user_id='11111111-1111-4111-8111-000000000001' \
+--        -v target_product='croissant' \
 --        -v target_category='coffee' \
 --        -f benchmarks/sql/workloads.sql
 --
--- Note: Read-only SELECT / EXPLAIN templates. Do NOT run DDL here; coordinate
---       any Gate 3 index migration (0002_*) with Michell (Windows 3).
+-- Note: Strictly read-only EXPLAIN / SELECT templates (`jc_monitor`).
+--       Do NOT run DDL here; coordinate Migration #2 (`0002_*`) with Michell.
 -- ============================================================================
 
 \if :{?as_of}
@@ -32,18 +33,25 @@
 \set target_user_id '11111111-1111-4111-8111-000000000001'
 \endif
 
+\if :{?target_product}
+\else
+\set target_product 'croissant'
+\endif
+
 \if :{?target_category}
 \else
 \set target_category 'coffee'
 \endif
 
 -- ----------------------------------------------------------------------------
--- Scenario 1: Customer Order History (Release 1 — GET /api/v1/me/orders)
+-- Scenario 1: Customer Order History (`GET /api/v1/me/orders` keyset query)
+-- Matches `backend/orders.py`: WHERE user_id = $1 ORDER BY created_at DESC, order_id DESC
 -- Baseline expectation (20261207_0001): Seq Scan / Parallel Seq Scan on
 --   pickup_orders + Top-N Sort (user_id is unindexed in Migration 0001)
--- Gate 3 index candidate (0002_*):
---   CREATE INDEX idx_pickup_orders_user_created
---       ON pickup_orders (user_id, created_at DESC);
+-- Gate 3 index candidate (Migration #2 — Issue #22):
+--   CREATE INDEX idx_pickup_orders_user_created_id
+--       ON pickup_orders (user_id, created_at DESC, order_id DESC)
+--       WHERE user_id IS NOT NULL;
 -- ----------------------------------------------------------------------------
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT
@@ -58,18 +66,17 @@ FROM pickup_orders AS po
 JOIN branches AS b
     ON b.branch_code = po.branch_code
 WHERE po.user_id = :'target_user_id'::uuid
-ORDER BY po.created_at DESC
+ORDER BY po.created_at DESC, po.order_id DESC
 LIMIT 20;
 
 
 -- ----------------------------------------------------------------------------
--- Scenario 2: Branch Pickup Queue & Recent Orders Lookup
--- Baseline expectation (20261207_0001): Seq Scan / Parallel Seq Scan on
---   pickup_orders + Sort / Gather Merge
--- Gate 3 index candidate (0002_*):
+-- Scenario 2: Branch Pickup Queue & 30-Day Recent Orders Lookup (Acts 2 & 3 Hero Query)
+-- Matches Issue #22 Acts 2-3 live benchmark query.
+-- Baseline expectation (20261207_0001): Parallel Seq Scan on pickup_orders + Sort
+-- Gate 3 index candidate (Migration #2 — Issue #22):
 --   CREATE INDEX idx_pickup_orders_branch_created
---       ON pickup_orders (branch_code, created_at);
---   (B-trees support backward scans cleanly for ORDER BY created_at DESC.)
+--       ON pickup_orders (branch_code, created_at DESC);
 -- ----------------------------------------------------------------------------
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT
@@ -88,17 +95,16 @@ WHERE po.branch_code = :'target_branch'
   AND po.created_at >= (:'as_of'::timestamptz - INTERVAL '30 days')
   AND po.created_at <= :'as_of'::timestamptz
 ORDER BY po.created_at DESC
-LIMIT 25;
+LIMIT 50;
 
 
 -- ----------------------------------------------------------------------------
--- Scenario 3: Fixed-Window Product Sales & Revenue Aggregation
--- Baseline expectation (20261207_0001): Seq Scan / Parallel Seq Scan on
---   pickup_orders & order_items + Hash Join / Hash Aggregate
--- Gate 3 index candidate (0002_*):
---   pickup_orders (branch_code, created_at) narrows the branch + date slice;
---   order_items PK (order_id, line_number) already supports order_id joins
---   (no redundant order_items secondary index needed).
+-- Scenario 3: Fixed-Window Branch Sales & Revenue Aggregation
+-- Baseline expectation (20261207_0001): Parallel Seq Scan on pickup_orders &
+--   order_items + Hash Join / Hash Aggregate
+-- Gate 3 optimization (Migration #2 — Issue #22):
+--   idx_pickup_orders_branch_created narrows the branch + date slice first;
+--   order_items PK (order_id, line_number) supports order_id joins.
 -- ----------------------------------------------------------------------------
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT
@@ -120,7 +126,31 @@ ORDER BY revenue_cents DESC, units_sold DESC;
 
 
 -- ----------------------------------------------------------------------------
--- Scenario 4: Branch Stock Availability & Category Filter (Read-Replica Path)
+-- Scenario 4: Product-Level Sales Analytics Across Branches (`order_items`)
+-- Baseline expectation (20261207_0001): Seq Scan / Parallel Seq Scan on
+--   order_items (PK is (order_id, line_number), so product_slug is unindexed)
+-- Gate 3 index candidate (Migration #2 — Issue #22):
+--   CREATE INDEX idx_order_items_product_slug
+--       ON order_items (product_slug);
+-- ----------------------------------------------------------------------------
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT
+    po.branch_code,
+    COUNT(DISTINCT oi.order_id) AS order_count,
+    SUM(oi.quantity) AS units_sold,
+    SUM(oi.quantity::bigint * oi.unit_price_cents::bigint) AS revenue_cents
+FROM order_items AS oi
+JOIN pickup_orders AS po
+    ON po.order_id = oi.order_id
+WHERE oi.product_slug = :'target_product'
+  AND po.created_at >= (:'as_of'::timestamptz - INTERVAL '30 days')
+  AND po.created_at <= :'as_of'::timestamptz
+GROUP BY po.branch_code
+ORDER BY revenue_cents DESC, po.branch_code ASC;
+
+
+-- ----------------------------------------------------------------------------
+-- Scenario 5: Branch Stock Availability & Category Filter (Read-Replica Path)
 -- Distinct from GET /api/v1/catalog (which returns the full catalog without
 -- branch stock). Reads Option B products.category + products.options_json
 -- directly (zero joins to dropped category/option lookup tables).

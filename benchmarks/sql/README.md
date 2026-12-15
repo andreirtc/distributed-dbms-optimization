@@ -19,20 +19,41 @@ Checked in Windows PowerShell on **2026-12-07**:
 | **Node.js / npm** | Not installed | `node` / `npm` not found | Optional — only needed if building a React UI for `monitoring/`. |
 | **PostgreSQL 18.7** | Local tiny labs only | `psql (PostgreSQL) 18.7` (`C:\Program Files\PostgreSQL\18\bin\psql.exe`) | Used **strictly** for tiny disposable learning labs (`coffee_learn`) and syntax verification (`listen_addresses = 'localhost'`). Per `AGENTS.md` Rule 11, **never** store the Gate 3 bulk dataset or a team DB copy on Windows 2. |
 
-### Windows PowerShell Verification Commands
+### Windows PowerShell / Anaconda Prompt Verification Commands
 
 ```powershell
 git --version
-& 'C:\Users\Jazel\anaconda3\python.exe' --version
-& 'C:\Users\Jazel\anaconda3\python.exe' -m pip --version
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -c "import psycopg, psutil; print(psycopg.__version__, psutil.__version__)"
 & 'C:\Program Files\PostgreSQL\18\bin\psql.exe' --version
 ```
 
-When setting up the lightweight Python monitoring/benchmark runner environment in Gate 3:
+When setting up the lightweight Python monitoring/benchmark runner environment on Windows 2:
 
-```powershell
-& 'C:\Users\Jazel\anaconda3\python.exe' -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip psycopg[binary]
+```bat
+cd C:\Users\Jazel\Desktop\dbms-project
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip psycopg[binary] psutil
+```
+
+---
+
+## 2. Automated Gate 3 Runner (`benchmarks/run_sql_benchmarks.py`)
+
+A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py) (enforces `-c default_transaction_read_only=on`, zero `sleep()`, zero fabricated values):
+
+```bat
+:: 1. Inspect SQL scenarios without a live database:
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --dry-run
+
+:: 2. Capture Act 2 (Before / Unindexed Baseline on 20261207_0001):
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase baseline --iterations 20
+
+:: 3. Capture Act 3 (After Migration #2 indexes + ANALYZE):
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase indexed --iterations 20
+
+:: 4. Generate a Markdown Before vs. After comparison table:
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py compare benchmarks\results\<baseline>.json benchmarks\results\<indexed>.json
 ```
 
 ---
@@ -64,44 +85,50 @@ When setting up the lightweight Python monitoring/benchmark runner environment i
 
 ## 4. Draft SQL Benchmark Scenarios (`workloads.sql`)
 
-All four scenarios live in [`workloads.sql`](workloads.sql) and use **fixed `psql` variables** (`:'as_of'::timestamptz`, `:'target_branch'`, `:'target_user_id'::uuid`, `:'target_category'`) rather than sliding `NOW()` windows so identical row sets are queried across different days.
+All five scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py) and **Issue #22 Acts 2–3** using **fixed `psql` variables** (`:'as_of'::timestamptz`, `:'target_branch'`, `:'target_user_id'::uuid`, `:'target_product'`, `:'target_category'`) rather than sliding `NOW()` windows.
 
-### Scenario 1 — Customer Order History (`GET /api/v1/me/orders` — Primary Release 1 Workload)
+### Scenario 1 — Customer Order History (`GET /api/v1/me/orders` keyset query)
 - **Tables & data needed:** `pickup_orders` (`100K` → `1M+` synthetic rows with realistic user skew), `branches` (`3` rows), `users`.
-- **SQL operation:** Filter `pickup_orders` by `user_id = :'target_user_id'::uuid`, join `branches` on `branch_code`, `ORDER BY created_at DESC LIMIT 20`.
-- **Expected baseline (`20261207_0001`):** `user_id` is unindexed, forcing a `Seq Scan` (or `Parallel Seq Scan` + `Gather Merge`) and `Top-N Sort` across all orders.
-- **Proposed Gate 3 index (`0002_*`):**
+- **SQL operation:** Matches `backend/orders.py`: filter `pickup_orders` by `user_id = :'target_user_id'::uuid`, join `branches`, `ORDER BY created_at DESC, order_id DESC LIMIT 20`.
+- **Expected baseline (`20261207_0001`):** `user_id` is unindexed, forcing a `Seq Scan` / `Parallel Seq Scan` and `Top-N Sort`.
+- **Proposed Gate 3 index (Migration #2 — Issue #22):**
   ```sql
-  CREATE INDEX idx_pickup_orders_user_created
-      ON pickup_orders (user_id, created_at DESC);
+  CREATE INDEX idx_pickup_orders_user_created_id
+      ON pickup_orders (user_id, created_at DESC, order_id DESC)
+      WHERE user_id IS NOT NULL;
   ```
-  Leading equality column `user_id` jumps straight to that customer's slice already ordered by `created_at DESC`, allowing `LIMIT 20` to stop immediately with no sort.
-- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` for plan/buffers + `pgbench` for repeated latency + Locust for `GET /api/v1/me/orders`.
+  Partial index skips guest checkout rows (`user_id IS NULL`) while matching `GET /api/v1/me/orders` keyset sort order (`created_at DESC, order_id DESC`).
+- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + repeated SQL timings (`run_sql_benchmarks.py`) + Locust for `GET /api/v1/me/orders`.
 
-### Scenario 2 — Branch Pickup Queue & Recent Orders Lookup
+### Scenario 2 — Branch Pickup Queue & 30-Day Recent Orders Lookup (Acts 2–3 Hero Query)
 - **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `branches`.
-- **SQL operation:** Filter `pickup_orders` by `branch_code = :'target_branch'` inside a fixed 30-day window ending at `:'as_of'::timestamptz`, `ORDER BY created_at DESC LIMIT 25`.
-- **Expected baseline (`20261207_0001`):** `Seq Scan` (or `Parallel Seq Scan` + `Gather Merge`) and `Sort`.
-- **Proposed Gate 3 index (`0002_*`):**
+- **SQL operation:** Filter `pickup_orders` by `branch_code = :'target_branch'` inside a fixed 30-day window ending at `:'as_of'::timestamptz`, `ORDER BY created_at DESC LIMIT 50`.
+- **Expected baseline (`20261207_0001`):** `Parallel Seq Scan` + `Sort`.
+- **Proposed Gate 3 index (Migration #2 — Issue #22):**
   ```sql
   CREATE INDEX idx_pickup_orders_branch_created
-      ON pickup_orders (branch_code, created_at);
+      ON pickup_orders (branch_code, created_at DESC);
   ```
-  *(B-tree indexes scan backward cleanly for `ORDER BY created_at DESC`.)*
-- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench`.
 
-### Scenario 3 — Fixed-Window Product Sales & Revenue Aggregation
+### Scenario 3 — Fixed-Window Branch Sales & Revenue Aggregation
 - **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `order_items` (`200K`–`2M+`), `products` (`29` → `120`).
-- **SQL operation:** Aggregate `SUM(oi.quantity)` and `SUM(oi.quantity::bigint * oi.unit_price_cents::bigint)` grouped by `p.category, p.product_slug, p.name` for `:'target_branch'` over the fixed 30-day window ending at `:'as_of'::timestamptz`.
-- **Expected baseline (`20261207_0001`):** `Seq Scan` / `Parallel Seq Scan` on `pickup_orders` and `order_items` + `Hash Join` / `Hash Aggregate`.
-- **Proposed Gate 3 optimization (`0002_*`):** `pickup_orders (branch_code, created_at)` prunes the branch/date slice; `order_items` primary key `(order_id, line_number)` already supports joining by `order_id` without adding a redundant secondary index.
-- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench`.
+- **SQL operation:** Aggregate `SUM(oi.quantity)` and revenue grouped by product for `:'target_branch'` over the fixed 30-day window ending at `:'as_of'::timestamptz`.
+- **Proposed Gate 3 optimization (Migration #2):** `idx_pickup_orders_branch_created` narrows the branch/date slice before joining `order_items` on its PK `(order_id, line_number)`.
 
-### Scenario 4 — Branch Stock Availability & Category Filter (Read-Replica Path)
+### Scenario 4 — Product-Level Sales Analytics Across Branches (`order_items`)
+- **Tables & data needed:** `order_items` (`200K`–`2M+`), `pickup_orders` (`100K`–`1M+`).
+- **SQL operation:** Filter `order_items` by `product_slug = :'target_product'` joined to `pickup_orders` over the 30-day window, grouped by `branch_code`.
+- **Expected baseline (`20261207_0001`):** `Parallel Seq Scan` / `Seq Scan` on `order_items` (PK starts with `order_id`, not `product_slug`).
+- **Proposed Gate 3 index (Migration #2 — Issue #22):**
+  ```sql
+  CREATE INDEX idx_order_items_product_slug
+      ON order_items (product_slug);
+  ```
+
+### Scenario 5 — Branch Stock Availability & Category Filter (Read-Replica Path)
 - **Tables & data needed:** `products` (`29` → `120`), `branch_stock` (`87` → `360`).
-- **Scope note:** Distinct from `GET /api/v1/catalog` (which fetches all products without branch stock). Directly queries `products.category`, `products.options_json`, and `branch_stock.quantity > 0` for `:'target_branch'` and `:'target_category'` with zero joins to dropped option tables.
+- **Scope note:** Distinct from `GET /api/v1/catalog` (which fetches all products without branch stock). Directly queries `products.category`, `products.options_json`, and `branch_stock.quantity > 0` for `:'target_branch'` and `:'target_category'`.
 - **What it measures:** Small-table join efficiency, shared buffer hit ratio, and **Gate 4 read-replica offloading** through Diane's HAProxy read endpoint across Replica A and Replica B.
-- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + `pgbench` (Gate 3/4) alongside Locust `GET /api/v1/catalog`.
 
 ---
 

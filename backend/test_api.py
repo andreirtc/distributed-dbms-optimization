@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 from threading import Barrier
 from time import monotonic
 import unittest
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from dotenv import dotenv_values
@@ -28,6 +29,22 @@ sessions = UserSession.__table__
 
 
 class ProcessTests(unittest.TestCase):
+    def test_split_configuration_and_legacy_override(self):
+        with patch.dict(os.environ, {
+            "DATABASE_URL": "postgresql://legacy@localhost/coffee",
+            "WRITE_DATABASE_URL": "postgresql://write@localhost/coffee",
+            "READ_DATABASE_URL": "postgresql://read@localhost/coffee",
+        }):
+            with TestClient(create_app()) as client:
+                self.assertEqual(client.app.state.engine.url.username, "write")
+                self.assertEqual(client.app.state.read_engine.url.username, "read")
+            with TestClient(create_app(database_url="")) as client:
+                self.assertIsNone(client.app.state.engine)
+                self.assertIsNone(client.app.state.read_engine)
+            with TestClient(create_app(database_url="postgresql://explicit@localhost/coffee")) as client:
+                self.assertEqual(client.app.state.engine.url.username, "explicit")
+                self.assertIs(client.app.state.read_engine, client.app.state.engine)
+
     def test_health_does_not_require_database(self):
         with TestClient(create_app(database_url="", storefront_path=ROOT / "nonexistent-build.html")) as client:
             health = client.get("/health")
@@ -104,6 +121,42 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertEqual(croissant["options"]["serving"]["values"][1], ["Warmed", 0])
         self.assertEqual(croissant["price_cents"], 9500)
         self.assertEqual({slot["code"] for slot in catalog["pickup_slots"]}, {"asap", "30m", "60m"})
+
+    def test_catalog_uses_read_pool_and_accounts_use_primary(self):
+        app = create_app(database_url=self.url, read_database_url=self.url, storefront_origin=ORIGIN)
+        read_statements = []
+
+        @event.listens_for(app.state.read_engine, "before_cursor_execute")
+        def capture_read(_conn, _cursor, statement, _parameters, _context, _many):
+            read_statements.append(statement.lower())
+
+        with TestClient(app, base_url=ORIGIN) as client:
+            self.assertEqual(len(client.get("/api/v1/catalog").json()["products"]), 120)
+            self.assertTrue(any("products" in statement for statement in read_statements))
+            with app.state.read_engine.connect() as conn:
+                self.assertEqual(conn.scalar(text("SHOW transaction_read_only")), "on")
+            read_statements.clear()
+            self.prepare_stock("croissant", 2)
+            self.account(client)
+            saved = client.post("/api/v1/orders", json=self.pickup())
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(client.get("/api/v1/me/orders").json()["orders"], [saved.json()])
+            self.assertEqual(client.get("/api/v1/orders/" + saved.json()["order_id"]).status_code, 200)
+            self.assertEqual(client.post("/api/v1/auth/logout").status_code, 204)
+            self.assertEqual(read_statements, [])
+
+    def test_read_pool_outage_is_visible_without_blocking_primary_history(self):
+        app = create_app(
+            database_url=self.url,
+            read_database_url="postgresql://unused@127.0.0.1:1/coffee_gate2_test",
+            storefront_origin=ORIGIN,
+        )
+        with TestClient(app, base_url=ORIGIN) as client:
+            self.assertEqual(client.get("/health").status_code, 200)
+            self.assertEqual(client.get("/api/v1/health").status_code, 503)
+            self.assertEqual(client.get("/api/v1/catalog").status_code, 503)
+            self.account(client)
+            self.assertEqual(client.get("/api/v1/me/orders").status_code, 200)
 
     def test_read_only_database_is_unready_and_rejects_writes(self):
         app = create_app(database_url=self.url, storefront_origin=ORIGIN)

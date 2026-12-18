@@ -19,6 +19,37 @@ Use the [approved role setup](../schema/README.md) to grant `coffee_app` access.
 
 ## Verify in PowerShell
 
+### Gate 4 read and write routing
+
+Set `WRITE_DATABASE_URL` to Diane's approved HAProxy host on port `5433`, using
+`coffee_app`. Set `READ_DATABASE_URL` to the same host on port `5434`, using
+`coffee_readonly`. Obtain credentials privately and put them in your ignored
+`.env`. The commented examples in the root template show the URL format.
+
+`WRITE_DATABASE_URL` takes precedence over `DATABASE_URL`. An omitted read URL
+uses the write engine, supporting the single-node setup. A configured read pool
+uses read-only transactions. Catalog requests use that pool. Account operations,
+session checks, checkout, receipts and order history use the write pool.
+Database readiness checks primary writability and connectivity to the configured
+read pool. An unreachable read endpoint returns HTTP `503` for readiness and
+catalog requests. Process health continues to report whether FastAPI is running.
+
+After JC approves the routing PR and Diane provides her HAProxy address, restart
+the HTTPS service with the existing local certificate and a
+`STOREFRONT_ORIGIN` matching the actual LAN URL. Recheck the network adapter,
+certificate IP and firewall scope if the team changes routers or uses Ethernet.
+
+Verify catalog access, registration, login, checkout, order history and receipt
+retrieval from another laptop. With Ralph and JC, observe actual HAProxy
+connections and replica reads while writes reach Michell's primary. Connection
+pooling reuses TCP connections, so read distribution depends on connection
+creation and lifetime. During a replica stop, existing connections may fail
+and return `503` before HAProxy health checks and pool reconnection recover.
+
+Run the isolated regression suite with the existing command below. It verifies
+configuration precedence, read-only catalog routing, primary account/order
+operations, and behavior when the read endpoint is unavailable.
+
 ```powershell
 curl.exe -i http://127.0.0.1:8000/health
 curl.exe -i http://127.0.0.1:8000/api/v1/health

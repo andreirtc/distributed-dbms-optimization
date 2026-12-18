@@ -58,7 +58,7 @@ class Checkout(BaseModel):
 
 @router.get("/catalog")
 def catalog(request: Request):
-    with database(request).connect() as conn:
+    with database(request, read_only=True).connect() as conn:
         menu = conn.execute(select(products).order_by(products.c.position)).mappings()
         result = [
             {

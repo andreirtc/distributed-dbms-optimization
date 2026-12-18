@@ -322,12 +322,17 @@ class TestLocustLoadSuite(unittest.TestCase):
 
     def test_guest_run_with_history_tag_fails_instead_of_exiting_zero(self) -> None:
         class FakeOptions:
-            def __init__(self, tags: list[str] | None) -> None:
+            def __init__(self, tags: object = None, exclude_tags: object = None) -> None:
                 self.tags = tags
+                self.exclude_tags = exclude_tags
 
         self.assertTrue(lf.history_tag_selected_from_options(FakeOptions(["history"])))
+        self.assertTrue(lf.history_tag_selected_from_options(FakeOptions("read, history")))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions("my_history")))
         self.assertFalse(lf.history_tag_selected_from_options(FakeOptions([])))
         self.assertFalse(lf.history_tag_selected_from_options(FakeOptions(None)))
+        self.assertTrue(lf.history_tag_excluded_from_options(FakeOptions(exclude_tags=["history"])))
+        self.assertFalse(lf.history_tag_excluded_from_options(FakeOptions(exclude_tags="not_history")))
 
         # Guest run + --tags history must FAIL rather than exiting 0 with zero samples
         err = lf.check_authenticated_benchmark_gate(
@@ -337,6 +342,15 @@ class TestLocustLoadSuite(unittest.TestCase):
         )
         self.assertIsNotNone(err)
         self.assertIn("--tags history", err or "")
+
+        # --exclude-tags history skips the history gate even when credentials are set
+        self.assertIsNone(
+            lf.check_authenticated_benchmark_gate(
+                auth_required=True,
+                history_success_count=0,
+                history_tag_excluded=True,
+            )
+        )
 
         # Regular untagged guest run still passes cleanly with 0 history samples
         self.assertIsNone(

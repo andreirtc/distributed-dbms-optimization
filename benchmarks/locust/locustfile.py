@@ -149,10 +149,22 @@ def classify_checkout_response(
     return base_name, False, f"{role.title()} checkout HTTP {status_code}: {detail}"
 
 
+def _normalize_tag_list(raw_tags: Any) -> set[str]:
+    if not raw_tags:
+        return set()
+    if isinstance(raw_tags, str):
+        return {part.strip() for part in raw_tags.split(",") if part.strip()}
+    return {str(part).strip() for part in raw_tags if str(part).strip()}
+
+
 def history_tag_selected_from_options(parsed_options: Any) -> bool:
-    """Return True when Locust was launched with `--tags history`."""
-    tags = getattr(parsed_options, "tags", None) or []
-    return "history" in tags
+    """Return True when Locust was launched with `--tags history` (exact token match)."""
+    return "history" in _normalize_tag_list(getattr(parsed_options, "tags", None))
+
+
+def history_tag_excluded_from_options(parsed_options: Any) -> bool:
+    """Return True when Locust was launched with `--exclude-tags history` (exact token match)."""
+    return "history" in _normalize_tag_list(getattr(parsed_options, "exclude_tags", None))
 
 
 def check_authenticated_benchmark_gate(
@@ -161,8 +173,11 @@ def check_authenticated_benchmark_gate(
     history_success_count: int,
     auth_failure_reason: str | None = None,
     history_tag_selected: bool = False,
+    history_tag_excluded: bool = False,
 ) -> str | None:
     """Return a clear error when an authenticated or `--tags history` run recorded zero `/me/orders` samples."""
+    if history_tag_excluded:
+        return None
     if history_tag_selected and not auth_required:
         return (
             "History benchmark (--tags history) requires KRO_DEMO_EMAIL and KRO_DEMO_PASSWORD, "
@@ -375,13 +390,13 @@ try:
         history_count = history_success_count_from_stats(environment.stats)
         with _RUN_STATE_LOCK:
             auth_err = _LAST_AUTH_FAILURE or _SHARED_AUTH.failure_reason
+        parsed_opts = getattr(environment, "parsed_options", None)
         gate_error = check_authenticated_benchmark_gate(
             auth_required=auth_required_from_env(),
             history_success_count=history_count,
             auth_failure_reason=auth_err,
-            history_tag_selected=history_tag_selected_from_options(
-                getattr(environment, "parsed_options", None)
-            ),
+            history_tag_selected=history_tag_selected_from_options(parsed_opts),
+            history_tag_excluded=history_tag_excluded_from_options(parsed_opts),
         )
         if gate_error:
             print(f"[ERROR] {gate_error}", file=sys.stderr)

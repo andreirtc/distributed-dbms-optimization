@@ -1,6 +1,6 @@
 # Schema & Alembic Migrations — Option B (`Windows 3 — Michell`)
 
-> **Status:** **Gate 1 Locked (Rev `20261207_0001`) · Gate 2 Least-Privilege Roles Added (Issue #22)**  
+> **Status:** **Gate 1–2 Locked (`20261207_0001` + Least-Privilege Roles) · Gate 3 Indexes Added (`20261218_0002`, Issue #22 / Issue #36)**  
 > **Owner:** Michell — **Windows 3 (Michell)** (Primary PostgreSQL 18 Administrator)  
 > **Related Docs:** [Option B ERD & Normalization](../site-docs/erd.md) · [Data Mapping](../site-docs/data-mapping.md) · [Migration & Rollback Plan](../site-docs/migration-plan.md)
 
@@ -14,13 +14,14 @@ schema/
 ├── README.md                                        # This guide
 ├── __init__.py
 ├── alembic.ini                                      # Alembic config (NO hardcoded passwords)
-├── models.py                                        # SQLAlchemy 2.x ORM models (Option B — 7 tables)
+├── models.py                                        # SQLAlchemy 2.x ORM models (Option B — 7 tables + Gate 3 indexes)
 ├── requirements.txt                                 # SQLAlchemy 2.x, Alembic, psycopg[binary]
 ├── migrations/
 │   ├── env.py                                       # Resolves MIGRATION_DATABASE_URL -> DATABASE_URL -> PG*; localhost guardrail
 │   ├── script.py.mako
 │   └── versions/
-│       └── 20261207_0001_initial_pickup_schema.py   # Initial Option B 7-table migration & downgrade
+│       ├── 20261207_0001_initial_pickup_schema.py   # Gate 1-2 Option B 7-table schema (unindexed baseline)
+│       └── 20261218_0002_gate3_indexes.py           # Gate 3 composite B-Tree indexes + ANALYZE
 ├── fixtures/
 │   └── sample_pickup_seed.sql                       # Tiny deterministic Option B synthetic fixture
 └── scripts/
@@ -85,12 +86,19 @@ $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS coffee_db WITH (FORCE);" -c "CREATE DATABASE coffee_db;"
 ```
 
-### Step 3: Apply Option B Migration `20261207_0001` (`upgrade head`)
+### Step 3: Apply Option B Migrations (`20261207_0001` baseline vs. `20261218_0002` indexed `head`)
+> **Gate 3 Baseline Rule:** When preparing an **unindexed Act 2 baseline** on `coffee_db`, migrate explicitly to **`20261207_0001`** (do **not** apply `20261218_0002` until Act 3!):
+
 ```powershell
+# Unindexed Act 2 baseline (7 tables, PKs & UNIQUE constraints ONLY):
+.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade 20261207_0001
+
+# Act 3 Optimization & Gate 4 Primary/Replica A/Replica B (adds the 3 Gate 3 B-Tree indexes + ANALYZE):
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade head
 .\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini current
 ```
-*Expected output:* `20261207_0001 (head)`
+*Expected output at head:* `20261218_0002 (head)`  
+*(To roll back ONLY the 3 Gate 3 indexes while preserving all table rows, run `.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini downgrade 20261207_0001`.)*
 
 ### Step 4: Load the tiny deterministic Option B synthetic fixture
 ```powershell

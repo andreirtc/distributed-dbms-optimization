@@ -292,6 +292,34 @@ class TestLocustLoadSuite(unittest.TestCase):
         self.assertEqual(restored_entries[0].path, "/")
         self.assertEqual(login_client_jar.get("kro_session"), "tok-scoped-123")
 
+    def test_derive_user_seed_is_reproducible_across_workers(self) -> None:
+        self.assertEqual(lf.derive_user_seed(2026, 1, 0), 2026 + 1)
+        self.assertEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 1, 0))
+        self.assertNotEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 2, 0))
+        self.assertNotEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 1, 1))
+
+    def test_history_success_count_from_stats_aggregates_for_multiprocess(self) -> None:
+        class FakeEntry:
+            def __init__(self, num_requests: int, num_failures: int) -> None:
+                self.num_requests = num_requests
+                self.num_failures = num_failures
+
+        class FakeStats:
+            def __init__(self, mapping: dict[tuple[str, str], FakeEntry]) -> None:
+                self._mapping = mapping
+
+            def get(self, name: str, method: str) -> FakeEntry | None:
+                return self._mapping.get((name, method))
+
+        empty_stats = FakeStats({})
+        self.assertEqual(lf.history_success_count_from_stats(empty_stats), 0)
+
+        all_failed = FakeStats({("GET /api/v1/me/orders (page 1)", "GET"): FakeEntry(5, 5)})
+        self.assertEqual(lf.history_success_count_from_stats(all_failed), 0)
+
+        master_aggregated = FakeStats({("GET /api/v1/me/orders (page 1)", "GET"): FakeEntry(42, 2)})
+        self.assertEqual(lf.history_success_count_from_stats(master_aggregated), 40)
+
 
 if __name__ == "__main__":
     unittest.main()

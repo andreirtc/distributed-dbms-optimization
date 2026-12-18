@@ -310,15 +310,29 @@ def build_checkout_payload(
     }
 
 
+def derive_user_seed(base_seed: int, user_index: int, worker_index: int = 0) -> int:
+    """Return a reproducible per-user RNG seed across single- and multi-worker runs."""
+    return base_seed + (worker_index * 1_000_000) + user_index
+
+
+def history_success_count_from_stats(stats: Any, metric_name: str = "GET /api/v1/me/orders (page 1)") -> int:
+    """Read aggregated successful `/me/orders` page-1 requests from Locust stats (single or multi-process)."""
+    entry = stats.get(metric_name, "GET")
+    if entry is None:
+        return 0
+    return max(0, int(entry.num_requests) - int(entry.num_failures))
+
+
 # ---------------------------------------------------------------------------
 # Locust runtime classes (guarded so pure helpers import cleanly without locust)
 # ---------------------------------------------------------------------------
 try:
-    from locust import HttpUser, between, events, task
+    from locust import HttpUser, between, events, tag, task
+    from locust.runners import WorkerRunner
 
     _SHARED_AUTH = SharedAuthCoordinator()
     _RUN_STATE_LOCK = threading.Lock()
-    _HISTORY_SUCCESS_COUNT = 0
+    _USER_SEQ = 0
     _LAST_AUTH_FAILURE: str | None = None
 
     def _record_auth_failure(reason: str) -> None:
@@ -327,23 +341,26 @@ try:
             if _LAST_AUTH_FAILURE is None:
                 _LAST_AUTH_FAILURE = reason
 
-    def _record_history_success() -> None:
-        global _HISTORY_SUCCESS_COUNT
+    def _next_user_index() -> int:
+        global _USER_SEQ
         with _RUN_STATE_LOCK:
-            _HISTORY_SUCCESS_COUNT += 1
+            _USER_SEQ += 1
+            return _USER_SEQ
 
     @events.test_start.add_listener
     def _on_test_start(environment: Any, **kwargs: Any) -> None:
-        global _HISTORY_SUCCESS_COUNT, _LAST_AUTH_FAILURE
+        global _USER_SEQ, _LAST_AUTH_FAILURE
         _SHARED_AUTH.reset()
         with _RUN_STATE_LOCK:
-            _HISTORY_SUCCESS_COUNT = 0
+            _USER_SEQ = 0
             _LAST_AUTH_FAILURE = None
 
     @events.quitting.add_listener
     def _on_quitting(environment: Any, **kwargs: Any) -> None:
+        if isinstance(environment.runner, WorkerRunner):
+            return
+        history_count = history_success_count_from_stats(environment.stats)
         with _RUN_STATE_LOCK:
-            history_count = _HISTORY_SUCCESS_COUNT
             auth_err = _LAST_AUTH_FAILURE or _SHARED_AUTH.failure_reason
         gate_error = check_authenticated_benchmark_gate(
             auth_required=auth_required_from_env(),
@@ -364,7 +381,12 @@ try:
 
         def on_start(self) -> None:
             seed_env = os.environ.get("KRO_RNG_SEED")
-            self.rng = random.Random(int(seed_env) + id(self)) if seed_env else random.Random()
+            if seed_env:
+                runner = getattr(self.environment, "runner", None)
+                worker_idx = int(getattr(runner, "worker_index", 0) or 0)
+                self.rng = random.Random(derive_user_seed(int(seed_env), _next_user_index(), worker_idx))
+            else:
+                self.rng = random.Random()
             self.enable_writes = env_bool("KRO_ENABLE_WRITES", True)
             self.allow_409 = env_bool("KRO_ALLOW_409", True)
             self.branch_override = (os.environ.get("KRO_BRANCH") or "").strip() or None
@@ -445,6 +467,7 @@ try:
         def check_health(self) -> None:
             self.client.get("/api/v1/health", name="GET /api/v1/health")
 
+        @tag("history")
         @task(5)
         def view_my_orders(self) -> None:
             if not self.authenticated:
@@ -460,7 +483,6 @@ try:
                 body = resp.json()
                 cursor = body.get("next_cursor")
                 resp.success()
-                _record_history_success()
 
             if cursor:
                 self.client.get(

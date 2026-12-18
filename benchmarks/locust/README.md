@@ -42,24 +42,41 @@ python -m pip install -r benchmarks\locust\requirements.txt
 ## 3. Run Controlled Before / After Benchmarks (Gate 3 — Acts 2 & 3)
 
 ### Read-Focused Before/After Index Proof (Recommended First — Zero Stock Exhaustion)
-Set `KRO_ENABLE_WRITES=0` and pass an authenticated account that owns orders in the 500k–1M dataset so `GET /api/v1/me/orders` directly exercises `pickup_orders` before and after Migration #2 (`idx_pickup_orders_user_created_id`):
+Set `KRO_ENABLE_WRITES=0` and pass `ana.demo@example.com` (from `schema/fixtures/sample_pickup_seed.sql`, loaded **before** `--stage 1m` so Ana owns ~5,000 orders) so `GET /api/v1/me/orders` directly exercises `pickup_orders` before and after Migration #2 (`idx_pickup_orders_user_created_id`).
+
+> **Demo Password Prerequisite:** `sample_pickup_seed.sql` ships `ana.demo@example.com` with a placeholder hash so it cannot log in out of the box. Before running Locust, set a real Argon2id password hash for `ana.demo@example.com` on the Primary (e.g., via `argon2.PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)` or by copying an existing registered demo user's `password_hash`).
+> **Measurement Discipline:** Run **both** the isolated 1-user `--tags history` check (pure query latency without queueing) **and** the 25-user concurrent run — **3 repeats each** — and report **median, p95, and failure rate**.
 
 ```bash
 # Act 2 — BEFORE Migration #2 (Unindexed Baseline)
-KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
+# 1) Isolated 1-user pure /me/orders latency (no catalog mix, no queueing):
+KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana.demo@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
+  locust -f benchmarks/locust/locustfile.py \
+  --host http://127.0.0.1:8000 \
+  --headless -u 1 --tags history --reset-stats -t 60s \
+  --csv /tmp/locust_act2_before_u1
+
+# 2) 25-user concurrent read load:
+KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana.demo@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
   locust -f benchmarks/locust/locustfile.py \
   --host http://127.0.0.1:8000 \
   --headless -u 25 -r 5 -t 60s \
-  --csv /tmp/locust_act2_before
+  --csv /tmp/locust_act2_before_u25
 
 # ... Apply Alembic Migration #2 (3 composite indexes + ANALYZE) ...
 
-# Act 3 — AFTER Migration #2 (EXACT same command on EXACT same dataset!)
-KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
+# Act 3 — AFTER Migration #2 (EXACT same commands on EXACT same dataset!)
+KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana.demo@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
+  locust -f benchmarks/locust/locustfile.py \
+  --host http://127.0.0.1:8000 \
+  --headless -u 1 --tags history --reset-stats -t 60s \
+  --csv /tmp/locust_act3_after_u1
+
+KRO_ENABLE_WRITES=0 KRO_DEMO_EMAIL="ana.demo@example.com" KRO_DEMO_PASSWORD="<DEMO_PASSWORD>" \
   locust -f benchmarks/locust/locustfile.py \
   --host http://127.0.0.1:8000 \
   --headless -u 25 -r 5 -t 60s \
-  --csv /tmp/locust_act3_after
+  --csv /tmp/locust_act3_after_u25
 ```
 
 ### Mixed Read + Transactional Checkout Load (Gate 4 Offline LAN)

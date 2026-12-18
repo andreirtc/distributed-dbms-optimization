@@ -95,6 +95,54 @@ FROM pg_stat_subscription;
 
 ## 4. Phased Implementation Plan
 
-1. **Gate 1 (Current):** Approve Option B metrics, run-metadata format, `jc_monitor` (`pg_monitor`) role, and `pg_stat_statements` prerequisites with Michell (#3), Ralph (#6/#9), Menard (#2), Diane (#5/#13), and Rei (#4/#10).
-2. **Gate 3:** Add lightweight Python collection/export scripts under `monitoring/` (storing small summary JSONs locally, never bulk data in Git) and build an evidence-only dashboard comparing **Baseline (`20261207_0001`) vs. Indexed (`0002_*`)** runs.
-3. **Gate 4:** Extend the collector with per-node health polling, `pg_stat_replication` lag, `pg_replication_slots` retained WAL, `pg_stat_subscription`, and HAProxy read-replica connection distribution (verifying Gate 3 indexes were also applied via Alembic on both replicas).
+1. **Gate 1 (Done):** Approved Option B metrics, run-metadata format, `jc_monitor` (`pg_monitor`) role, and `pg_stat_statements` prerequisites with Michell (#3), Ralph (#6/#9), Menard (#2), Diane (#5/#13), and Rei (#4/#10).
+2. **Stage 1 — Standalone Live Operations Dashboard (Implemented in `monitoring/`):**
+   - `monitoring/app.py`: Zero-Node/zero-CDN standalone HTTP server serving the full-screen `kro.` dashboard (`/`), `/health`, `/api/monitor/snapshot`, and `/api/monitor/benchmarks`.
+   - `monitoring/collector.py`: Read-only 2-second background collector enforcing `-c default_transaction_read_only=on`, polling Primary/Replicas (`pg_stat_replication`, `pg_replication_slots`, `pg_stat_subscription`, `pg_stat_statements`, `pg_stat_activity`, `pg_stat_user_tables`, `pg_stat_database`), HAProxy `;csv` stats, FastAPI `/api/v1/telemetry/recent`, and `psutil` node agents (plus local Windows 2 `psutil` host metrics). Zero fake pulses — wire animations trigger strictly from observed real deltas, and unconfigured Replicas/HAProxy cleanly display "Not connected".
+   - `monitoring/node_agent.py`: Lightweight `psutil` host metrics exporter (CPU %, RAM %, Disk Read/Write MB/s, Network RX/TX KB/s) that can run on any participating laptop.
+   - `monitoring/static/`: 100% offline light-mode `kro.`-themed UI (`index.html`, `styles.css`, `dashboard.js`) aligned with `site-docs/monitoring-blueprint.html` — featuring 6 top KPI cards, a live top-down 6-laptop SVG topology, HAProxy/Replication/Engine vitals, real SVG telemetry charts, and a `Gate 3 Benchmarks (run_sql_benchmarks.py)` tab with automatic Before vs. After comparison.
+3. **Gate 3 & Gate 4 Wiring:**
+   - Install `psycopg[binary]` (`pip install -r monitoring/requirements.txt`) when connecting to Michell's Primary PostgreSQL 18 (`jc_monitor`).
+   - Run `benchmarks/run_sql_benchmarks.py` and save real `EXPLAIN (ANALYZE, BUFFERS)` JSON artifacts into `benchmarks/results/` (`baseline.json` and `indexed.json`) — `/api/monitor/benchmarks` loads them automatically and computes the Before vs. After speedup table.
+   - Point `monitoring/.env` (or OS environment variables) at Gate 3/4 LAN endpoints (`PRIMARY_DSN`, `PGPASSWORD`, `REPLICA_A_DSN`, `REPLICA_B_DSN`, `HAPROXY_STATS_URL`, `FASTAPI_TELEMETRY_URL`, `NODE_AGENT_URLS`).
+
+---
+
+## 5. Quick Start (Windows 2 — JC)
+
+### A. Configure local environment (never commit `monitoring/.env`!)
+Copy `monitoring/.env.example` to `monitoring/.env` and edit only the endpoints that are currently online.
+
+### B. Run in **Windows PowerShell** (using isolated `.venv`)
+Open **two** PowerShell windows in `<repo-root>`:
+
+**Terminal 1 — Optional local host hardware metrics exporter (`psutil`):**
+```powershell
+cd <repo-root>
+.\.venv\Scripts\python.exe monitoring\node_agent.py --node-name primary --host 127.0.0.1 --port 9100
+```
+
+**Terminal 2 — Standalone `kro.` Live DBMS Operations Dashboard:**
+```powershell
+cd <repo-root>
+$env:PGPASSWORD = "<JC_MONITOR_PASSWORD>"
+$env:PRIMARY_DSN = "postgresql://jc_monitor@<PRIMARY_LAN_IP>:5432/coffee_db"
+.\.venv\Scripts\python.exe -B monitoring\app.py
+```
+
+Open **`http://127.0.0.1:8050/`** in your browser (press `F11` for full-screen defense mode).
+
+### C. HAProxy Stats Authentication (Gate 4 — Diane)
+- By default on our isolated private demo Wi-Fi, HAProxy stats can run on a LAN-bound listener (`http://<DIANE_LAN_IP>:8404/stats;csv`) with no public exposure.
+- If Basic Auth is enabled on HAProxy stats, set `HAPROXY_STATS_USER` and `HAPROXY_STATS_PASSWORD` in local `monitoring/.env` (never commit `.env`).
+
+### D. Optional: Enable live PostgreSQL 18 polling (`psycopg`)
+The dashboard UI and `node_agent.py` run with zero extra installs when `psutil` is already present. To poll live PostgreSQL 18 nodes via `jc_monitor`, install dependencies inside an isolated virtual environment:
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r monitoring\requirements.txt
+```
+
+### E. Run automated verification tests
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s monitoring/tests -v
+```

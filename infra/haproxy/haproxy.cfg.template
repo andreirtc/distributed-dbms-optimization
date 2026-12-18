@@ -26,10 +26,11 @@ defaults
     timeout server  60s
 
 # WRITE ENDPOINT: Primary PostgreSQL ONLY (Windows 3 — Michell)
+# Uses Layer-4 TCP health check (`check`) so PostgreSQL stays strictly on
+# `scram-sha-256` (avoiding `option pgsql-check` L7RSP FATAL without `trust`).
 listen pg_write
     bind <DIANE_LAN_IP>:5433
     mode tcp
-    option pgsql-check user coffee_readonly
     server pg_primary <PRIMARY_LAN_IP>:5432 check inter 3s fall 3 rise 2
 
 # READ ENDPOINT: Logical Replicas ONLY (Diane Replica A + Rei Replica B)
@@ -38,7 +39,6 @@ listen pg_read
     bind <DIANE_LAN_IP>:5434
     mode tcp
     balance roundrobin
-    option pgsql-check user coffee_readonly
     server replica_a <REPLICA_A_LAN_IP>:5432 check inter 3s fall 3 rise 2
     server replica_b <REPLICA_B_LAN_IP>:5432 check inter 3s fall 3 rise 2
 

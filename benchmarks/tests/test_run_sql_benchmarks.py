@@ -183,18 +183,28 @@ class RunSqlBenchmarksTests(unittest.TestCase):
         self.assertIn("-c statement_timeout=60s", parsed_kv["options"])
         self.assertEqual(parsed_kv["application_name"], "jc_gate3_bench")
 
-        # Must override malicious/accidental =off or statement_timeout=0 in DSN
-        bypass_uri = normalize_readonly_dsn(
-            "postgresql://coffee_app:pw@127.0.0.1:5432/coffee_db"
-            "?options=-c%20default_transaction_read_only%3Doff%20-c%20statement_timeout%3D0%20-c%20work_mem%3D16MB"
-        )
+        # Must override malicious/accidental =off or statement_timeout=0 (including escaped spaces) and warn on stderr
+        stderr_buf = io.StringIO()
+        with contextlib.redirect_stderr(stderr_buf):
+            bypass_uri = normalize_readonly_dsn(
+                "postgresql://coffee_app:pw@127.0.0.1:5432/coffee_db"
+                "?options=-c%20default_transaction_read_only%3Doff%20-c%20statement_timeout%3D1%5C%20min%20-c%20work_mem%3D16MB"
+            )
         parsed_bypass = conninfo.conninfo_to_dict(bypass_uri)
         self.assertNotIn("default_transaction_read_only=off", parsed_bypass["options"])
-        self.assertNotIn("statement_timeout=0", parsed_bypass["options"])
+        self.assertNotIn("min", parsed_bypass["options"])
         self.assertIn("-c work_mem=16MB", parsed_bypass["options"])
         self.assertTrue(
             parsed_bypass["options"].endswith("-c default_transaction_read_only=on -c statement_timeout=60s")
         )
+        self.assertIn("Overriding DSN option 'default_transaction_read_only=off'", stderr_buf.getvalue())
+        self.assertIn("Overriding DSN option 'statement_timeout=1\\ min'", stderr_buf.getvalue())
+
+        # Re-normalizing already-enforced options must not emit spurious override warnings
+        quiet_err = io.StringIO()
+        with contextlib.redirect_stderr(quiet_err):
+            normalize_readonly_dsn(bypass_uri)
+        self.assertEqual(quiet_err.getvalue(), "")
 
         # Password redaction
         redacted = redact_dsn(uri)
@@ -403,6 +413,18 @@ class RunSqlBenchmarksTests(unittest.TestCase):
             )
         self.assertEqual(res_p2_only["parameters"]["cursor_source"], "default_fallback")
 
+        # Running without 1b at all must honestly report cursor_source == 'not_used'
+        with mock.patch.object(bench.psycopg, "connect", side_effect=fake_connect):
+            res_no_p2 = execute_benchmarks(
+                dsn="postgresql://jc_monitor:pw@127.0.0.1:5432/coffee_db",
+                phase="baseline",
+                cache_state="warm",
+                iterations=2,
+                params=params,
+                scenario_keys=["order_history_user"],
+            )
+        self.assertEqual(res_no_p2["parameters"]["cursor_source"], "not_used")
+
     def test_collect_pre_run_metadata_fails_closed_when_server_is_writable(self) -> None:
         class WritableCursor:
             def execute(self, sql: str, params: object = None) -> None:
@@ -456,6 +478,16 @@ class RunSqlBenchmarksTests(unittest.TestCase):
             "did not use any expected index ['idx_pickup_orders_branch_created']",
         ):
             self.assertIn(expected_phrase, joined)
+
+        # C6: Baseline must not already have Gate 3 indexes, and Alembic revision must change
+        leaked_base = _make_sample_run("b_leaked", "20261215_0002", BASELINE_EXPLAIN_SAMPLE, [1550.0, 1400.0, 1450.0, 1500.0])
+        leaked_base["metadata"]["indexes"] = [
+            {"tablename": "pickup_orders", "indexname": "idx_pickup_orders_branch_created"}
+        ]
+        c6_report = compare_benchmark_runs(leaked_base, opt)
+        c6_joined = "\n".join(c6_report["warnings"])
+        self.assertIn("Baseline already has Gate 3 indexes ['idx_pickup_orders_branch_created']", c6_joined)
+        self.assertIn("Alembic revision unchanged (20261215_0002)", c6_joined)
 
         # Scenario 4 accepts either idx_order_items_product_slug OR idx_order_items_product_covering
         s4_base = _make_sample_run("s4b", "20261207_0001", BASELINE_EXPLAIN_SAMPLE, [90.0, 88.0, 88.0])

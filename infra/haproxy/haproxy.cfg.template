@@ -1,0 +1,57 @@
+# =============================================================================
+# HAProxy Layer-4 TCP Configuration Template — Gate 4 (MacBook M2 — Diane)
+#
+# IMPORTANT: Placeholder IPs only — do NOT commit real LAN IPs or passwords.
+# Copy to `/opt/homebrew/etc/haproxy.cfg`, replace all `<...>` placeholders
+# with verified DHCP LAN IPs during Gate 4, validate with:
+#   haproxy -c -f /opt/homebrew/etc/haproxy.cfg
+#
+# Endpoint naming matches JC's merged `monitoring/collector.py` (`parse_haproxy_csv`):
+#   - `pg_write` (:5433) -> `pg_primary` (Windows 3 — Michell)
+#   - `pg_read`  (:5434) -> `replica_a` (MacBook M2 — Diane), `replica_b` (Windows 4 — Rei)
+#   - `stats`    (:8404) -> `http://<DIANE_LAN_IP>:8404/stats;csv`
+# =============================================================================
+
+global
+    log stdout format raw local0
+    maxconn 256
+
+defaults
+    log     global
+    mode    tcp
+    option  tcplog
+    option  dontlognull
+    timeout connect 5s
+    timeout client  60s
+    timeout server  60s
+
+# WRITE ENDPOINT: Primary PostgreSQL ONLY (Windows 3 — Michell)
+listen pg_write
+    bind <DIANE_LAN_IP>:5433
+    mode tcp
+    option pgsql-check user coffee_readonly
+    server pg_primary <PRIMARY_LAN_IP>:5432 check inter 3s fall 3 rise 2
+
+# READ ENDPOINT: Logical Replicas ONLY (Diane Replica A + Rei Replica B)
+# Balances NEW TCP connections (not individual SQL queries).
+listen pg_read
+    bind <DIANE_LAN_IP>:5434
+    mode tcp
+    balance roundrobin
+    option pgsql-check user coffee_readonly
+    server replica_a <REPLICA_A_LAN_IP>:5432 check inter 3s fall 3 rise 2
+    server replica_b <REPLICA_B_LAN_IP>:5432 check inter 3s fall 3 rise 2
+
+# READ-ONLY STATS ENDPOINT for JC's Monitoring Dashboard (Windows 2)
+# Poll URL: http://<DIANE_LAN_IP>:8404/stats;csv
+listen stats
+    bind <DIANE_LAN_IP>:8404
+    mode http
+    stats enable
+    stats uri /stats
+    stats refresh 2s
+    stats show-node
+    stats hide-version
+    # Optional LAN restriction — replace <JC_LAN_IP> if locking down to Windows 2 only:
+    # acl allowed_stats src 127.0.0.1 <DIANE_LAN_IP> <JC_LAN_IP>
+    # http-request deny unless allowed_stats

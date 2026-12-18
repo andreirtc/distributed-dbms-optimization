@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http.cookiejar import Cookie, CookieJar
 from pathlib import Path
 import random
 import sys
@@ -210,6 +211,86 @@ class TestLocustLoadSuite(unittest.TestCase):
         self.assertEqual(name_conflict, "POST /api/v1/orders (guest)")
         self.assertFalse(ok_conflict)
         self.assertIn("already belongs", err_conflict or "")
+
+    def test_shared_login_preserves_cookie_scope_across_guest_checkout_and_history(self) -> None:
+        """Regression test for Windows 1 re-review: login -> guest checkout/receipt -> /me/orders."""
+
+        class StrictScopeCookieJar(CookieJar):
+            """Mirrors RequestsCookieJar.get() raising on duplicate same-name cookies across domains."""
+
+            def get(self, name: str, default: str | None = None) -> str | None:
+                matches = [c.value for c in self if c.name == name]
+                if len(matches) > 1:
+                    raise RuntimeError(f"CookieConflictError: multiple cookies for {name}")
+                return matches[0] if matches else default
+
+        def make_host_cookie(value: str, domain: str = "127.0.0.1", path: str = "/") -> Cookie:
+            return Cookie(
+                version=0,
+                name="kro_session",
+                value=value,
+                port=None,
+                port_specified=False,
+                domain=domain,
+                domain_specified=False,
+                domain_initial_dot=False,
+                path=path,
+                path_specified=True,
+                secure=False,
+                expires=None,
+                discard=True,
+                comment=None,
+                comment_url=None,
+                rest={"HttpOnly": None},
+                rfc2109=False,
+            )
+
+        coord = lf.SharedAuthCoordinator()
+        login_client_jar = StrictScopeCookieJar()
+        follower_client_jar = StrictScopeCookieJar()
+
+        # 1. Login client receives a host-scoped kro_session cookie from FastAPI /api/v1/auth/login
+        def simulated_login() -> tuple[Cookie, None]:
+            scoped = make_host_cookie("tok-scoped-123", domain="127.0.0.1", path="/")
+            login_client_jar.set_cookie(scoped)
+            entries = lf.get_cookie_entries(login_client_jar, "kro_session")
+            return entries[-1], None
+
+        shared1, err1 = coord.acquire(simulated_login)
+        self.assertIsNone(err1)
+        assert shared1 is not None
+        lf.ensure_session_cookie(login_client_jar, shared1, "kro_session")
+
+        # Must NOT add a second domainless cookie on the login client
+        login_entries = lf.get_cookie_entries(login_client_jar, "kro_session")
+        self.assertEqual(len(login_entries), 1)
+        self.assertEqual(login_entries[0].domain, "127.0.0.1")
+        self.assertEqual(login_entries[0].path, "/")
+        self.assertEqual(login_client_jar.get("kro_session"), "tok-scoped-123")
+
+        # 2. Follower virtual user receives the shared cookie with identical host/path scope
+        shared2, err2 = coord.acquire(simulated_login)
+        self.assertIsNone(err2)
+        assert shared2 is not None
+        lf.ensure_session_cookie(follower_client_jar, shared2, "kro_session")
+        follower_entries = lf.get_cookie_entries(follower_client_jar, "kro_session")
+        self.assertEqual(len(follower_entries), 1)
+        self.assertEqual(follower_entries[0].domain, "127.0.0.1")
+        self.assertEqual(follower_client_jar.get("kro_session"), "tok-scoped-123")
+
+        # 3. Same login client runs guest checkout + receipt: session cookie is removed during guest calls
+        saved = lf.remove_cookie_entries(login_client_jar, "kro_session")
+        self.assertEqual(len(saved), 1)
+        self.assertIsNone(login_client_jar.get("kro_session"))
+        # ... simulated POST /api/v1/orders (guest) + GET /api/v1/orders/{id} (guest) happen here ...
+        lf.restore_cookie_entries(login_client_jar, saved)
+
+        # 4. Same login client runs GET /api/v1/me/orders: exact single host-scoped cookie restored
+        restored_entries = lf.get_cookie_entries(login_client_jar, "kro_session")
+        self.assertEqual(len(restored_entries), 1)
+        self.assertEqual(restored_entries[0].domain, "127.0.0.1")
+        self.assertEqual(restored_entries[0].path, "/")
+        self.assertEqual(login_client_jar.get("kro_session"), "tok-scoped-123")
 
 
 if __name__ == "__main__":

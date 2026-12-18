@@ -27,6 +27,8 @@ Key design choices (no fabricated delays, zero hardcoded secrets):
 
 from __future__ import annotations
 
+import copy
+from http.cookiejar import Cookie
 import json
 import os
 import random
@@ -164,12 +166,44 @@ def check_authenticated_benchmark_gate(
     )
 
 
+def get_cookie_entries(jar: Any, name: str = "kro_session") -> list[Cookie]:
+    """Return all Cookie objects matching `name` without triggering `CookieConflictError`."""
+    return [c for c in list(jar) if getattr(c, "name", None) == name]
+
+
+def remove_cookie_entries(jar: Any, name: str = "kro_session") -> list[Cookie]:
+    """Remove and return all Cookie objects matching `name`, preserving scope metadata."""
+    entries = get_cookie_entries(jar, name)
+    for cookie in entries:
+        jar.clear(domain=cookie.domain, path=cookie.path, name=cookie.name)
+    return entries
+
+
+def restore_cookie_entries(jar: Any, entries: list[Cookie]) -> None:
+    """Restore previously removed Cookie objects with their exact domain/path scope."""
+    for cookie in entries:
+        jar.set_cookie(copy.copy(cookie))
+
+
+def ensure_session_cookie(jar: Any, session_cookie: Cookie | str, name: str = "kro_session") -> None:
+    """Ensure `jar` holds exactly one `name` cookie without duplicating a host-scoped cookie."""
+    target_value = session_cookie.value if isinstance(session_cookie, Cookie) else session_cookie
+    existing = get_cookie_entries(jar, name)
+    if len(existing) == 1 and existing[0].value == target_value:
+        return
+    remove_cookie_entries(jar, name)
+    if isinstance(session_cookie, Cookie):
+        jar.set_cookie(copy.copy(session_cookie))
+    else:
+        jar.set(name, session_cookie)
+
+
 class SharedAuthCoordinator:
     """Thread-safe shared session cookie coordinator for Locust virtual users."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.cookie: str | None = None
+        self.cookie: Cookie | str | None = None
         self.failure_reason: str | None = None
 
     def reset(self) -> None:
@@ -177,14 +211,17 @@ class SharedAuthCoordinator:
             self.cookie = None
             self.failure_reason = None
 
-    def acquire(self, login_fn: Callable[[], tuple[str | None, str | None]]) -> tuple[str | None, str | None]:
+    def acquire(
+        self,
+        login_fn: Callable[[], tuple[Cookie | str | None, str | None]],
+    ) -> tuple[Cookie | str | None, str | None]:
         with self._lock:
-            if self.cookie:
+            if self.cookie is not None:
                 return self.cookie, None
             if self.failure_reason is not None:
                 return None, self.failure_reason
             cookie, reason = login_fn()
-            if cookie:
+            if cookie is not None:
                 self.cookie = cookie
                 return cookie, None
             self.failure_reason = reason or "Shared login failed"
@@ -367,19 +404,19 @@ try:
             share_cookie = env_bool("KRO_SHARE_AUTH_COOKIE", True)
             if share_cookie:
                 cookie, err = _SHARED_AUTH.acquire(lambda: self._login_once(email, password))
-                if cookie:
-                    self.client.cookies.set("kro_session", cookie)
+                if cookie is not None:
+                    ensure_session_cookie(self.client.cookies, cookie, "kro_session")
                     self.authenticated = True
                 elif err:
                     _record_auth_failure(err)
             else:
                 cookie, err = self._login_once(email, password)
-                if cookie:
+                if cookie is not None:
                     self.authenticated = True
                 elif err:
                     _record_auth_failure(err)
 
-        def _login_once(self, email: str, password: str) -> tuple[str | None, str | None]:
+        def _login_once(self, email: str, password: str) -> tuple[Cookie | str | None, str | None]:
             headers = storefront_headers(self.host, origin_override=self.origin_override)
             with self.client.post(
                 "/api/v1/auth/login",
@@ -388,11 +425,15 @@ try:
                 name="POST /api/v1/auth/login",
                 catch_response=True,
             ) as resp:
-                cookie = resp.cookies.get("kro_session") or self.client.cookies.get("kro_session")
-                ok, err = evaluate_login_response(resp.status_code, cookie)
-                if ok and cookie:
+                entries = get_cookie_entries(self.client.cookies, "kro_session") or get_cookie_entries(
+                    resp.cookies, "kro_session"
+                )
+                cookie_obj: Cookie | None = entries[-1] if entries else None
+                cookie_val = cookie_obj.value if cookie_obj is not None else None
+                ok, err = evaluate_login_response(resp.status_code, cookie_val)
+                if ok and cookie_obj is not None:
                     resp.success()
-                    return cookie, None
+                    return cookie_obj, None
                 resp.failure(err or f"Login failed with HTTP {resp.status_code}")
                 return None, err
 
@@ -444,10 +485,9 @@ try:
                 guest_token=token,
                 origin_override=self.origin_override,
             )
-            # Send checkout without session cookie so guest path is genuinely exercised
-            saved_cookie = self.client.cookies.get("kro_session")
-            if saved_cookie:
-                self.client.cookies.pop("kro_session", None)
+            # Send checkout without session cookie so guest path is genuinely exercised,
+            # preserving original domain/path scope without triggering CookieConflictError.
+            saved_cookies = remove_cookie_entries(self.client.cookies, "kro_session")
             try:
                 order_id = None
                 with self.client.post(
@@ -484,8 +524,8 @@ try:
                         name="GET /api/v1/orders/{id} (guest)",
                     )
             finally:
-                if saved_cookie:
-                    self.client.cookies.set("kro_session", saved_cookie)
+                if saved_cookies:
+                    restore_cookie_entries(self.client.cookies, saved_cookies)
 
         @task(1)
         def account_checkout(self) -> None:

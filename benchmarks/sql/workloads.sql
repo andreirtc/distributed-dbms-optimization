@@ -5,11 +5,20 @@
 --   Tables: users, user_sessions (Primary-only), branches, products,
 --           branch_stock, pickup_orders, order_items
 --
+-- Required Load Order (so Scenario 1a & 1b return real orders for demo user Ana):
+--   1. alembic -c schema/alembic.ini upgrade head
+--   2. psql -U postgres -d coffee_db -f schema/fixtures/sample_pickup_seed.sql
+--   3. python scripts/data/seed_catalog.py --catalog 120
+--   4. python scripts/data/generate_synthetic_orders.py --stage 100k   (up to 500k/1m)
+--   5. ANALYZE;
+--
 -- Repeatability: Uses fixed psql variables instead of sliding NOW() windows.
 -- Override on the command line when running against a specific dataset, e.g.:
 --   psql -v as_of='2026-11-30T23:59:59+08:00' \
 --        -v target_branch='sta-mesa' \
 --        -v target_user_id='11111111-1111-4111-8111-000000000001' \
+--        -v cursor_created_at='2026-11-15T12:00:00+08:00' \
+--        -v cursor_order_id='ffffffff-ffff-4fff-bfff-ffffffffffff' \
 --        -v target_product='croissant' \
 --        -v target_category='coffee' \
 --        -f benchmarks/sql/workloads.sql
@@ -33,6 +42,16 @@
 \set target_user_id '11111111-1111-4111-8111-000000000001'
 \endif
 
+\if :{?cursor_created_at}
+\else
+\set cursor_created_at '2026-11-15T12:00:00+08:00'
+\endif
+
+\if :{?cursor_order_id}
+\else
+\set cursor_order_id 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+\endif
+
 \if :{?target_product}
 \else
 \set target_product 'croissant'
@@ -44,7 +63,7 @@
 \endif
 
 -- ----------------------------------------------------------------------------
--- Scenario 1: Customer Order History (`GET /api/v1/me/orders` keyset query)
+-- Scenario 1a: Customer Order History Page 1 (`GET /api/v1/me/orders`)
 -- Matches `backend/orders.py`: WHERE user_id = $1 ORDER BY created_at DESC, order_id DESC
 -- Baseline expectation (20261207_0001): Seq Scan / Parallel Seq Scan on
 --   pickup_orders + Top-N Sort (user_id is unindexed in Migration 0001)
@@ -66,6 +85,29 @@ FROM pickup_orders AS po
 JOIN branches AS b
     ON b.branch_code = po.branch_code
 WHERE po.user_id = :'target_user_id'::uuid
+ORDER BY po.created_at DESC, po.order_id DESC
+LIMIT 20;
+
+
+-- ----------------------------------------------------------------------------
+-- Scenario 1b: Customer Order History Page 2 Keyset Cursor (`GET /api/v1/me/orders?cursor=...`)
+-- Matches `backend/orders.py:276-281`: exercises the full 3-column partial index
+-- key `(user_id, created_at DESC, order_id DESC) WHERE user_id IS NOT NULL`.
+-- ----------------------------------------------------------------------------
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT
+    po.order_id,
+    po.branch_code,
+    b.name AS branch_name,
+    po.pickup_at,
+    po.total_cents,
+    po.is_synthetic,
+    po.created_at
+FROM pickup_orders AS po
+JOIN branches AS b
+    ON b.branch_code = po.branch_code
+WHERE po.user_id = :'target_user_id'::uuid
+  AND (po.created_at, po.order_id) < (:'cursor_created_at'::timestamptz, :'cursor_order_id'::uuid)
 ORDER BY po.created_at DESC, po.order_id DESC
 LIMIT 20;
 
@@ -99,12 +141,11 @@ LIMIT 50;
 
 
 -- ----------------------------------------------------------------------------
--- Scenario 3: Fixed-Window Branch Sales & Revenue Aggregation
--- Baseline expectation (20261207_0001): Parallel Seq Scan on pickup_orders &
---   order_items + Hash Join / Hash Aggregate
--- Gate 3 optimization (Migration #2 — Issue #22):
---   idx_pickup_orders_branch_created narrows the branch + date slice first;
---   order_items PK (order_id, line_number) supports order_id joins.
+-- Scenario 3: Fixed-Window Branch Sales & Revenue Aggregation (Selectivity Tradeoff)
+-- Honest DBMS benchmark case: because a 30-day slice of 'sta-mesa' (55% branch
+-- weight) touches a large share of pickup_orders & order_items, PostgreSQL's
+-- cost-based planner may still choose Parallel Seq Scan + Hash Join over an
+-- index scan. Present honestly as an example of selectivity limits!
 -- ----------------------------------------------------------------------------
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT
@@ -132,6 +173,9 @@ ORDER BY revenue_cents DESC, units_sold DESC;
 -- Gate 3 index candidate (Migration #2 — Issue #22):
 --   CREATE INDEX idx_order_items_product_slug
 --       ON order_items (product_slug);
+--   (Also justifies the order_items -> products ON DELETE RESTRICT FK check;
+--    if heap fetches remain heavy on 1M+ rows, evaluate a covering index:
+--    (product_slug, order_id) INCLUDE (quantity, unit_price_cents).)
 -- ----------------------------------------------------------------------------
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT

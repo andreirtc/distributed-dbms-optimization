@@ -40,21 +40,37 @@ python -m venv .venv
 
 ## 2. Automated Gate 3 Runner (`benchmarks/run_sql_benchmarks.py`)
 
-A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py) (enforces `-c default_transaction_read_only=on`, zero `sleep()`, zero fabricated values):
+A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py):
+- Enforces percent-encoded URI options (`-c default_transaction_read_only=on -c statement_timeout=60s`, `application_name=jc_gate3_bench`) so libpq parses every URL cleanly without `+` errors.
+- Connects with `autocommit=True` and `prepare_threshold=None` so PostgreSQL never silently switches from custom plans to generic prepared plans after iteration 5.
+- Runs timed client round-trip iterations **before** `EXPLAIN (ANALYZE, BUFFERS)` and runs exact `SELECT count(*)` **after** all timings so `cold_first_ms` is genuinely cold.
+- Diffs `pg_stat_statements` before/after the run and validates Before/After pairs strictly (`--strict` fails on mismatched `server_addr`, `cache_state`, `planner_settings`, `prepare_threshold`, `iterations`, row counts, missing scenarios, `rows_returned == 0`, or missing expected indexes).
 
+### Required Gate 3 Database Load Order (Windows 3 — Michell)
+Load `sample_pickup_seed.sql` **before** running `generate_synthetic_orders.py` so demo customer `11111111-1111-4111-8111-000000000001` receives real orders for Scenarios 1a and 1b (otherwise Scenario 1 probes 0 rows!):
+```powershell
+alembic -c schema\alembic.ini upgrade head
+psql -U postgres -d coffee_db -v ON_ERROR_STOP=1 -f schema\fixtures\sample_pickup_seed.sql
+py -3 scripts\data\seed_catalog.py --catalog 120
+py -3 scripts\data\generate_synthetic_orders.py --stage 100k   # up to 500k / 1m
+psql -U postgres -d coffee_db -c "ANALYZE;"
+```
+
+### Windows 2 Runner Commands
 ```bat
 :: 1. Inspect SQL scenarios without a live database:
 .\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --dry-run
 
 :: 2. Capture Act 2 (Before / Unindexed Baseline on 20261207_0001):
-.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase baseline --iterations 20
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase baseline --iterations 20 --fail-on-empty
 
 :: 3. Capture Act 3 (After Migration #2 indexes + ANALYZE):
-.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase indexed --iterations 20
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py run --phase indexed --iterations 20 --fail-on-empty
 
-:: 4. Generate a Markdown Before vs. After comparison table:
-.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py compare benchmarks\results\<baseline>.json benchmarks\results\<indexed>.json
+:: 4. Strictly validate and generate a Markdown Before vs. After comparison table:
+.\.venv\Scripts\python.exe -B benchmarks\run_sql_benchmarks.py compare benchmarks\results\<baseline>.json benchmarks\results\<indexed>.json --strict --markdown-out benchmarks\results\gate3_report.md
 ```
+*(In Gate 4 through HAProxy `:5434`, a single TCP connection stays pinned to one replica. Run once directly against Replica A and once against Replica B, verifying `server_addr` in each JSON artifact.)*
 
 ---
 
@@ -83,13 +99,15 @@ A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql
 
 ---
 
-## 4. Draft SQL Benchmark Scenarios (`workloads.sql`)
+## 4. SQL Benchmark Scenarios (`workloads.sql`)
 
-All five scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py) and **Issue #22 Acts 2–3** using **fixed `psql` variables** (`:'as_of'::timestamptz`, `:'target_branch'`, `:'target_user_id'::uuid`, `:'target_product'`, `:'target_category'`) rather than sliding `NOW()` windows.
+All six scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py) and **Issue #22 Acts 2–3** using **fixed `psql` variables** (`:'as_of'::timestamptz`, `:'target_branch'`, `:'target_user_id'::uuid`, `:'cursor_created_at'::timestamptz`, `:'cursor_order_id'::uuid`, `:'target_product'`, `:'target_category'`) rather than sliding `NOW()` windows.
 
-### Scenario 1 — Customer Order History (`GET /api/v1/me/orders` keyset query)
-- **Tables & data needed:** `pickup_orders` (`100K` → `1M+` synthetic rows with realistic user skew), `branches` (`3` rows), `users`.
-- **SQL operation:** Matches `backend/orders.py`: filter `pickup_orders` by `user_id = :'target_user_id'::uuid`, join `branches`, `ORDER BY created_at DESC, order_id DESC LIMIT 20`.
+### Scenarios 1a & 1b — Customer Order History Page 1 & Page 2 Cursor (`GET /api/v1/me/orders`)
+- **Tables & data needed:** `pickup_orders` (`100K` → `1M+` synthetic rows loaded **after** `sample_pickup_seed.sql` so demo user `11111111-1111-4111-8111-000000000001` owns real orders), `branches` (`3` rows), `users`.
+- **SQL operation:** Matches `backend/orders.py`:
+  - **1a (Page 1):** `WHERE user_id = :'target_user_id'::uuid ORDER BY created_at DESC, order_id DESC LIMIT 20`.
+  - **1b (Page 2 Keyset Cursor):** adds `AND (created_at, order_id) < (:'cursor_created_at'::timestamptz, :'cursor_order_id'::uuid)`, exercising the full 3-column keyset index.
 - **Expected baseline (`20261207_0001`):** `user_id` is unindexed, forcing a `Seq Scan` / `Parallel Seq Scan` and `Top-N Sort`.
 - **Proposed Gate 3 index (Migration #2 — Issue #22):**
   ```sql
@@ -98,7 +116,7 @@ All five scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_s
       WHERE user_id IS NOT NULL;
   ```
   Partial index skips guest checkout rows (`user_id IS NULL`) while matching `GET /api/v1/me/orders` keyset sort order (`created_at DESC, order_id DESC`).
-- **Tool:** `EXPLAIN (ANALYZE, BUFFERS)` + repeated SQL timings (`run_sql_benchmarks.py`) + Locust for `GET /api/v1/me/orders`.
+- **Tool:** `run_sql_benchmarks.py` (client RTT median/IQR + `EXPLAIN (ANALYZE, BUFFERS)`) + Locust for `GET /api/v1/me/orders`.
 
 ### Scenario 2 — Branch Pickup Queue & 30-Day Recent Orders Lookup (Acts 2–3 Hero Query)
 - **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `branches`.
@@ -110,10 +128,10 @@ All five scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_s
       ON pickup_orders (branch_code, created_at DESC);
   ```
 
-### Scenario 3 — Fixed-Window Branch Sales & Revenue Aggregation
+### Scenario 3 — Fixed-Window Branch Sales & Revenue Aggregation (Selectivity Tradeoff)
 - **Tables & data needed:** `pickup_orders` (`100K`–`1M+`), `order_items` (`200K`–`2M+`), `products` (`29` → `120`).
 - **SQL operation:** Aggregate `SUM(oi.quantity)` and revenue grouped by product for `:'target_branch'` over the fixed 30-day window ending at `:'as_of'::timestamptz`.
-- **Proposed Gate 3 optimization (Migration #2):** `idx_pickup_orders_branch_created` narrows the branch/date slice before joining `order_items` on its PK `(order_id, line_number)`.
+- **Honest DBMS note (verified by `@Ririqt` on 300K rows):** Because `'sta-mesa'` carries 55% of orders and a 30-day window touches a large fraction of the table, PostgreSQL's cost-based optimizer may prefer a `Parallel Seq Scan` + `Hash Join` over random index lookups. We report this honestly as a real-world **index selectivity** lesson rather than hiding it.
 
 ### Scenario 4 — Product-Level Sales Analytics Across Branches (`order_items`)
 - **Tables & data needed:** `order_items` (`200K`–`2M+`), `pickup_orders` (`100K`–`1M+`).
@@ -124,6 +142,7 @@ All five scenarios live in [`workloads.sql`](workloads.sql) and match [`../run_s
   CREATE INDEX idx_order_items_product_slug
       ON order_items (product_slug);
   ```
+  *(Also speeds up the `order_items.product_slug -> products.product_slug` `ON DELETE RESTRICT` FK check! If random heap fetches remain high at 1M+ rows, we can compare against a covering index `ON order_items (product_slug, order_id) INCLUDE (quantity, unit_price_cents)`.)*
 
 ### Scenario 5 — Branch Stock Availability & Category Filter (Read-Replica Path)
 - **Tables & data needed:** `products` (`29` → `120`), `branch_stock` (`87` → `360`).

@@ -10,6 +10,8 @@
 > - **Never commit** `.dump`, `.backup`, `.sql` dump outputs, `pgdata/`, or `.env` files to GitHub. Always write dumps to a folder **outside** the repository (e.g., `$env:TEMP\pg_backup_practice`).
 > - Do **not** alter the primary DB (Windows 3 — Michell), open Windows Firewall rules, or enable LAN/logical replication until **Gate 4**.
 
+> **Real `coffee_db` backups (Gate 3 step 6, Gate 5 step 3 / Act 5B):** use [`COFFEE_DB_BACKUP_RUNBOOK.md`](COFFEE_DB_BACKUP_RUNBOOK.md) and `coffee_db_backup_restore.ps1`. The drill below only works on the tiny `rei_backup_practice_*` databases.
+
 ---
 
 ## 1. Prerequisites (Windows 4)

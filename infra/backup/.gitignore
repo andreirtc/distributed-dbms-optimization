@@ -2,3 +2,4 @@
 *.backup
 *.sql
 !practice_seed.sql
+!coffee_db_fingerprint.sql

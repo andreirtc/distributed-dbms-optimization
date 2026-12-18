@@ -292,6 +292,75 @@ class TestLocustLoadSuite(unittest.TestCase):
         self.assertEqual(restored_entries[0].path, "/")
         self.assertEqual(login_client_jar.get("kro_session"), "tok-scoped-123")
 
+    def test_derive_user_seed_is_reproducible_across_workers(self) -> None:
+        self.assertEqual(lf.derive_user_seed(2026, 1, 0), 2026 + 1)
+        self.assertEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 1, 0))
+        self.assertNotEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 2, 0))
+        self.assertNotEqual(lf.derive_user_seed(2026, 1, 0), lf.derive_user_seed(2026, 1, 1))
+
+    def test_history_success_count_from_stats_aggregates_for_multiprocess(self) -> None:
+        class FakeEntry:
+            def __init__(self, num_requests: int, num_failures: int) -> None:
+                self.num_requests = num_requests
+                self.num_failures = num_failures
+
+        class FakeStats:
+            def __init__(self, mapping: dict[tuple[str, str], FakeEntry]) -> None:
+                self._mapping = mapping
+
+            def get(self, name: str, method: str) -> FakeEntry | None:
+                return self._mapping.get((name, method))
+
+        empty_stats = FakeStats({})
+        self.assertEqual(lf.history_success_count_from_stats(empty_stats), 0)
+
+        all_failed = FakeStats({("GET /api/v1/me/orders (page 1)", "GET"): FakeEntry(5, 5)})
+        self.assertEqual(lf.history_success_count_from_stats(all_failed), 0)
+
+        master_aggregated = FakeStats({(lf.HISTORY_PAGE1_METRIC, "GET"): FakeEntry(42, 2)})
+        self.assertEqual(lf.history_success_count_from_stats(master_aggregated), 40)
+
+    def test_guest_run_with_history_tag_fails_instead_of_exiting_zero(self) -> None:
+        class FakeOptions:
+            def __init__(self, tags: object = None, exclude_tags: object = None) -> None:
+                self.tags = tags
+                self.exclude_tags = exclude_tags
+
+        self.assertTrue(lf.history_tag_selected_from_options(FakeOptions(["history"])))
+        self.assertTrue(lf.history_tag_selected_from_options(FakeOptions("read, history")))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions("my_history")))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions([])))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions(None)))
+        self.assertTrue(lf.history_tag_excluded_from_options(FakeOptions(exclude_tags=["history"])))
+        self.assertFalse(lf.history_tag_excluded_from_options(FakeOptions(exclude_tags="not_history")))
+
+        # Guest run + --tags history must FAIL rather than exiting 0 with zero samples
+        err = lf.check_authenticated_benchmark_gate(
+            auth_required=False,
+            history_success_count=0,
+            history_tag_selected=True,
+        )
+        self.assertIsNotNone(err)
+        self.assertIn("--tags history", err or "")
+
+        # --exclude-tags history skips the history gate even when credentials are set
+        self.assertIsNone(
+            lf.check_authenticated_benchmark_gate(
+                auth_required=True,
+                history_success_count=0,
+                history_tag_excluded=True,
+            )
+        )
+
+        # Regular untagged guest run still passes cleanly with 0 history samples
+        self.assertIsNone(
+            lf.check_authenticated_benchmark_gate(
+                auth_required=False,
+                history_success_count=0,
+                history_tag_selected=False,
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

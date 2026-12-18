@@ -343,6 +343,11 @@ def load_into_postgres(args: argparse.Namespace, num_users: int, num_orders: int
                 cur.execute("SELECT 1 FROM users WHERE user_id = %s", (ANA_DEMO_USER_ID,)).fetchone()
                 is not None
             )
+            if not has_ana:
+                print(
+                    "WARNING: demo user ana.demo@example.com missing; "
+                    "load schema/fixtures/sample_pickup_seed.sql first."
+                )
 
         # Create reusable session temp tables once (avoids repeated DDL churn across batches).
         with conn.transaction():

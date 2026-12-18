@@ -46,6 +46,7 @@ SLOT_WEIGHTS = (0.45, 0.35, 0.20)
 DEFAULT_BRANCHES = ("sta-mesa", "valenzuela", "quezon-city")
 BRANCH_WEIGHTS = {"sta-mesa": 0.55, "valenzuela": 0.27, "quezon-city": 0.18}
 INSUFFICIENT_STOCK_PREFIX = "Insufficient stock for "
+HISTORY_PAGE1_METRIC = "GET /api/v1/me/orders (page 1)"
 
 
 def env_bool(name: str, default: bool, env: Mapping[str, str] | None = None) -> bool:
@@ -148,14 +149,41 @@ def classify_checkout_response(
     return base_name, False, f"{role.title()} checkout HTTP {status_code}: {detail}"
 
 
+def _normalize_tag_list(raw_tags: Any) -> set[str]:
+    if not raw_tags:
+        return set()
+    if isinstance(raw_tags, str):
+        return {part.strip() for part in raw_tags.split(",") if part.strip()}
+    return {str(part).strip() for part in raw_tags if str(part).strip()}
+
+
+def history_tag_selected_from_options(parsed_options: Any) -> bool:
+    """Return True when Locust was launched with `--tags history` (exact token match)."""
+    return "history" in _normalize_tag_list(getattr(parsed_options, "tags", None))
+
+
+def history_tag_excluded_from_options(parsed_options: Any) -> bool:
+    """Return True when Locust was launched with `--exclude-tags history` (exact token match)."""
+    return "history" in _normalize_tag_list(getattr(parsed_options, "exclude_tags", None))
+
+
 def check_authenticated_benchmark_gate(
     *,
     auth_required: bool,
     history_success_count: int,
     auth_failure_reason: str | None = None,
+    history_tag_selected: bool = False,
+    history_tag_excluded: bool = False,
 ) -> str | None:
-    """Return a clear error message when an authenticated run recorded zero `/me/orders` samples."""
-    if not auth_required:
+    """Return a clear error when an authenticated or `--tags history` run recorded zero `/me/orders` samples."""
+    if history_tag_excluded:
+        return None
+    if history_tag_selected and not auth_required:
+        return (
+            "History benchmark (--tags history) requires KRO_DEMO_EMAIL and KRO_DEMO_PASSWORD, "
+            "but neither was set (0 /api/v1/me/orders samples recorded)."
+        )
+    if not auth_required and not history_tag_selected:
         return None
     if history_success_count > 0:
         return None
@@ -310,15 +338,29 @@ def build_checkout_payload(
     }
 
 
+def derive_user_seed(base_seed: int, user_index: int, worker_index: int = 0) -> int:
+    """Return a reproducible per-user RNG seed across single- and multi-worker runs."""
+    return base_seed + (worker_index * 1_000_000) + user_index
+
+
+def history_success_count_from_stats(stats: Any, metric_name: str = HISTORY_PAGE1_METRIC) -> int:
+    """Read aggregated successful `/me/orders` page-1 requests from Locust stats (single or multi-process)."""
+    entry = stats.get(metric_name, "GET")
+    if entry is None:
+        return 0
+    return max(0, int(entry.num_requests) - int(entry.num_failures))
+
+
 # ---------------------------------------------------------------------------
 # Locust runtime classes (guarded so pure helpers import cleanly without locust)
 # ---------------------------------------------------------------------------
 try:
-    from locust import HttpUser, between, events, task
+    from locust import HttpUser, between, events, tag, task
+    from locust.runners import WorkerRunner
 
     _SHARED_AUTH = SharedAuthCoordinator()
     _RUN_STATE_LOCK = threading.Lock()
-    _HISTORY_SUCCESS_COUNT = 0
+    _USER_SEQ = 0
     _LAST_AUTH_FAILURE: str | None = None
 
     def _record_auth_failure(reason: str) -> None:
@@ -327,28 +369,34 @@ try:
             if _LAST_AUTH_FAILURE is None:
                 _LAST_AUTH_FAILURE = reason
 
-    def _record_history_success() -> None:
-        global _HISTORY_SUCCESS_COUNT
+    def _next_user_index() -> int:
+        global _USER_SEQ
         with _RUN_STATE_LOCK:
-            _HISTORY_SUCCESS_COUNT += 1
+            _USER_SEQ += 1
+            return _USER_SEQ
 
     @events.test_start.add_listener
     def _on_test_start(environment: Any, **kwargs: Any) -> None:
-        global _HISTORY_SUCCESS_COUNT, _LAST_AUTH_FAILURE
+        global _USER_SEQ, _LAST_AUTH_FAILURE
         _SHARED_AUTH.reset()
         with _RUN_STATE_LOCK:
-            _HISTORY_SUCCESS_COUNT = 0
+            _USER_SEQ = 0
             _LAST_AUTH_FAILURE = None
 
     @events.quitting.add_listener
     def _on_quitting(environment: Any, **kwargs: Any) -> None:
+        if isinstance(environment.runner, WorkerRunner):
+            return
+        history_count = history_success_count_from_stats(environment.stats)
         with _RUN_STATE_LOCK:
-            history_count = _HISTORY_SUCCESS_COUNT
             auth_err = _LAST_AUTH_FAILURE or _SHARED_AUTH.failure_reason
+        parsed_opts = getattr(environment, "parsed_options", None)
         gate_error = check_authenticated_benchmark_gate(
             auth_required=auth_required_from_env(),
             history_success_count=history_count,
             auth_failure_reason=auth_err,
+            history_tag_selected=history_tag_selected_from_options(parsed_opts),
+            history_tag_excluded=history_tag_excluded_from_options(parsed_opts),
         )
         if gate_error:
             print(f"[ERROR] {gate_error}", file=sys.stderr)
@@ -364,7 +412,12 @@ try:
 
         def on_start(self) -> None:
             seed_env = os.environ.get("KRO_RNG_SEED")
-            self.rng = random.Random(int(seed_env) + id(self)) if seed_env else random.Random()
+            if seed_env:
+                runner = getattr(self.environment, "runner", None)
+                worker_idx = int(getattr(runner, "worker_index", 0) or 0)
+                self.rng = random.Random(derive_user_seed(int(seed_env), _next_user_index(), worker_idx))
+            else:
+                self.rng = random.Random()
             self.enable_writes = env_bool("KRO_ENABLE_WRITES", True)
             self.allow_409 = env_bool("KRO_ALLOW_409", True)
             self.branch_override = (os.environ.get("KRO_BRANCH") or "").strip() or None
@@ -445,13 +498,14 @@ try:
         def check_health(self) -> None:
             self.client.get("/api/v1/health", name="GET /api/v1/health")
 
+        @tag("history")
         @task(5)
         def view_my_orders(self) -> None:
             if not self.authenticated:
                 return
             with self.client.get(
                 "/api/v1/me/orders?limit=20",
-                name="GET /api/v1/me/orders (page 1)",
+                name=HISTORY_PAGE1_METRIC,
                 catch_response=True,
             ) as resp:
                 if resp.status_code != 200:
@@ -460,7 +514,6 @@ try:
                 body = resp.json()
                 cursor = body.get("next_cursor")
                 resp.success()
-                _record_history_success()
 
             if cursor:
                 self.client.get(

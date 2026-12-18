@@ -18,7 +18,7 @@
 --   - SUPERUSER REQUIRED (`postgres` on Windows/Linux, or local Homebrew superuser
 --     on macOS) because this script runs CREATE ROLE, grants REPLICATION and
 --     pg_monitor membership, and reads pg_authid for password_set status.
---   - Target database migrated to Option B head (`alembic -c schema/alembic.ini upgrade head`).
+--   - Target database migrated to Option B (`alembic -c schema/alembic.ini upgrade head`, or `20261207_0001` for the Act 2 baseline).
 --
 -- Optional psql variables:
 --   -v node=primary|replica         Target node role (defaults to primary)
@@ -95,7 +95,7 @@ BEGIN
 
     IF missing_tables IS NOT NULL THEN
         RAISE EXCEPTION
-            'Option B tables missing in database "%" (%). Run `alembic -c schema/alembic.ini upgrade head` first.',
+            'Option B tables missing in database "%" (%). Run `alembic -c schema/alembic.ini upgrade head` (or `20261207_0001` for the Act 2 baseline) first.',
             current_database(),
             array_to_string(missing_tables, ', ');
     END IF;

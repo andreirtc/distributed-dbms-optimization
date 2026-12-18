@@ -71,8 +71,9 @@ def upgrade() -> None:
         """
         DO $$
         DECLARE
-            v_schema text := current_schema();
             rec record;
+            tbl_schema text;
+            expected_def text;
             actual_def text;
             is_valid boolean;
             is_ready boolean;
@@ -81,47 +82,49 @@ def upgrade() -> None:
                 SELECT *
                 FROM (VALUES
                     (
+                        'pickup_orders'::regclass,
                         'idx_pickup_orders_branch_created',
-                        format(
-                            'CREATE INDEX idx_pickup_orders_branch_created ON %I.pickup_orders USING btree (branch_code, created_at DESC)',
-                            v_schema
-                        )
+                        'CREATE INDEX idx_pickup_orders_branch_created ON %I.pickup_orders USING btree (branch_code, created_at DESC)'
                     ),
                     (
+                        'pickup_orders'::regclass,
                         'idx_pickup_orders_user_created_id',
-                        format(
-                            'CREATE INDEX idx_pickup_orders_user_created_id ON %I.pickup_orders USING btree (user_id, created_at DESC, order_id DESC) WHERE (user_id IS NOT NULL)',
-                            v_schema
-                        )
+                        'CREATE INDEX idx_pickup_orders_user_created_id ON %I.pickup_orders USING btree (user_id, created_at DESC, order_id DESC) WHERE (user_id IS NOT NULL)'
                     ),
                     (
+                        'order_items'::regclass,
                         'idx_order_items_product_slug',
-                        format(
-                            'CREATE INDEX idx_order_items_product_slug ON %I.order_items USING btree (product_slug)',
-                            v_schema
-                        )
+                        'CREATE INDEX idx_order_items_product_slug ON %I.order_items USING btree (product_slug)'
                     )
-                ) AS expected(idx_name, expected_def)
+                ) AS expected(tbl_oid, idx_name, def_template)
             LOOP
+                SELECT n.nspname
+                INTO tbl_schema
+                FROM pg_class AS t
+                JOIN pg_namespace AS n ON n.oid = t.relnamespace
+                WHERE t.oid = rec.tbl_oid;
+
+                expected_def := format(rec.def_template, tbl_schema);
+
                 SELECT pg_get_indexdef(i.indexrelid), i.indisvalid, i.indisready
                 INTO actual_def, is_valid, is_ready
                 FROM pg_index AS i
                 JOIN pg_class AS c ON c.oid = i.indexrelid
                 JOIN pg_namespace AS n ON n.oid = c.relnamespace
-                WHERE n.nspname = v_schema
+                WHERE n.nspname = tbl_schema
                   AND c.relname = rec.idx_name;
 
                 IF actual_def IS NULL THEN
                     RAISE EXCEPTION 'Expected Gate 3 index "%.%" was not found after CREATE INDEX.',
-                        v_schema, rec.idx_name;
+                        tbl_schema, rec.idx_name;
                 END IF;
                 IF NOT (is_valid AND is_ready) THEN
                     RAISE EXCEPTION 'Gate 3 index "%.%" is invalid or not ready (indisvalid=%, indisready=%). Drop it and re-run alembic upgrade head.',
-                        v_schema, rec.idx_name, is_valid, is_ready;
+                        tbl_schema, rec.idx_name, is_valid, is_ready;
                 END IF;
-                IF actual_def <> rec.expected_def THEN
+                IF actual_def <> expected_def THEN
                     RAISE EXCEPTION 'Gate 3 index "%.%" definition mismatch. Actual: [%] | Expected: [%]. Drop the mismatched index and re-run alembic upgrade head.',
-                        v_schema, rec.idx_name, actual_def, rec.expected_def;
+                        tbl_schema, rec.idx_name, actual_def, expected_def;
                 END IF;
             END LOOP;
         END $$

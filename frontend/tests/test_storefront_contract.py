@@ -76,13 +76,22 @@ class TestStorefrontHandoff(unittest.TestCase):
             source,
             flags=re.DOTALL,
         )
+        m_menu_photo = re.search(
+            r"(function menuPhoto\(item\) \{.*?\n\})",
+            source,
+            flags=re.DOTALL,
+        )
         self.assertIsNotNone(m_consts, "Missing contract constants in src/app.js")
         self.assertIsNotNone(m_helpers, "Missing CONTRACT_HELPERS block in src/app.js")
+        self.assertIsNotNone(m_menu_photo, "Missing menuPhoto helper in src/app.js")
 
         test_script = f"""
 const assert = require("node:assert/strict");
 {m_consts.group(1)}
 {m_helpers.group(1)}
+const catalogArt = new Map([["cafe-latte", {{ shelf: "art://cafe-latte" }}]]);
+const IMAGES = {{ croissant: "img://croissant", spanish: "img://spanish" }};
+{m_menu_photo.group(1)}
 
 // 1. Catalog normalization handles Option B text categories, scrambled JSONB keys, nested presentation, and empty options
 const normalized = normalizeCatalog({{
@@ -150,6 +159,19 @@ assert.deepEqual(payload, {{
 }});
 assert.equal("total_cents" in payload, false);
 assert.equal("user_id" in payload, false);
+
+// 5. Live-inserted database products without bundled art fall back cleanly by category
+const liveNormalized = normalizeCatalog({{
+  products: [
+    {{ id: "ham-sandwich", name: "Ham Sandwich", category: "bakehouse", price_cents: 16500, presentation: {{}}, options: {{}} }},
+    {{ id: "defense-espresso", name: "Defense Espresso", category: "coffee", price_cents: 13000, presentation: {{}}, options: {{}} }}
+  ]
+}});
+assert.equal(liveNormalized[0].category, 4);
+assert.deepEqual(liveNormalized[0].ingredients, []);
+assert.equal(menuPhoto(liveNormalized[0]), "img://croissant");
+assert.equal(menuPhoto(liveNormalized[1]), "img://spanish");
+assert.equal(menuPhoto({{ id: "cafe-latte", category: 0 }}), "art://cafe-latte");
 console.log("Node Option B contract assertions passed.");
 """
         run = subprocess.run([node, "-e", test_script], capture_output=True, text=True)

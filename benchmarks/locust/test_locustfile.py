@@ -317,8 +317,35 @@ class TestLocustLoadSuite(unittest.TestCase):
         all_failed = FakeStats({("GET /api/v1/me/orders (page 1)", "GET"): FakeEntry(5, 5)})
         self.assertEqual(lf.history_success_count_from_stats(all_failed), 0)
 
-        master_aggregated = FakeStats({("GET /api/v1/me/orders (page 1)", "GET"): FakeEntry(42, 2)})
+        master_aggregated = FakeStats({(lf.HISTORY_PAGE1_METRIC, "GET"): FakeEntry(42, 2)})
         self.assertEqual(lf.history_success_count_from_stats(master_aggregated), 40)
+
+    def test_guest_run_with_history_tag_fails_instead_of_exiting_zero(self) -> None:
+        class FakeOptions:
+            def __init__(self, tags: list[str] | None) -> None:
+                self.tags = tags
+
+        self.assertTrue(lf.history_tag_selected_from_options(FakeOptions(["history"])))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions([])))
+        self.assertFalse(lf.history_tag_selected_from_options(FakeOptions(None)))
+
+        # Guest run + --tags history must FAIL rather than exiting 0 with zero samples
+        err = lf.check_authenticated_benchmark_gate(
+            auth_required=False,
+            history_success_count=0,
+            history_tag_selected=True,
+        )
+        self.assertIsNotNone(err)
+        self.assertIn("--tags history", err or "")
+
+        # Regular untagged guest run still passes cleanly with 0 history samples
+        self.assertIsNone(
+            lf.check_authenticated_benchmark_gate(
+                auth_required=False,
+                history_success_count=0,
+                history_tag_selected=False,
+            )
+        )
 
 
 if __name__ == "__main__":

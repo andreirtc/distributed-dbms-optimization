@@ -4,7 +4,6 @@
 !.env.example
 
 # Python virtual environments and caches
-.venv/
 .venv*/
 venv/
 __pycache__/

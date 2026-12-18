@@ -46,6 +46,7 @@ SLOT_WEIGHTS = (0.45, 0.35, 0.20)
 DEFAULT_BRANCHES = ("sta-mesa", "valenzuela", "quezon-city")
 BRANCH_WEIGHTS = {"sta-mesa": 0.55, "valenzuela": 0.27, "quezon-city": 0.18}
 INSUFFICIENT_STOCK_PREFIX = "Insufficient stock for "
+HISTORY_PAGE1_METRIC = "GET /api/v1/me/orders (page 1)"
 
 
 def env_bool(name: str, default: bool, env: Mapping[str, str] | None = None) -> bool:
@@ -148,14 +149,26 @@ def classify_checkout_response(
     return base_name, False, f"{role.title()} checkout HTTP {status_code}: {detail}"
 
 
+def history_tag_selected_from_options(parsed_options: Any) -> bool:
+    """Return True when Locust was launched with `--tags history`."""
+    tags = getattr(parsed_options, "tags", None) or []
+    return "history" in tags
+
+
 def check_authenticated_benchmark_gate(
     *,
     auth_required: bool,
     history_success_count: int,
     auth_failure_reason: str | None = None,
+    history_tag_selected: bool = False,
 ) -> str | None:
-    """Return a clear error message when an authenticated run recorded zero `/me/orders` samples."""
-    if not auth_required:
+    """Return a clear error when an authenticated or `--tags history` run recorded zero `/me/orders` samples."""
+    if history_tag_selected and not auth_required:
+        return (
+            "History benchmark (--tags history) requires KRO_DEMO_EMAIL and KRO_DEMO_PASSWORD, "
+            "but neither was set (0 /api/v1/me/orders samples recorded)."
+        )
+    if not auth_required and not history_tag_selected:
         return None
     if history_success_count > 0:
         return None
@@ -315,7 +328,7 @@ def derive_user_seed(base_seed: int, user_index: int, worker_index: int = 0) -> 
     return base_seed + (worker_index * 1_000_000) + user_index
 
 
-def history_success_count_from_stats(stats: Any, metric_name: str = "GET /api/v1/me/orders (page 1)") -> int:
+def history_success_count_from_stats(stats: Any, metric_name: str = HISTORY_PAGE1_METRIC) -> int:
     """Read aggregated successful `/me/orders` page-1 requests from Locust stats (single or multi-process)."""
     entry = stats.get(metric_name, "GET")
     if entry is None:
@@ -366,6 +379,9 @@ try:
             auth_required=auth_required_from_env(),
             history_success_count=history_count,
             auth_failure_reason=auth_err,
+            history_tag_selected=history_tag_selected_from_options(
+                getattr(environment, "parsed_options", None)
+            ),
         )
         if gate_error:
             print(f"[ERROR] {gate_error}", file=sys.stderr)
@@ -474,7 +490,7 @@ try:
                 return
             with self.client.get(
                 "/api/v1/me/orders?limit=20",
-                name="GET /api/v1/me/orders (page 1)",
+                name=HISTORY_PAGE1_METRIC,
                 catch_response=True,
             ) as resp:
                 if resp.status_code != 200:

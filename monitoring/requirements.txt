@@ -1,0 +1,4 @@
+# Minimal dependencies for JC's standalone monitoring dashboard (Windows 2)
+# Dashboard web server uses Python 3.11+ stdlib http.server (zero Node/npm required).
+psycopg[binary]>=3.2,<4
+psutil>=5.9

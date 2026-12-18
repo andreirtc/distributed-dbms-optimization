@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>kro. DBMS Live Ops Monitor — Real Telemetry (Windows 2 · JC)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-cluster">
+      <div class="wordmark">kro<span class="dot">.</span></div>
+      <div class="app-meta">
+        <span class="app-title">DBMS Live Ops Monitor</span>
+        <span class="app-sub">Windows 2 (JC) · Read-Only jc_monitor</span>
+      </div>
+    </div>
+
+    <div class="act-tabs" role="tablist" aria-label="Dashboard views">
+      <button type="button" class="act-btn active" id="tab-live" role="tab" aria-selected="true" data-view="live">
+        Live Ops Monitor
+      </button>
+      <button type="button" class="act-btn" id="tab-gate3" role="tab" aria-selected="false" data-view="gate3">
+        Gate 3 Benchmarks (run_sql_benchmarks.py)
+      </button>
+    </div>
+
+    <div class="status-cluster">
+      <span class="top-pill" id="top-nodes">0/3 DB NODES UP</span>
+      <span class="top-pill" id="top-pg">PG 18 · coffee_db</span>
+      <span class="top-pill live" id="top-live-pill"><span class="pulse-dot"></span> LIVE 2s · <span id="utc-clock">--:--:--</span></span>
+      <button type="button" class="top-btn" id="btn-toggle-poll" aria-pressed="false">Pause</button>
+      <button type="button" class="top-btn" id="btn-refresh">Refresh</button>
+    </div>
+  </header>
+
+  <div class="context-strip">
+    <div><strong>Live Telemetry:</strong> <span id="mode-summary">Connecting to local monitoring collector...</span></div>
+    <div class="mono">100% Real Data · Zero Fake Pulses · Offline Local Wi-Fi</div>
+  </div>
+
+  <main class="grid-wrap">
+    <section class="notice-banner is-hidden" id="setup-banner" aria-live="polite"></section>
+
+    <!-- VIEW 1: LIVE OPS MONITOR (Exact Light-Mode Blueprint Layout) -->
+    <div id="view-live" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- TOP 6 KPI CARDS -->
+      <section class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-title">Primary TPS</span><span class="kpi-chip chip-blue">PG 18</span></div>
+          <div class="kpi-val mono" id="kpi-rps">--</div>
+          <div class="kpi-sub" id="kpi-rps-sub">Commits + rollbacks / sec</div>
+          <svg class="kpi-spark" id="spark-rps" viewBox="0 0 140 24"></svg>
+        </div>
+        <div class="kpi-card" id="card-lat">
+          <div class="kpi-head"><span class="kpi-title">Query Latency</span><span class="kpi-chip chip-blue" id="chip-lat">WAIT</span></div>
+          <div class="kpi-val mono" id="kpi-lat">--</div>
+          <div class="kpi-sub" id="kpi-lat-sub">pg_stat_statements / HTTP p95</div>
+          <svg class="kpi-spark" id="spark-lat" viewBox="0 0 140 24"></svg>
+        </div>
+        <div class="kpi-card" id="card-lag">
+          <div class="kpi-head"><span class="kpi-title">WAL Replay Lag</span><span class="kpi-chip chip-blue" id="chip-lag">GATE 4</span></div>
+          <div class="kpi-val mono" id="kpi-lag">--</div>
+          <div class="kpi-sub" id="kpi-lag-sub">pg_stat_replication + slots</div>
+          <svg class="kpi-spark" id="spark-lag" viewBox="0 0 140 24"></svg>
+        </div>
+        <div class="kpi-card" id="card-locks">
+          <div class="kpi-head"><span class="kpi-title">Active Row Locks</span><span class="kpi-chip chip-write">WRITE</span></div>
+          <div class="kpi-val mono" id="kpi-locks">0 waiting</div>
+          <div class="kpi-sub" id="kpi-locks-sub">pg_stat_activity · 0 deadlocks</div>
+          <svg class="kpi-spark" id="spark-locks" viewBox="0 0 140 24"></svg>
+        </div>
+        <div class="kpi-card" id="card-cpu">
+          <div class="kpi-head"><span class="kpi-title">Michell Primary CPU</span><span class="kpi-chip chip-blue">WIN 3</span></div>
+          <div class="kpi-val mono" id="kpi-cpu">--</div>
+          <div class="kpi-sub" id="kpi-cpu-sub">psutil node_agent.py</div>
+          <div class="cpu-hist" id="cpu-hist"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-head"><span class="kpi-title">Buffer Cache Hit</span><span class="kpi-chip chip-ok" id="chip-cache">RAM</span></div>
+          <div class="kpi-val ok mono" id="kpi-cache">--</div>
+          <div class="kpi-sub">Shared Buffers · blks_hit</div>
+          <svg class="kpi-spark" id="spark-cache" viewBox="0 0 140 24"></svg>
+        </div>
+      </section>
+
+      <!-- MIDDLE HERO ROW -->
+      <section class="mid-row">
+        <!-- LIVE SYSTEM TOPOLOGY (Light-mode orthogonal SVG matching blueprint) -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Live System Topology (Real-Time Request &amp; WAL Flow)</h2>
+            <span class="panel-tag">Top-Down · 6 Laptops</span>
+          </div>
+          <div class="topo-stage">
+            <svg id="topo-svg" class="topo-svg" viewBox="0 0 760 445" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down 6-laptop live system topology">
+              <defs>
+                <marker id="arr-w" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#c0281c"/></marker>
+                <marker id="arr-r" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#2349bf"/></marker>
+                <marker id="arr-ok" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#137347"/></marker>
+                <marker id="arr-n" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><polygon points="0 0, 7 3, 0 6" fill="#4b5c7d"/></marker>
+              </defs>
+
+              <path id="w-cli-api" d="M 380 56 V 96" fill="none" stroke="#4b5c7d" stroke-width="1.8" marker-end="url(#arr-n)"/>
+              <path id="w-api-hap" d="M 380 152 V 192" fill="none" stroke="#4b5c7d" stroke-width="1.8" marker-end="url(#arr-n)"/>
+              <path id="wire-write-primary" d="M 290 248 V 276 H 130 V 306" fill="none" stroke="#c0281c" stroke-width="2.1" marker-end="url(#arr-w)"/>
+              <path id="wire-read-replica-a" d="M 470 248 V 276 H 380 V 306" fill="none" stroke="#2349bf" stroke-width="2.1" marker-end="url(#arr-r)"/>
+              <path id="wire-read-replica-b" d="M 470 248 V 276 H 630 V 306" fill="none" stroke="#2349bf" stroke-width="2.1" marker-end="url(#arr-r)"/>
+              <path id="wire-wal-replica-a" class="wire-wal" d="M 130 374 V 412 H 380 V 380" fill="none" stroke="#137347" stroke-width="1.9" marker-end="url(#arr-ok)"/>
+              <path id="wire-wal-replica-b" class="wire-wal" d="M 130 374 V 412 H 630 V 380" fill="none" stroke="#137347" stroke-width="1.9" marker-end="url(#arr-ok)"/>
+
+              <rect x="392" y="67" width="106" height="17" rx="3" fill="#ffffff" stroke="#d6e0f2"/>
+              <text x="445" y="79" fill="#112d88" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">HTTP /api/v1/*</text>
+              <rect x="136" y="266" width="98" height="17" rx="3" fill="#fff5f5" stroke="#f0b6b2"/>
+              <text x="185" y="278" fill="#c0281c" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">WRITE :5433</text>
+              <rect x="498" y="266" width="96" height="17" rx="3" fill="#eef3fc" stroke="#b4c5e4"/>
+              <text x="546" y="278" fill="#112d88" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle">READ :5434</text>
+              <rect x="278" y="419" width="246" height="17" rx="3" fill="#eefaf4" stroke="#a6dec2"/>
+              <text x="401" y="431" fill="#137347" font-size="9.5" font-family="IBM Plex Mono, monospace" font-weight="700" text-anchor="middle" id="svg-wal-label">WAL Logical Replication Bus (coffee_pub)</text>
+
+              <rect x="242" y="12" width="276" height="44" rx="5" fill="#ffffff" stroke="#b4c5e4" stroke-width="1.5"/>
+              <text x="380" y="31" fill="#111b33" font-size="12" font-weight="700" text-anchor="middle">Browser &amp; Locust (Ralph · Chromebook)</text>
+              <text x="380" y="46" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle" id="svg-cli-stat">Storefront UI + Load Generator</text>
+
+              <rect x="242" y="102" width="276" height="50" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.5"/>
+              <circle id="led-api" cx="258" cy="120" r="4.5" fill="#94a3b8"/>
+              <text x="380" y="123" fill="#112d88" font-size="12" font-weight="700" text-anchor="middle">Menard · FastAPI (:8443 / :8000)</text>
+              <text x="380" y="140" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle" id="svg-api-stat">Windows 1 · Not connected</text>
+
+              <rect x="226" y="198" width="308" height="50" rx="5" fill="#eef3fc" stroke="#112d88" stroke-width="1.6"/>
+              <circle id="led-hap" cx="242" cy="216" r="4.5" fill="#94a3b8"/>
+              <text x="380" y="219" fill="#07194a" font-size="12" font-weight="800" text-anchor="middle">Diane · HAProxy L4 TCP Proxy (MacBook M2)</text>
+              <text x="380" y="236" fill="#4b5c7d" font-size="10" font-family="IBM Plex Mono, monospace" text-anchor="middle" id="svg-hap-stat">WRITE :5433 -> Primary  |  READ :5434 -> Replicas</text>
+
+              <g id="node-pri">
+                <rect id="rect-pri" x="25" y="312" width="210" height="62" rx="5" fill="#fffafa" stroke="#c0281c" stroke-width="1.8"/>
+                <circle id="led-pri" cx="41" cy="330" r="4.5" fill="#94a3b8"/>
+                <text x="53" y="334" fill="#111b33" font-size="11.8" font-weight="800">Michell · Primary PG 18</text>
+                <text x="38" y="351" fill="#c0281c" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-pri-stat">Status: Not connected</text>
+                <text x="38" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace" id="svg-pri-sub">Win3 (RW) · Authoritative Stock</text>
+              </g>
+
+              <g id="node-repa">
+                <rect id="rect-repa" x="275" y="312" width="210" height="62" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.6"/>
+                <circle id="led-repa" cx="291" cy="330" r="4.5" fill="#94a3b8"/>
+                <text x="303" y="334" fill="#111b33" font-size="11.8" font-weight="800">Diane · Replica A (RO)</text>
+                <text x="288" y="351" fill="#112d88" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-repa-stat">Status: Not connected</text>
+                <text x="288" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace" id="svg-repa-sub">Mac M2 · sub_replica_a</text>
+              </g>
+
+              <g id="node-repb">
+                <rect id="rect-repb" x="525" y="312" width="210" height="62" rx="5" fill="#ffffff" stroke="#2349bf" stroke-width="1.6"/>
+                <circle id="led-repb" cx="541" cy="330" r="4.5" fill="#94a3b8"/>
+                <text x="553" y="334" fill="#111b33" font-size="11.8" font-weight="800">Rei · Replica B (RO)</text>
+                <text x="538" y="351" fill="#112d88" font-size="10" font-family="IBM Plex Mono, monospace" font-weight="700" id="svg-repb-stat">Status: Not connected</text>
+                <text x="538" y="366" fill="#4b5c7d" font-size="9.5" font-family="IBM Plex Mono, monospace" id="svg-repb-sub">Win4 · sub_replica_b</text>
+              </g>
+
+              <g id="packet-layer"></g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- HAPROXY + FULL PG_STAT_REPLICATION + PG_STAT_DATABASE -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">HAProxy Split, Replication &amp; Engine Health</h2>
+            <span class="panel-tag">HAProxy + PG 18 Views</span>
+          </div>
+
+          <table class="ops-table">
+            <thead>
+              <tr><th>Node / Laptop</th><th>Status</th><th>Traffic / Conns</th><th>Role</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Michell Primary</strong> <span class="mono" style="color:var(--soft);">:5433</span></td>
+                <td><span class="badge badge-muted" id="badge-pri">WAIT</span></td>
+                <td class="mono" id="t-pri-conn">--</td>
+                <td><span class="badge badge-rw">RW</span></td>
+              </tr>
+              <tr>
+                <td><strong>Diane Replica A</strong> <span class="mono" style="color:var(--soft);">:5434</span></td>
+                <td><span class="badge badge-muted" id="badge-repa">WAIT</span></td>
+                <td class="mono" id="t-repa-conn">--</td>
+                <td><span class="badge badge-ro">RO</span></td>
+              </tr>
+              <tr>
+                <td><strong>Rei Replica B</strong> <span class="mono" style="color:var(--soft);">:5434</span></td>
+                <td><span class="badge badge-muted" id="badge-repb">WAIT</span></td>
+                <td class="mono" id="t-repb-conn">--</td>
+                <td><span class="badge badge-ro">RO</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:4px;">
+              <span>HAProxy :5434 Read Distribution</span>
+              <span class="mono" style="font-weight:700;color:var(--deep);" id="split-label">Waiting for Gate 4 HAProxy stats</span>
+            </div>
+            <div class="split-bar">
+              <div class="split-a" id="split-a" style="width:0%;"></div>
+              <div class="split-b" id="split-b" style="width:0%;"></div>
+            </div>
+          </div>
+
+          <div class="sub-section">
+            <div class="sub-title">
+              <span>pg_stat_replication &amp; pg_replication_slots (Primary)</span>
+              <span class="mono" style="font-size:10.5px;color:var(--soft);" id="pub-lsn">WAL LSN: --</span>
+            </div>
+            <table class="ops-table" style="font-size:11.2px;">
+              <thead>
+                <tr><th>Subscriber / Slot</th><th>State</th><th>Replay LSN</th><th>Byte Lag</th><th>Slot WAL</th></tr>
+              </thead>
+              <tbody class="mono" id="tbody-replication">
+                <tr><td colspan="5" style="text-align:center;color:var(--soft);">Not connected — waiting for Gate 4 replicas.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sub-section">
+            <div class="sub-title">
+              <span>pg_stat_database (coffee_db Engine Vitals)</span>
+              <span class="mono" style="font-size:10.5px;color:var(--soft);" id="db-addr">6 Published Tables</span>
+            </div>
+            <div class="mini-grid">
+              <div class="mini-stat"><div class="k">TPS</div><div class="v" id="db-tps">--</div></div>
+              <div class="mini-stat"><div class="k">Rollbacks</div><div class="v" id="db-rb">--</div></div>
+              <div class="mini-stat"><div class="k">Conns / Max</div><div class="v" id="db-conns">--</div></div>
+              <div class="mini-stat"><div class="k">Deadlocks</div><div class="v c-ok" id="db-deadlocks">--</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM 4 REAL TIME-SERIES GRAPH & STREAM PANELS -->
+      <section class="bot-row">
+        <!-- 1. QUERY LOAD & SLOWEST QUERIES (pg_stat_statements) -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Slowest Queries (pg_stat_statements)</h3>
+            <span class="panel-tag">mean ms · 2s</span>
+          </div>
+          <div class="chart-box">
+            <svg id="lat-graph" class="chart-svg" viewBox="0 0 330 118"></svg>
+          </div>
+          <table class="ops-table" style="font-size:10.8px;">
+            <thead><tr><th>Query Snippet</th><th>Calls</th><th>Mean</th></tr></thead>
+            <tbody class="mono" id="tbody-slow-queries">
+              <tr><td colspan="3" style="text-align:center;color:var(--soft);">Waiting for pg_stat_statements...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 2. HOST CPU / RAM PER LAPTOP (psutil) -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Host CPU / RAM per Laptop (psutil)</h3>
+            <span class="panel-tag">psutil · live 2s</span>
+          </div>
+          <div class="chart-box">
+            <svg id="cpu-graph" class="chart-svg" viewBox="0 0 330 98"></svg>
+          </div>
+          <table class="ops-table" style="font-size:10.8px;">
+            <thead><tr><th>Laptop</th><th>CPU %</th><th>RAM %</th></tr></thead>
+            <tbody class="mono" id="tbody-hosts">
+              <tr><td colspan="3" style="text-align:center;color:var(--soft);">Not connected</td></tr>
+            </tbody>
+          </table>
+          <div class="hw-meters">
+            <div class="hw-m">
+              <div class="k">RAM</div>
+              <div class="v" id="hw-ram">--</div>
+              <div class="bar-track"><div class="bar-fill fill-blue" id="bar-ram" style="width:0%;"></div></div>
+            </div>
+            <div class="hw-m">
+              <div class="k">Disk I/O</div>
+              <div class="v" id="hw-disk">--</div>
+              <div class="bar-track"><div class="bar-fill fill-gold" id="bar-disk" style="width:0%;"></div></div>
+            </div>
+            <div class="hw-m">
+              <div class="k">LAN Net</div>
+              <div class="v" id="hw-net">--</div>
+              <div class="bar-track"><div class="bar-fill fill-ok" id="bar-net" style="width:0%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. TABLE GROWTH & STORAGE -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Table Growth (pg_stat_user_tables)</h3>
+            <span class="panel-tag" id="tables-tag">Option B · 7 Tables</span>
+          </div>
+          <div class="bar-list" id="table-bars">
+            <div class="log-empty">Waiting for Primary PostgreSQL connection...</div>
+          </div>
+        </div>
+
+        <!-- 4. LIVE ROUTED QUERY STREAM -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Live Query &amp; Traffic Stream</h3>
+            <span class="panel-tag">pg_stat_activity</span>
+          </div>
+          <div class="log-feed" id="log-feed">
+            <div class="log-empty">Idle — zero fake pulses. Waiting for real SQL activity or FastAPI/HAProxy deltas.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: GATE 3 SAVED BENCHMARKS (benchmarks/results/*.json from run_sql_benchmarks.py) -->
+    <section id="view-gate3" class="gate3-wrap is-hidden" aria-label="Gate 3 saved benchmark runs">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Gate 3 Before vs. After — Real EXPLAIN (ANALYZE, BUFFERS) Results</h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="panel-tag" id="gate3-dir-label">benchmarks/results</span>
+            <button type="button" class="top-btn" style="background:var(--deep);color:#fff;" id="btn-reload-gate3">Reload JSONs</button>
+          </div>
+        </div>
+
+        <div id="gate3-compare-box" class="is-hidden"></div>
+        <div id="gate3-content" class="bench-grid">
+          <div class="empty-state-box">
+            <h3>No Gate 3 benchmark JSON files saved yet</h3>
+            <p>
+              Run <code>.\.venv\Scripts\python.exe benchmarks\run_sql_benchmarks.py run --phase baseline --iterations 20 --out benchmarks\results\baseline.json</code>
+              (and <code>--phase indexed --out benchmarks\results\indexed.json</code> after Migration #2) to display real Before vs. After speedup proof here automatically.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/dashboard.js" defer></script>
+</body>
+</html>

@@ -32,7 +32,7 @@ PowerShell 7 or Windows PowerShell 5.1, from the repo root. Have about the datab
 .\infra\backup\coffee_db_backup_restore.ps1 -Jobs 4
 
 # 2b. Dump the primary over the LAN (Michell's IP on the day), restore on this laptop
-.\infra\backup\coffee_db_backup_restore.ps1 -SourceHost 192.168.1.38 -Jobs 4
+.\infra\backup\coffee_db_backup_restore.ps1 -SourceHost <MICHELL_LAN_IP> -Jobs 4
 
 # 2c. Restore a dump file you were given (no pg_dump; integrity checks only)
 .\infra\backup\coffee_db_backup_restore.ps1 -DumpFile D:\backups\coffee_db_20261219.dump
@@ -55,7 +55,7 @@ pg_dump -Fc time : 11.1 s (00:11)
 pg_restore -j 1  : 13.1 s (00:13)        <- with -Jobs 4: 8.1 s
 restored database: 127.0.0.1:5432/coffee_db_restore_big (706.2 MB)
 source changed during dump: False
-row counts in the restored copy (total 3,000,554):
+row counts in the restored copy (total 3,000,553):
   order_items         1,950,064
   pickup_orders       1,000,003
   users                  50,002

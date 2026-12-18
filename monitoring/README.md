@@ -113,46 +113,36 @@ FROM pg_stat_subscription;
 ### A. Configure local environment (never commit `monitoring/.env`!)
 Copy `monitoring/.env.example` to `monitoring/.env` and edit only the endpoints that are currently online.
 
-### B. Run in **Anaconda Prompt** (`(base)`)
-Open **two** Anaconda Prompt windows in `C:\Users\Jazel\Desktop\dbms-project`:
+### B. Run in **Windows PowerShell** (using isolated `.venv`)
+Open **two** PowerShell windows in `<repo-root>`:
 
-**Terminal 1 — Local host hardware metrics exporter (`psutil`):**
-```bat
-cd C:\Users\Jazel\Desktop\dbms-project
-python monitoring\node_agent.py --node-name primary --host 127.0.0.1 --port 9100
+**Terminal 1 — Optional local host hardware metrics exporter (`psutil`):**
+```powershell
+cd <repo-root>
+.\.venv\Scripts\python.exe monitoring\node_agent.py --node-name primary --host 127.0.0.1 --port 9100
 ```
 
 **Terminal 2 — Standalone `kro.` Live DBMS Operations Dashboard:**
-```bat
-cd C:\Users\Jazel\Desktop\dbms-project
-python monitoring\app.py
+```powershell
+cd <repo-root>
+$env:PGPASSWORD = "<JC_MONITOR_PASSWORD>"
+$env:PRIMARY_DSN = "postgresql://jc_monitor@<PRIMARY_LAN_IP>:5432/coffee_db"
+.\.venv\Scripts\python.exe -B monitoring\app.py
 ```
 
 Open **`http://127.0.0.1:8050/`** in your browser (press `F11` for full-screen defense mode).
 
-### C. Run in **Windows PowerShell** (when Anaconda isn't on default `PATH`)
-```powershell
-cd C:\Users\Jazel\Desktop\dbms-project
-& 'C:\Users\Jazel\anaconda3\python.exe' monitoring\node_agent.py --node-name primary --host 127.0.0.1 --port 9100
-```
-In a second PowerShell window:
-```powershell
-cd C:\Users\Jazel\Desktop\dbms-project
-& 'C:\Users\Jazel\anaconda3\python.exe' monitoring\app.py
-```
+### C. HAProxy Stats Authentication (Gate 4 — Diane)
+- By default on our isolated private demo Wi-Fi, HAProxy stats can run on a LAN-bound listener (`http://<DIANE_LAN_IP>:8404/stats;csv`) with no public exposure.
+- If Basic Auth is enabled on HAProxy stats, set `HAPROXY_STATS_USER` and `HAPROXY_STATS_PASSWORD` in local `monitoring/.env` (never commit `.env`).
 
 ### D. Optional: Enable live PostgreSQL 18 polling (`psycopg`)
-The dashboard UI and `node_agent.py` run with zero extra installs when `psutil` is already present. To poll live PostgreSQL 18 nodes via `jc_monitor`, install the driver inside an isolated virtual environment (or Anaconda env):
-```bat
-pip install -r monitoring\requirements.txt
+The dashboard UI and `node_agent.py` run with zero extra installs when `psutil` is already present. To poll live PostgreSQL 18 nodes via `jc_monitor`, install dependencies inside an isolated virtual environment:
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r monitoring\requirements.txt
 ```
 
 ### E. Run automated verification tests
-**Anaconda Prompt:**
-```bat
-python -B -m unittest discover -s monitoring/tests -v
-```
-**PowerShell:**
 ```powershell
-& 'C:\Users\Jazel\anaconda3\python.exe' -B -m unittest discover -s monitoring/tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s monitoring/tests -v
 ```

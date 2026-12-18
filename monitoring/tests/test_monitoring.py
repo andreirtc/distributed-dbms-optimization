@@ -8,7 +8,9 @@ from pathlib import Path
 import re
 import tempfile
 import threading
+import time
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -20,6 +22,7 @@ from monitoring.collector import (
     compute_percentiles,
     compute_tps,
     compute_wire_events,
+    is_haproxy_server_down,
     normalize_readonly_dsn,
     parse_haproxy_csv,
 )
@@ -58,19 +61,170 @@ class CollectorUnitTests(unittest.TestCase):
         parsed_kv = conninfo.conninfo_to_dict(kv)
         self.assertIn("-c default_transaction_read_only=on", parsed_kv["options"])
         self.assertEqual(parsed_kv["application_name"], "jc_live_monitor")
+        self.assertEqual(parsed_kv["connect_timeout"], "3")
 
-    def test_parse_haproxy_csv(self) -> None:
+        # Hostile DSN overrides (read_only=off, statement_timeout=0, connect_timeout=99) are neutralized
+        hostile_uri = normalize_readonly_dsn(
+            "postgresql://jc_monitor@127.0.0.1:5432/coffee_db"
+            "?connect_timeout=99&options=-c%20default_transaction_read_only%3Doff%20-c%20statement_timeout%3D0"
+        )
+        parsed_h = conninfo.conninfo_to_dict(hostile_uri)
+        self.assertIn("-c default_transaction_read_only=on", parsed_h["options"])
+        self.assertNotIn("read_only=off", parsed_h["options"])
+        self.assertIn("-c statement_timeout=5s", parsed_h["options"])
+        self.assertNotIn("statement_timeout=0", parsed_h["options"])
+        self.assertEqual(parsed_h["connect_timeout"], "3")
+
+    def test_parse_haproxy_csv_and_invalid_html_rejection(self) -> None:
         parsed = parse_haproxy_csv(SAMPLE_HAPROXY_CSV)
         self.assertEqual(parsed["status"], "online")
         self.assertEqual(parsed["write"]["status"], "UP")
+        self.assertFalse(parsed["write"]["is_down"])
         self.assertEqual(parsed["write"]["total_conn"], 42)
         self.assertEqual(parsed["read"]["total_conn"], 100)
         servers = {s["name"]: s for s in parsed["read"]["servers"]}
         self.assertEqual(servers["replica_a_diane"]["share_pct"], 60.0)
         self.assertEqual(servers["replica_a_diane"]["status"], "UP")
+        self.assertFalse(servers["replica_a_diane"]["is_down"])
         self.assertEqual(servers["replica_b_rei"]["share_pct"], 40.0)
         self.assertEqual(servers["replica_b_rei"]["status"], "DOWN")
+        self.assertTrue(servers["replica_b_rei"]["is_down"])
         self.assertEqual(servers["replica_b_rei"]["chkfail"], 3)
+
+        # Reject non-CSV HTML pages
+        bad_html = parse_haproxy_csv("<!DOCTYPE html><html><body>HAProxy Stats</body></html>")
+        self.assertEqual(bad_html["status"], "error")
+
+        # DOWN*, MAINT*, DRAIN, NOLB all count as down
+        for st in ("DOWN", "DOWN 1/2", "MAINT", "MAINT (via)", "DRAIN", "NOLB"):
+            self.assertTrue(is_haproxy_server_down(st), f"Expected down for {st}")
+        for st in ("UP", "OPEN", "UP 2/3"):
+            self.assertFalse(is_haproxy_server_down(st), f"Expected up for {st}")
+
+    def test_haproxy_delta_read_shares_failover_hits_100_pct(self) -> None:
+        collector = LiveMonitorCollector(MonitorConfig(poll_interval_seconds=2.0))
+
+        def make_csv(a_tot: int, b_tot: int, b_status: str = "UP") -> str:
+            return (
+                "# pxname,svname,scur,stot,status,chkfail\n"
+                "pg_write_5433,primary_michell,1,10,UP,0\n"
+                f"pg_read_5434,replica_a_diane,2,{a_tot},UP,0\n"
+                f"pg_read_5434,replica_b_rei,0,{b_tot},{b_status},0\n"
+            )
+
+        csv_seq = iter(
+            [
+                make_csv(100, 100, "UP"),
+                make_csv(150, 150, "UP"),
+                make_csv(550, 150, "DOWN 1/2"),
+            ]
+        )
+
+        with patch.object(collector, "_poll_haproxy", side_effect=lambda: parse_haproxy_csv(next(csv_seq))):
+            # Poll 1: baseline only (0 new reads -> None)
+            s1 = collector.poll_once()
+            r1 = {s["name"]: s for s in s1["haproxy"]["read"]["servers"]}
+            self.assertIsNone(r1["replica_a_diane"]["window_share_pct"])
+
+            # Poll 2: +50 A, +50 B -> 50/50
+            s2 = collector.poll_once()
+            r2 = {s["name"]: s for s in s2["haproxy"]["read"]["servers"]}
+            self.assertEqual(r2["replica_a_diane"]["window_share_pct"], 50.0)
+            self.assertEqual(r2["replica_b_rei"]["window_share_pct"], 50.0)
+
+            # Poll 3: B is DOWN 1/2, +400 A / +0 B -> 100.0% A / 0.0% B immediately
+            s3 = collector.poll_once()
+            r3 = {s["name"]: s for s in s3["haproxy"]["read"]["servers"]}
+            self.assertEqual(r3["replica_a_diane"]["window_share_pct"], 100.0)
+            self.assertEqual(r3["replica_b_rei"]["window_share_pct"], 0.0)
+            self.assertTrue(r3["replica_b_rei"]["is_down"])
+
+    def test_collector_loop_resilience_and_null_replay_lsn_and_superuser_guard(self) -> None:
+        # 1. Background loop survives an exception in poll_once() and recovers on next tick
+        collector = LiveMonitorCollector(MonitorConfig(poll_interval_seconds=0.05))
+        calls = {"n": 0}
+        real_poll = collector.poll_once
+
+        def flaky_poll():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("injected transient boom")
+            return real_poll()
+
+        with patch.object(collector, "poll_once", side_effect=flaky_poll):
+            collector.start()
+            try:
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline and calls["n"] < 2:
+                    time.sleep(0.03)
+                self.assertGreaterEqual(calls["n"], 2)
+                self.assertTrue(collector._thread is not None and collector._thread.is_alive())
+            finally:
+                collector.stop()
+
+        # 2. Superuser DSN is rejected as unsafe_config
+        class FakeCursor:
+            def __init__(self, responses):
+                self._responses = list(responses)
+                self._cur = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                if "SAVEPOINT" in sql:
+                    self._cur = None
+                    return
+                self._cur = self._responses.pop(0) if self._responses else []
+
+            def fetchone(self):
+                return self._cur
+
+            def fetchall(self):
+                return self._cur
+
+        class FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def cursor(self):
+                return FakeCursor(self._responses)
+
+            def rollback(self):
+                return None
+
+        su_collector = LiveMonitorCollector(MonitorConfig())
+        with patch("monitoring.collector.psycopg.connect", return_value=FakeConn([{"ro": True, "nosu": False}])):
+            res = su_collector._poll_postgres_node("primary", "postgresql://postgres@127.0.0.1:5432/coffee_db")
+            self.assertEqual(res["status"], "unsafe_config")
+
+        # 3. NULL replay_lsn / replay_lag_bytes stays None (never coerced to 0)
+        ok_responses = [
+            {"ro": True, "nosu": True},  # guard
+            {"version": "PostgreSQL 18.7", "in_recovery": False, "database": "coffee_db", "server_addr": "127.0.0.1", "max_connections": 100},
+            {"numbackends": 2, "xact_commit": 10, "xact_rollback": 0, "deadlocks": 0, "total_xacts": 10, "blks_hit": 100, "blks_read": 0},
+            [],  # waiting_locks
+            [],  # tables
+            {"lsn": "0/16B3748"},  # current_wal_lsn
+            [{"application_name": "sub_replica_a", "client_addr": "10.0.0.2", "state": "startup", "replay_lsn": None, "replay_lag_bytes": None, "replay_lag_ms": None}],
+            [{"slot_name": "sub_replica_a", "slot_type": "logical", "active": False, "restart_lsn": "0/16B0000", "confirmed_flush_lsn": "0/16B3748", "retained_wal_bytes": 267000, "wal_status": "reserved", "safe_wal_size": None, "inactive_since": None, "invalidation_reason": None}],
+            [],  # pg_stat_statements
+        ]
+        with patch("monitoring.collector.psycopg.connect", return_value=FakeConn(ok_responses)):
+            res_ok = su_collector._poll_postgres_node("primary", "postgresql://jc_monitor@127.0.0.1:5432/coffee_db")
+            self.assertEqual(res_ok["status"], "online")
+            self.assertIsNone(res_ok["replication"][0]["replay_lag_bytes"])
+            self.assertEqual(res_ok["replication_slots"][0]["retained_wal_bytes"], 267000)
+            self.assertEqual(res_ok["replication_slots"][0]["wal_status"], "reserved")
 
     def test_math_helpers(self) -> None:
         self.assertIsNone(compute_buffer_hit_ratio(0, 0))
@@ -222,6 +376,12 @@ class LiveServerIntegrationTests(unittest.TestCase):
                         ]
                     ).encode("utf-8")
                     ctype = "application/json"
+                elif self.path == "/bad-node":
+                    body = b"[1, 2, 3]"
+                    ctype = "application/json"
+                elif self.path == "/bad-telemetry":
+                    body = b'"unexpected string"'
+                    ctype = "application/json"
                 else:
                     self.send_response(404)
                     self.end_headers()
@@ -269,10 +429,12 @@ class LiveServerIntegrationTests(unittest.TestCase):
                 # Trigger one synchronous poll on the collector
                 collector.poll_once()
 
-                # Probe dashboard static assets & MIME headers
+                # Probe dashboard static assets, MIME headers, and security headers
                 with urlopen(f"http://127.0.0.1:{dash_port}/", timeout=3) as r:
                     self.assertEqual(r.status, 200)
                     self.assertIn("text/html", r.headers.get("Content-Type", ""))
+                    self.assertIn("default-src 'self'", r.headers.get("Content-Security-Policy", ""))
+                    self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
                     html = r.read().decode("utf-8")
                     self.assertIn("kro.", html)
                     self.assertIn("wire-write-primary", html)
@@ -375,6 +537,17 @@ class LiveServerIntegrationTests(unittest.TestCase):
                     sc = bench_loaded["comparison"]["comparisons"][0]
                     self.assertEqual(sc["key"], "branch_recent_orders")
                     self.assertEqual(sc["speedup_x"], 200.0)
+
+                # Malformed JSON payloads (list from node agent, string from telemetry) don't crash collector
+                bad_collector = LiveMonitorCollector(
+                    MonitorConfig(
+                        fastapi_telemetry_url=f"http://127.0.0.1:{stub_port}/bad-telemetry",
+                        node_agent_urls={"primary": f"http://127.0.0.1:{stub_port}/bad-node"},
+                    )
+                )
+                bad_snap = bad_collector.poll_once()
+                self.assertEqual(bad_snap["telemetry"]["status"], "error")
+                self.assertEqual(bad_snap["hosts"]["primary"]["status"], "error")
 
                 # Path traversal must be rejected
                 with self.assertRaises(HTTPError) as ctx:

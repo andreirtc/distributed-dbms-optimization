@@ -14,7 +14,9 @@ strictly from observed deltas between consecutive real snapshots.
 
 from __future__ import annotations
 
+import base64
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -93,12 +95,21 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
             opts = f"{opts} -c {param}={val}".strip()
         return opts
 
+    def _clamp_timeout(raw: Any) -> str:
+        try:
+            val = int(str(raw).strip())
+            if val <= 0 or val > 3:
+                return "3"
+            return str(val)
+        except (TypeError, ValueError):
+            return "3"
+
     if "://" in cleaned:
         parts = urlsplit(cleaned)
         query = dict(parse_qsl(parts.query, keep_blank_values=True))
         query["options"] = _merge_ro(query.get("options", ""))
         query.setdefault("application_name", "jc_live_monitor")
-        query.setdefault("connect_timeout", "3")
+        query["connect_timeout"] = _clamp_timeout(query.get("connect_timeout"))
         return urlunsplit(
             (parts.scheme, parts.netloc, parts.path, urlencode(query, quote_via=quote), parts.fragment)
         )
@@ -110,7 +121,7 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
         parsed = conninfo.conninfo_to_dict(cleaned)
         parsed["options"] = _merge_ro(str(parsed.get("options") or ""))
         parsed.setdefault("application_name", "jc_live_monitor")
-        parsed.setdefault("connect_timeout", "3")
+        parsed["connect_timeout"] = _clamp_timeout(parsed.get("connect_timeout"))
         return conninfo.make_conninfo(**parsed)
 
     ro_opts = _merge_ro("")
@@ -118,8 +129,8 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
         cleaned = f"{cleaned} options='{ro_opts}'"
     if "application_name=" not in cleaned:
         cleaned = f"{cleaned} application_name=jc_live_monitor"
-    if "connect_timeout=" not in cleaned:
-        cleaned = f"{cleaned} connect_timeout=3"
+    cleaned = re.sub(r"\bconnect_timeout=\S+", "", cleaned).strip()
+    cleaned = f"{cleaned} connect_timeout=3"
     return cleaned
 
 
@@ -176,13 +187,29 @@ def compute_percentiles(values: list[float]) -> dict[str, float | None]:
     }
 
 
+def is_haproxy_server_down(status: str | None) -> bool:
+    """Return True if HAProxy status represents a down/draining/maintenance backend."""
+    st = (status or "").strip().upper()
+    return st.startswith(("DOWN", "MAINT", "DRAIN", "NOLB"))
+
+
 def parse_haproxy_csv(csv_text: str) -> dict[str, Any]:
     """Parse HAProxy `;csv` output into write/read connection metrics and backend health."""
     lines = [ln for ln in (csv_text or "").splitlines() if ln.strip()]
     if not lines:
         return {"status": "empty", "write": {}, "read": {"servers": []}}
 
-    header = lines[0].lstrip("# ").strip()
+    first = lines[0].lstrip("\ufeff").strip()
+    header = first.lstrip("# ").strip()
+    header_cols = {c.strip().lower() for c in header.split(",")}
+    if first.startswith("<") or "pxname" not in header_cols or "svname" not in header_cols:
+        return {
+            "status": "error",
+            "error": "Invalid HAProxy ;csv response (expected CSV header with pxname,svname)",
+            "write": {},
+            "read": {"servers": []},
+        }
+
     reader = csv.DictReader(io.StringIO("\n".join([header] + lines[1:])))
 
     write_total = 0
@@ -225,8 +252,11 @@ def parse_haproxy_csv(csv_text: str) -> dict[str, Any]:
                     {
                         "name": sv,
                         "status": st,
+                        "is_down": is_haproxy_server_down(st),
                         "current_conn": scur,
                         "total_conn": stot,
+                        "delta_conn": 0,
+                        "window_share_pct": None,
                         "chkfail": as_int(row.get("chkfail")),
                     }
                 )
@@ -241,12 +271,14 @@ def parse_haproxy_csv(csv_text: str) -> dict[str, Any]:
         "status": "online",
         "write": {
             "status": write_status,
+            "is_down": is_haproxy_server_down(write_status),
             "current_conn": write_current,
             "total_conn": write_total,
         },
         "read": {
             "current_conn": read_current,
             "total_conn": max(read_total, server_sum),
+            "window_total_delta_conn": 0,
             "servers": read_servers,
         },
     }
@@ -277,6 +309,8 @@ def compute_wire_events(
     # 1. Real FastAPI telemetry events (highest fidelity: path + pool + served_by + order_id)
     telemetry = curr_snapshot.get("telemetry") or {}
     for item in telemetry.get("recent") or []:
+        if not isinstance(item, dict):
+            continue
         ev_id = str(item.get("id") or "")
         if not ev_id or ev_id in seen_telemetry_ids:
             continue
@@ -367,6 +401,8 @@ class MonitorConfig:
     replica_a_dsn: str = ""
     replica_b_dsn: str = ""
     haproxy_stats_url: str = ""
+    haproxy_stats_user: str = ""
+    haproxy_stats_password: str = ""
     fastapi_telemetry_url: str = ""
     node_agent_urls: dict[str, str] = field(default_factory=dict)
     benchmark_results_dir: Path = Path("benchmarks/results")
@@ -388,6 +424,8 @@ class MonitorConfig:
             replica_a_dsn=get("REPLICA_A_DSN", ""),
             replica_b_dsn=get("REPLICA_B_DSN", ""),
             haproxy_stats_url=get("HAPROXY_STATS_URL", ""),
+            haproxy_stats_user=get("HAPROXY_STATS_USER", ""),
+            haproxy_stats_password=get("HAPROXY_STATS_PASSWORD", ""),
             fastapi_telemetry_url=get("FASTAPI_TELEMETRY_URL", ""),
             node_agent_urls=parse_node_agent_urls(get("NODE_AGENT_URLS", "")),
             benchmark_results_dir=Path(
@@ -396,8 +434,29 @@ class MonitorConfig:
         )
 
 
-def _fetch_url_text(url: str, timeout: float = 2.0) -> tuple[str | None, str | None]:
-    req = Request(url, headers={"Accept": "application/json, text/plain, */*"})
+def _fetch_url_text(
+    url: str,
+    timeout: float = 2.0,
+    basic_auth: tuple[str, str] | None = None,
+) -> tuple[str | None, str | None]:
+    headers = {"Accept": "application/json, text/plain, */*"}
+    target_url = url
+    auth_pair = basic_auth
+
+    if "://" in url:
+        parts = urlsplit(url)
+        if parts.username is not None:
+            auth_pair = (parts.username, parts.password or "")
+            hostport = parts.hostname or ""
+            if parts.port is not None:
+                hostport = f"{hostport}:{parts.port}"
+            target_url = urlunsplit((parts.scheme, hostport, parts.path, parts.query, parts.fragment))
+
+    if auth_pair and (auth_pair[0] or auth_pair[1]):
+        token = base64.b64encode(f"{auth_pair[0]}:{auth_pair[1]}".encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
+
+    req = Request(target_url, headers=headers)
     try:
         with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - local LAN / loopback URLs
             return resp.read().decode("utf-8", errors="replace"), None
@@ -416,6 +475,7 @@ class LiveMonitorCollector:
         self._recent_wire_events: deque[dict[str, Any]] = deque(maxlen=30)
         self._prev_snapshot: dict[str, Any] | None = None
         self._prev_xacts: dict[str, tuple[int, float]] = {}
+        self._haproxy_read_window: deque[tuple[float, dict[str, int]]] = deque(maxlen=15)
         self._seen_telemetry_ids: deque[str] = deque(maxlen=500)
         self._seen_telemetry_set: set[str] = set()
         self._latest: dict[str, Any] = self._build_initial_snapshot()
@@ -435,6 +495,7 @@ class LiveMonitorCollector:
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "topology_mode": "waiting_for_nodes",
             "poll_interval_seconds": self.config.poll_interval_seconds,
+            "collector_error": None,
             "psycopg_installed": psycopg is not None,
             "databases": {
                 "primary": self._unconfigured_db("primary"),
@@ -497,8 +558,28 @@ class LiveMonitorCollector:
         now_mono = time.monotonic()
 
         try:
-            with psycopg.connect(dsn, row_factory=dict_row, autocommit=True) as conn:
+            # Batch all read-only queries into a single read-only transaction (no autocommit TPS inflation)
+            with psycopg.connect(dsn, row_factory=dict_row, autocommit=False) as conn:
                 with conn.cursor() as cur:
+                    # Post-connect guard: verify read-only session & non-superuser role
+                    cur.execute(
+                        """
+                        SELECT
+                            current_setting('transaction_read_only') = 'on' AS ro,
+                            NOT r.rolsuper AS nosu
+                        FROM pg_roles r
+                        WHERE r.rolname = current_user
+                        """
+                    )
+                    guard = cur.fetchone() or {}
+                    if not (guard.get("ro") and guard.get("nosu")):
+                        out["status"] = "unsafe_config"
+                        out["error"] = (
+                            "Refusing connection: session must have transaction_read_only=on "
+                            "and a non-superuser role (use jc_monitor, not postgres)."
+                        )
+                        return out
+
                     cur.execute(
                         """
                         SELECT
@@ -544,10 +625,12 @@ class LiveMonitorCollector:
                     total_xacts = int(db_stat.get("total_xacts") or 0)
                     prev_x = self._prev_xacts.get(role)
                     if prev_x is not None:
-                        out["tps"] = compute_tps(prev_x[0], total_xacts, now_mono - prev_x[1])
+                        # Subtract 1 for the previous monitor read-only poll transaction
+                        adjusted_xacts = max(prev_x[0], total_xacts - 1)
+                        out["tps"] = compute_tps(prev_x[0], adjusted_xacts, now_mono - prev_x[1])
                     self._prev_xacts[role] = (total_xacts, now_mono)
 
-                    # Active/waiting row locks (FOR UPDATE contention visibility)
+                    # Active/waiting client queries & row locks (mask string literals for privacy)
                     cur.execute(
                         """
                         SELECT
@@ -557,9 +640,10 @@ class LiveMonitorCollector:
                             wait_event_type,
                             wait_event,
                             ROUND(EXTRACT(EPOCH FROM (now() - query_start))::numeric * 1000, 1) AS duration_ms,
-                            LEFT(query, 100) AS query_snippet
+                            LEFT(regexp_replace(query, '''[^'']*''', '''?''', 'g'), 100) AS query_snippet
                         FROM pg_stat_activity
                         WHERE datname = current_database()
+                          AND backend_type = 'client backend'
                           AND pid <> pg_backend_pid()
                           AND (wait_event_type = 'Lock' OR state = 'active')
                         ORDER BY (wait_event_type = 'Lock') DESC, query_start ASC
@@ -634,7 +718,9 @@ class LiveMonitorCollector:
                                 "client_addr": r["client_addr"],
                                 "state": r["state"],
                                 "replay_lsn": r["replay_lsn"],
-                                "replay_lag_bytes": int(r["replay_lag_bytes"] or 0),
+                                "replay_lag_bytes": int(r["replay_lag_bytes"])
+                                if r["replay_lag_bytes"] is not None
+                                else None,
                                 "replay_lag_ms": round(float(r["replay_lag_ms"]), 2)
                                 if r["replay_lag_ms"] is not None
                                 else None,
@@ -648,8 +734,13 @@ class LiveMonitorCollector:
                                 slot_name,
                                 slot_type,
                                 active,
+                                restart_lsn::text AS restart_lsn,
                                 confirmed_flush_lsn::text AS confirmed_flush_lsn,
-                                pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn)::bigint AS retained_wal_bytes
+                                pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)::bigint AS retained_wal_bytes,
+                                wal_status,
+                                safe_wal_size,
+                                inactive_since::text AS inactive_since,
+                                invalidation_reason
                             FROM pg_replication_slots
                             ORDER BY slot_name
                             """
@@ -659,14 +750,24 @@ class LiveMonitorCollector:
                                 "slot_name": r["slot_name"],
                                 "slot_type": r["slot_type"],
                                 "active": bool(r["active"]),
+                                "restart_lsn": r["restart_lsn"],
                                 "confirmed_flush_lsn": r["confirmed_flush_lsn"],
-                                "retained_wal_bytes": int(r["retained_wal_bytes"] or 0),
+                                "retained_wal_bytes": int(r["retained_wal_bytes"])
+                                if r["retained_wal_bytes"] is not None
+                                else None,
+                                "wal_status": r["wal_status"],
+                                "safe_wal_size": int(r["safe_wal_size"])
+                                if r["safe_wal_size"] is not None
+                                else None,
+                                "inactive_since": r["inactive_since"],
+                                "invalidation_reason": r["invalidation_reason"],
                             }
                             for r in cur.fetchall()
                         ]
 
-                        # Optional pg_stat_statements (graceful if not installed yet)
+                        # Optional pg_stat_statements (SAVEPOINT keeps transaction clean if missing)
                         try:
+                            cur.execute("SAVEPOINT opt_pgss")
                             cur.execute(
                                 """
                                 SELECT
@@ -677,7 +778,7 @@ class LiveMonitorCollector:
                                     rows,
                                     shared_blks_hit,
                                     shared_blks_read,
-                                    LEFT(regexp_replace(query, '\\s+', ' ', 'g'), 95) AS query_snippet
+                                    LEFT(regexp_replace(regexp_replace(query, '''[^'']*''', '''?''', 'g'), '\\s+', ' ', 'g'), 95) AS query_snippet
                                 FROM pg_stat_statements
                                 WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                                   AND calls > 0
@@ -700,13 +801,15 @@ class LiveMonitorCollector:
                                 }
                                 for r in cur.fetchall()
                             ]
+                            cur.execute("RELEASE SAVEPOINT opt_pgss")
                             out["pg_stat_statements_status"] = "enabled"
                         except Exception:
-                            conn.rollback()
+                            cur.execute("ROLLBACK TO SAVEPOINT opt_pgss")
                             out["pg_stat_statements_status"] = "not_enabled"
                     else:
                         # Replica subscriber status
                         try:
+                            cur.execute("SAVEPOINT opt_sub")
                             cur.execute(
                                 """
                                 SELECT
@@ -721,9 +824,11 @@ class LiveMonitorCollector:
                                 """
                             )
                             out["subscriptions"] = [dict(r) for r in cur.fetchall()]
+                            cur.execute("RELEASE SAVEPOINT opt_sub")
                         except Exception:
-                            conn.rollback()
+                            cur.execute("ROLLBACK TO SAVEPOINT opt_sub")
                             out["subscriptions"] = []
+                conn.rollback()
         except Exception as exc:
             out["status"] = "offline"
             out["error"] = str(exc)
@@ -733,7 +838,10 @@ class LiveMonitorCollector:
     def _poll_haproxy(self) -> dict[str, Any]:
         if not self.config.haproxy_stats_url:
             return {"status": "not_configured", "write": {}, "read": {"servers": []}}
-        text, err = _fetch_url_text(self.config.haproxy_stats_url, timeout=2.0)
+        auth = None
+        if self.config.haproxy_stats_user or self.config.haproxy_stats_password:
+            auth = (self.config.haproxy_stats_user, self.config.haproxy_stats_password)
+        text, err = _fetch_url_text(self.config.haproxy_stats_url, timeout=2.0, basic_auth=auth)
         if err or text is None:
             return {
                 "status": "offline",
@@ -760,12 +868,20 @@ class LiveMonitorCollector:
             }
         try:
             payload = json.loads(text)
-            items = payload if isinstance(payload, list) else payload.get("events", [])
-            latencies = [
-                float(x["db_ms"])
-                for x in items
-                if isinstance(x, dict) and x.get("db_ms") is not None
-            ]
+            if isinstance(payload, list):
+                raw_items = payload
+            elif isinstance(payload, dict) and isinstance(payload.get("events", []), list):
+                raw_items = payload.get("events", [])
+            else:
+                raise TypeError(f"Expected JSON list or object with events list, got {type(payload).__name__}")
+            items = [x for x in raw_items if isinstance(x, dict)]
+            latencies = []
+            for x in items:
+                if x.get("db_ms") is not None:
+                    try:
+                        latencies.append(float(x["db_ms"]))
+                    except (TypeError, ValueError):
+                        pass
             return {
                 "status": "online",
                 "recent": items[-30:],
@@ -779,26 +895,31 @@ class LiveMonitorCollector:
                 "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
             }
 
-    def _poll_hosts(self) -> dict[str, Any]:
-        hosts: dict[str, Any] = {}
-        for node_name, url in self.config.node_agent_urls.items():
-            text, err = _fetch_url_text(url, timeout=1.5)
-            if err or text is None:
-                hosts[node_name] = {"node": node_name, "status": "offline", "error": err}
-                continue
-            try:
-                data = json.loads(text)
-                data["status"] = "online"
-                hosts[node_name] = data
-            except ValueError as exc:
-                hosts[node_name] = {"node": node_name, "status": "error", "error": str(exc)}
+    def _poll_single_host(self, node_name: str, url: str) -> dict[str, Any]:
+        text, err = _fetch_url_text(url, timeout=1.5)
+        if err or text is None:
+            return {"node": node_name, "status": "offline", "error": err}
+        try:
+            data = json.loads(text)
+            if not isinstance(data, dict):
+                return {
+                    "node": node_name,
+                    "status": "error",
+                    "error": f"Expected JSON object, got {type(data).__name__}",
+                }
+            data["status"] = "online"
+            return data
+        except (ValueError, TypeError) as exc:
+            return {"node": node_name, "status": "error", "error": str(exc)}
 
+    def _finalize_hosts(self, hosts: dict[str, Any]) -> dict[str, Any]:
         # Always include real local psutil telemetry for Windows 2 (JC) if available
         if "monitor" not in hosts and self._local_sampler is not None:
             try:
                 local_data = self._local_sampler.sample()
-                local_data["status"] = "online"
-                hosts["monitor"] = local_data
+                if isinstance(local_data, dict):
+                    local_data["status"] = "online"
+                    hosts["monitor"] = local_data
             except Exception as exc:
                 hosts["monitor"] = {"node": "monitor", "status": "error", "error": str(exc)}
 
@@ -806,15 +927,78 @@ class LiveMonitorCollector:
             hosts.setdefault(expected, {"node": expected, "status": "not_configured"})
         return hosts
 
-    def poll_once(self) -> dict[str, Any]:
-        databases = {
-            "primary": self._poll_postgres_node("primary", self.config.primary_dsn),
-            "replica_a": self._poll_postgres_node("replica_a", self.config.replica_a_dsn),
-            "replica_b": self._poll_postgres_node("replica_b", self.config.replica_b_dsn),
+    def _apply_haproxy_read_deltas(self, haproxy: dict[str, Any]) -> None:
+        """Compute per-poll & short-window delta read shares so failover shows 100% on healthy replica."""
+        if haproxy.get("status") != "online":
+            return
+        servers = (haproxy.get("read") or {}).get("servers") or []
+        prev_servers = (
+            ((self._prev_snapshot or {}).get("haproxy") or {}).get("read") or {}
+        ).get("servers") or []
+        prev_by_name = {
+            str(s.get("name")): int(s.get("total_conn") or 0)
+            for s in prev_servers
+            if isinstance(s, dict)
         }
-        haproxy = self._poll_haproxy()
-        telemetry = self._poll_telemetry()
-        hosts = self._poll_hosts()
+
+        poll_deltas: dict[str, int] = {}
+        for s in servers:
+            name = str(s.get("name"))
+            curr_tot = int(s.get("total_conn") or 0)
+            prev_tot = prev_by_name.get(name, curr_tot)
+            delta = max(0, curr_tot - prev_tot)
+            s["delta_conn"] = delta
+            poll_deltas[name] = delta
+
+        now_mono = time.monotonic()
+        poll_tot = sum(poll_deltas.values())
+        self._haproxy_read_window.append((now_mono, poll_deltas))
+
+        # Prune entries older than 15 seconds for idle smoothing
+        cutoff = now_mono - 15.0
+        while self._haproxy_read_window and self._haproxy_read_window[0][0] < cutoff:
+            self._haproxy_read_window.popleft()
+
+        if poll_tot > 0:
+            # Active traffic right now -> reflect live routing immediately (e.g. 100% Replica A on failover)
+            for s in servers:
+                s["window_share_pct"] = round(100.0 * s["delta_conn"] / poll_tot, 1)
+            haproxy["read"]["window_total_delta_conn"] = poll_tot
+        else:
+            # Brief pause between bursts -> aggregate last 15s window; None if 0 new reads
+            agg: dict[str, int] = {}
+            for _, dmap in self._haproxy_read_window:
+                for k, v in dmap.items():
+                    agg[k] = agg.get(k, 0) + v
+            win_tot = sum(agg.values())
+            haproxy["read"]["window_total_delta_conn"] = win_tot
+            for s in servers:
+                name = str(s.get("name"))
+                s["window_share_pct"] = (
+                    round(100.0 * agg.get(name, 0) / win_tot, 1) if win_tot > 0 else None
+                )
+
+    def poll_once(self) -> dict[str, Any]:
+        # Poll all DBs, HAProxy, FastAPI telemetry, and host agents in parallel
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            f_pri = pool.submit(self._poll_postgres_node, "primary", self.config.primary_dsn)
+            f_repa = pool.submit(self._poll_postgres_node, "replica_a", self.config.replica_a_dsn)
+            f_repb = pool.submit(self._poll_postgres_node, "replica_b", self.config.replica_b_dsn)
+            f_ha = pool.submit(self._poll_haproxy)
+            f_tel = pool.submit(self._poll_telemetry)
+            f_hosts = {
+                name: pool.submit(self._poll_single_host, name, url)
+                for name, url in self.config.node_agent_urls.items()
+            }
+
+            databases = {
+                "primary": f_pri.result(),
+                "replica_a": f_repa.result(),
+                "replica_b": f_repb.result(),
+            }
+            haproxy = f_ha.result()
+            telemetry = f_tel.result()
+            hosts = self._finalize_hosts({name: fut.result() for name, fut in f_hosts.items()})
 
         online_replicas = sum(
             1 for r in ("replica_a", "replica_b") if databases[r]["status"] == "online"
@@ -830,6 +1014,7 @@ class LiveMonitorCollector:
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "topology_mode": topology_mode,
             "poll_interval_seconds": self.config.poll_interval_seconds,
+            "collector_error": None,
             "psycopg_installed": psycopg is not None,
             "databases": databases,
             "haproxy": haproxy,
@@ -838,6 +1023,7 @@ class LiveMonitorCollector:
         }
 
         with self._lock:
+            self._apply_haproxy_read_deltas(haproxy)
             self._seq += 1
             snapshot["snapshot_seq"] = self._seq
             raw_wire_events = compute_wire_events(
@@ -855,6 +1041,8 @@ class LiveMonitorCollector:
 
             # Keep seen_telemetry_set bounded
             for ev in telemetry.get("recent") or []:
+                if not isinstance(ev, dict):
+                    continue
                 ev_id = str(ev.get("id") or "")
                 if ev_id:
                     self._seen_telemetry_ids.append(ev_id)
@@ -868,7 +1056,7 @@ class LiveMonitorCollector:
                 None,
             )
             retained_wal = sum(
-                s.get("retained_wal_bytes", 0) for s in primary.get("replication_slots", [])
+                int(s.get("retained_wal_bytes") or 0) for s in primary.get("replication_slots", [])
             )
             hosts_cpu = {
                 name: info.get("cpu_pct")
@@ -955,7 +1143,11 @@ class LiveMonitorCollector:
 
         def _loop() -> None:
             while not self._stop_event.is_set():
-                self.poll_once()
+                try:
+                    self.poll_once()
+                except Exception as exc:  # pragma: no cover - verified via fault-injection test
+                    with self._lock:
+                        self._latest = {**self._latest, "collector_error": repr(exc)}
                 self._stop_event.wait(self.config.poll_interval_seconds)
 
         self._thread = threading.Thread(target=_loop, name="monitor-collector", daemon=True)

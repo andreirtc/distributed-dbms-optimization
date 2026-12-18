@@ -38,25 +38,40 @@
     return `${n} B`;
   }
 
+  function isDownStatus(st) {
+    const s = String(st || "").trim().toUpperCase();
+    return (
+      s === "OFFLINE" ||
+      s === "ERROR" ||
+      s === "UNSAFE_CONFIG" ||
+      s.startsWith("DOWN") ||
+      s.startsWith("MAINT") ||
+      s.startsWith("DRAIN") ||
+      s.startsWith("NOLB")
+    );
+  }
+
   function humanStatus(st) {
-    const s = String(st || "").toLowerCase();
-    if (!s || s === "not_configured") return "Not connected";
-    if (s === "online" || s === "up") return "UP";
-    if (s === "offline" || s === "down") return "DOWN";
-    return s.replaceAll("_", " ");
+    const s = String(st || "").trim();
+    const low = s.toLowerCase();
+    if (!low || low === "not_configured") return "Not connected";
+    if (low === "online" || low === "up") return "UP";
+    if (low === "offline" || low === "down") return "DOWN";
+    if (isDownStatus(s)) return s.toUpperCase();
+    return low.replaceAll("_", " ");
   }
 
   function statusBadgeClass(st) {
     const s = String(st || "").toLowerCase();
     if (s === "online" || s === "up" || s === "open" || s === "streaming") return "badge-up";
-    if (s === "offline" || s === "down" || s === "error") return "badge-down";
+    if (isDownStatus(st)) return "badge-down";
     return "badge-muted";
   }
 
   function dotColor(st) {
     const s = String(st || "").toLowerCase();
     if (s === "online" || s === "up" || s === "open") return "#137347";
-    if (s === "offline" || s === "down" || s === "error") return "#c0281c";
+    if (isDownStatus(st)) return "#c0281c";
     return "#94a3b8";
   }
 
@@ -226,8 +241,21 @@
   }
 
   function renderSnapshot(snap) {
-    const dt = snap.timestamp_utc ? new Date(snap.timestamp_utc) : new Date();
+    const snapTsMs = snap.timestamp_utc ? Date.parse(snap.timestamp_utc) : Number.NaN;
+    const ageMs = Number.isNaN(snapTsMs) ? 0 : Date.now() - snapTsMs;
+    const isStale = ageMs > 3 * POLL_MS || Boolean(snap.collector_error);
+    const dt = Number.isNaN(snapTsMs) ? new Date() : new Date(snapTsMs);
     $("utc-clock").textContent = dt.toLocaleTimeString();
+
+    const livePill = $("top-live-pill");
+    const liveView = $("view-live");
+    if (isStale) {
+      livePill.className = "top-pill err";
+      liveView.classList.add("is-stale");
+    } else {
+      livePill.className = "top-pill live";
+      liveView.classList.remove("is-stale");
+    }
 
     const dbs = snap.databases || {};
     const primary = dbs.primary || {};
@@ -255,14 +283,27 @@
           : "Single Primary connected (Gate 3 mode — ready for Gate 4 replicas)";
       $("mode-summary").textContent = `Connected read-only to Primary (${addr}) · ${repInfo}`;
     } else {
-      $("mode-summary").textContent = `Primary status: ${primary.status || "not configured"}${primary.error ? " — " + primary.error : ""}`;
+      $("mode-summary").textContent = `Primary status: ${humanStatus(primary.status)}${primary.error ? " — " + primary.error : ""}`;
     }
 
-    // Banner for errors or driver_missing
+    // Banner for stale snapshots, collector errors, unsafe_config, or offline primary
     const banner = $("setup-banner");
-    if (primary.status === "offline" || primary.status === "driver_missing") {
+    const alerts = [];
+    if (snap.collector_error) {
+      alerts.push(`<strong>Collector error:</strong> ${esc(snap.collector_error)}`);
+    }
+    if (ageMs > 3 * POLL_MS) {
+      alerts.push(`<strong>STALE DATA:</strong> Last snapshot was ${(ageMs / 1000).toFixed(1)}s ago (> 3x poll interval).`);
+    }
+    if (primary.status === "offline" || primary.status === "driver_missing" || primary.status === "unsafe_config") {
+      alerts.push(`<strong>Primary PostgreSQL (${esc(primary.status)}):</strong> ${esc(primary.error || "Unable to connect")}`);
+    }
+    if (ha.status === "error") {
+      alerts.push(`<strong>HAProxy stats error:</strong> ${esc(ha.error || "Invalid ;csv response")}`);
+    }
+    if (alerts.length > 0) {
       banner.classList.remove("is-hidden");
-      banner.innerHTML = `<strong>Primary PostgreSQL (${esc(primary.status)}):</strong> ${esc(primary.error || "Unable to connect")}`;
+      banner.innerHTML = alerts.join(" &nbsp;|&nbsp; ");
     } else {
       banner.classList.add("is-hidden");
     }
@@ -377,15 +418,17 @@
     }
 
     function updateReplicaSvg(key, db, ledId, rectId, statId, subId, walWireId, readWireId, hostLabel) {
-      const down = db.status === "offline" || (readMap[key]?.status || "").toUpperCase() === "DOWN";
+      const haSrv = readMap[key];
+      const down = db.status === "offline" || db.status === "unsafe_config" || Boolean(haSrv?.is_down) || isDownStatus(haSrv?.status);
       $(ledId).setAttribute("fill", dotColor(down ? "offline" : db.status));
       $(rectId).setAttribute("stroke", down ? "#c0281c" : "#2349bf");
       $(rectId).setAttribute("stroke-dasharray", down ? "5 4" : "");
       $(readWireId).setAttribute("opacity", down ? "0.25" : "1");
       $(walWireId).setAttribute("opacity", down ? "0.25" : "1");
-      const share = readMap[key] ? ` · ${readMap[key].share_pct}% reads` : "";
+      const winPct = haSrv?.window_share_pct;
+      const share = winPct !== null && winPct !== undefined ? ` · ${winPct}% new reads` : "";
       if (down) {
-        $(statId).textContent = `${hostLabel} · OFFLINE (STOPPED)`;
+        $(statId).textContent = `${hostLabel} · ${haSrv?.status ? humanStatus(haSrv.status) : "OFFLINE (STOPPED)"}`;
       } else if (db.status === "online") {
         $(statId).textContent = `${hostLabel} · ${db.active_connections}/${db.max_connections ?? "?"} conns${share}`;
       } else {
@@ -424,9 +467,15 @@
       b.textContent = humanStatus(st).toUpperCase();
       b.className = `badge ${statusBadgeClass(st)}`;
       if (haSrv) {
-        $(connId).textContent = isWrite
-          ? `${fmtNum(haSrv.current_conn)} cur / ${fmtNum(haSrv.total_conn)} tot`
-          : `${fmtNum(haSrv.total_conn)} tot (${haSrv.share_pct}%)`;
+        if (isWrite) {
+          $(connId).textContent = `${fmtNum(haSrv.current_conn)} cur / ${fmtNum(haSrv.total_conn)} tot`;
+        } else {
+          const pctTxt =
+            haSrv.window_share_pct !== null && haSrv.window_share_pct !== undefined
+              ? `${haSrv.window_share_pct}% new`
+              : "no new reads";
+          $(connId).textContent = `+${fmtNum(haSrv.delta_conn)} new (${pctTxt}) · ${fmtNum(haSrv.total_conn)} tot`;
+        }
       } else if (db.status === "online") {
         $(connId).textContent = `${db.active_connections}/${db.max_connections ?? "?"} conns · ${fmtNum(db.tps, 1)} tps`;
       } else {
@@ -438,15 +487,25 @@
     setNodeRow("badge-repb", "t-repb-conn", repB, readMap.replica_b || null, false);
 
     if (ha.status === "online" && (ha.read?.servers || []).length > 0) {
-      const sA = readMap.replica_a?.share_pct ?? 0;
-      const sB = readMap.replica_b?.share_pct ?? 0;
-      $("split-a").style.width = `${sA}%`;
-      $("split-b").style.width = `${sB}%`;
-      $("split-label").textContent = `Rep A ${sA}% · Rep B ${sB}%`;
+      const sA = readMap.replica_a?.window_share_pct;
+      const sB = readMap.replica_b?.window_share_pct;
+      if (sA === null || sA === undefined) {
+        $("split-a").style.width = "0%";
+        $("split-b").style.width = "0%";
+        $("split-label").textContent = "No new reads in window";
+      } else {
+        const bVal = sB !== null && sB !== undefined ? sB : 0;
+        $("split-a").style.width = `${sA}%`;
+        $("split-b").style.width = `${bVal}%`;
+        $("split-label").textContent = `Rep A ${sA}% · Rep B ${bVal}% (${fmtNum(ha.read?.window_total_delta_conn)} new)`;
+      }
     } else {
       $("split-a").style.width = "0%";
       $("split-b").style.width = "0%";
-      $("split-label").textContent = "Not connected (waiting for Diane HAProxy :5434)";
+      $("split-label").textContent =
+        ha.status === "error"
+          ? "Invalid HAProxy ;csv response"
+          : "Not connected (waiting for Diane HAProxy :5434)";
     }
 
     $("pub-lsn").textContent = `WAL LSN: ${primary.current_wal_lsn || "--"}`;
@@ -455,25 +514,29 @@
     const repRows = [];
     for (const r of streams) {
       const sl = slotByName[r.application_name];
+      const hasLag = r.replay_lag_bytes !== null && r.replay_lag_bytes !== undefined;
+      const lagCls = !hasLag ? "" : Number(r.replay_lag_bytes) > 0 ? "c-gold" : "c-ok";
+      const walStatusTag = sl?.wal_status ? ` (${sl.wal_status})` : "";
       repRows.push(
         `<tr>
           <td>${esc(r.application_name)}</td>
           <td class="c-ok">${esc(r.state)}</td>
           <td>${esc(r.replay_lsn || "--")}</td>
-          <td class="c-ok">${fmtBytes(r.replay_lag_bytes)}</td>
-          <td class="c-gold">${sl ? fmtBytes(sl.retained_wal_bytes) : "--"}</td>
+          <td class="${lagCls}">${hasLag ? fmtBytes(r.replay_lag_bytes) : "--"}</td>
+          <td class="c-gold">${sl ? fmtBytes(sl.retained_wal_bytes) + esc(walStatusTag) : "--"}</td>
         </tr>`
       );
     }
     for (const sl of slots) {
       if (streams.some((r) => r.application_name === sl.slot_name)) continue;
+      const walStatusTag = sl.wal_status ? ` (${sl.wal_status})` : "";
       repRows.push(
         `<tr>
           <td>${esc(sl.slot_name)}</td>
           <td class="${sl.active ? "c-ok" : "c-write"}">${sl.active ? "active" : "offline"}</td>
-          <td>${esc(sl.confirmed_flush_lsn || "--")}</td>
+          <td>${esc(sl.confirmed_flush_lsn || sl.restart_lsn || "--")}</td>
           <td class="${sl.active ? "c-ok" : "c-write"}">${fmtBytes(sl.retained_wal_bytes)}</td>
-          <td class="c-gold">${fmtBytes(sl.retained_wal_bytes)}</td>
+          <td class="c-gold">${fmtBytes(sl.retained_wal_bytes)}${esc(walStatusTag)}</td>
         </tr>`
       );
     }
@@ -600,6 +663,7 @@
     } catch (err) {
       $("mode-summary").textContent = `Monitor server unreachable: ${err.message}`;
       $("top-live-pill").className = "top-pill err";
+      $("view-live").classList.add("is-stale");
     }
   }
 
@@ -613,6 +677,14 @@
 
       if (payload.comparison && (payload.comparison.comparisons || []).length > 0) {
         const cmp = payload.comparison;
+        const warnings = cmp.warnings || [];
+        const isInvalid = warnings.length > 0;
+        const warnHtml = isInvalid
+          ? `<div class="invalid-pair-box">
+              <strong>INVALID PAIR (${warnings.length} validation warning${warnings.length === 1 ? "" : "s"}) — speedup hidden until fixed:</strong>
+              <ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
+            </div>`
+          : "";
         const rowsHtml = cmp.comparisons
           .map(
             (r) => `<tr>
@@ -621,7 +693,7 @@
               <td class="mono c-ok">${esc(r.plan_after)}</td>
               <td class="mono">${r.client_rtt_warm_median_before_ms} ms</td>
               <td class="mono c-ok">${r.client_rtt_warm_median_after_ms} ms</td>
-              <td class="mono c-blue"><strong>${r.speedup_x !== null ? r.speedup_x + "x" : "--"}</strong></td>
+              <td class="mono ${isInvalid ? "c-write" : "c-blue"}"><strong>${isInvalid ? "INVALID" : r.speedup_x !== null ? r.speedup_x + "x" : "--"}</strong></td>
             </tr>`
           )
           .join("");
@@ -629,8 +701,9 @@
         cmpBox.innerHTML = `<div class="sub-section" style="margin-bottom:10px;">
           <div class="sub-title">
             <span>Automatic Before vs. After Comparison (${esc(cmp.baseline_revision)} -> ${esc(cmp.optimized_revision)})</span>
-            <span class="mono">${(cmp.warnings || []).length} warnings</span>
+            <span class="badge ${isInvalid ? "badge-down" : "badge-up"}">${isInvalid ? "INVALID PAIR" : "0 WARNINGS"}</span>
           </div>
+          ${warnHtml}
           <table class="ops-table">
             <thead><tr><th>Scenario</th><th>Plan Before</th><th>Plan After</th><th>Warm Median Before</th><th>Warm Median After</th><th>Speedup</th></tr></thead>
             <tbody>${rowsHtml}</tbody>

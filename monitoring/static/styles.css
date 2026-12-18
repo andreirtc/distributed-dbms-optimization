@@ -45,6 +45,18 @@ code, .mono {
 }
 
 .is-hidden { display: none !important; }
+.is-stale { opacity: 0.52; filter: grayscale(0.55); transition: opacity 0.25s ease, filter 0.25s ease; }
+.invalid-pair-box {
+  background: var(--write-tint);
+  border: 1px solid #f0b6b2;
+  border-left: 4px solid var(--write);
+  border-radius: 5px;
+  padding: 10px 12px;
+  color: var(--write);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.invalid-pair-box ul { margin: 6px 0 0 18px; padding: 0; }
 
 /* TOP COMMAND BAR (Blueprint navy + gold accent rule) */
 .topbar {

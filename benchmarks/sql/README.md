@@ -49,7 +49,7 @@ A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql
 ### Required Gate 3 Database Load Order (Windows 3 — Michell)
 Load `sample_pickup_seed.sql` **before** running `generate_synthetic_orders.py` so demo customer `11111111-1111-4111-8111-000000000001` receives real orders for Scenarios 1a and 1b (otherwise Scenario 1 probes 0 rows!):
 ```powershell
-alembic -c schema\alembic.ini upgrade head
+alembic -c schema\alembic.ini upgrade 20261207_0001   # unindexed Act 2 baseline (apply head for Act 3)
 psql -U postgres -d coffee_db -v ON_ERROR_STOP=1 -f schema\fixtures\sample_pickup_seed.sql
 py -3 scripts\data\seed_catalog.py --catalog 120
 py -3 scripts\data\generate_synthetic_orders.py --stage 100k   # up to 500k / 1m

@@ -6,7 +6,7 @@
 --           branch_stock, pickup_orders, order_items
 --
 -- Required Load Order (so Scenario 1a & 1b return real orders for demo user Ana):
---   1. alembic -c schema/alembic.ini upgrade head
+--   1. alembic -c schema/alembic.ini upgrade 20261207_0001   (unindexed Act 2 baseline; apply head for Act 3)
 --   2. psql -U postgres -d coffee_db -f schema/fixtures/sample_pickup_seed.sql
 --   3. python scripts/data/seed_catalog.py --catalog 120
 --   4. python scripts/data/generate_synthetic_orders.py --stage 100k   (up to 500k/1m)

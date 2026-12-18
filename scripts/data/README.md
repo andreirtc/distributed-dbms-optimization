@@ -43,7 +43,7 @@ python3 scripts/data/generate_synthetic_orders.py --stage tiny --dry-run
 
 ## 2. Run Staged Bulk Load on Windows 3 (Michell — PostgreSQL 18)
 
-Prerequisite: `coffee_db` already has `alembic upgrade head` applied, using `schema/.venv` (which includes `psycopg`).
+Prerequisite: `coffee_db` already has `alembic -c schema/alembic.ini upgrade 20261207_0001` applied (keep unindexed for Act 2 baseline; apply `upgrade head` in Act 3/Gate 4), using `schema/.venv` (which includes `psycopg`).
 
 ```powershell
 # Use your local PostgreSQL connection details (never commit real passwords)

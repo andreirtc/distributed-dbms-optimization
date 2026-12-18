@@ -10,8 +10,9 @@ and review feedback from Rei (PR #11/#14) and Codex (P2 ASAP single-clock note):
     `order_items.selected_options`) rather than 5 over-normalized option/category tables
   - Explicit constraint naming conventions, explicit PKs on every table, zero sequences
 
-Secondary composite indexes for SQL benchmarking are intentionally deferred to Gate 3
-(coordinated with JC — Issue #1 / PR #14) so unindexed baseline plans can be measured honestly.
+Gate 3 composite B-Tree indexes are declared here and versioned in Alembic
+Migration `20261218_0002` (keep `coffee_db` at `20261207_0001` for unindexed
+Act 2 baselines, then upgrade to `20261218_0002` for Act 3 & Gate 4).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     SmallInteger,
@@ -251,6 +253,22 @@ class PickupOrder(Base):
     items: Mapped[list[OrderItem]] = relationship(back_populates="order")
 
 
+# Gate 3 composite B-Tree indexes (versioned in Alembic Migration 20261218_0002;
+# declared here so `alembic check` / autogenerate stay in sync with PostgreSQL).
+Index(
+    "idx_pickup_orders_branch_created",
+    PickupOrder.branch_code,
+    PickupOrder.created_at.desc(),
+)
+Index(
+    "idx_pickup_orders_user_created_id",
+    PickupOrder.user_id,
+    PickupOrder.created_at.desc(),
+    PickupOrder.order_id.desc(),
+    postgresql_where=text("user_id IS NOT NULL"),
+)
+
+
 class OrderItem(Base):
     """Receipt line item with purchase-time product, price, and JSONB option snapshots."""
 
@@ -290,3 +308,9 @@ class OrderItem(Base):
     )
 
     order: Mapped[PickupOrder] = relationship(back_populates="items")
+
+
+Index(
+    "idx_order_items_product_slug",
+    OrderItem.product_slug,
+)

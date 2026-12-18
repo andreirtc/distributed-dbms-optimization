@@ -1496,36 +1496,137 @@
     color: var(--ink);
   }
 
-  .def-cols-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+  .code-box {
+    margin: 0;
+    padding: 16px 18px;
+    background-color: var(--code-bg);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    overflow-x: auto;
+    white-space: pre;
   }
 
-  .def-col-pill {
-    display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 1.4;
-    padding: 2px 7px;
-    border-radius: var(--radius-tag);
-    background-color: var(--code-bg);
-    border: 1px solid var(--rule);
+  .def-legend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .def-legend-grid li {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .def-legend-grid strong {
     color: var(--ink);
   }
 
-  .def-col-pill.is-key {
-    background-color: var(--accent-tint);
-    border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
+  .def-schema-table {
+    min-width: 760px;
   }
 
-  .def-col-pill.is-warn {
+  .def-col-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .def-col-list li {
+    color: var(--muted);
+  }
+
+  .def-col-list strong {
+    color: var(--ink);
+  }
+
+  .def-key-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: var(--radius-tag);
+    background-color: var(--accent-tint);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    margin-right: 4px;
+  }
+
+  .def-key-badge.is-warn {
     background-color: var(--focal-tint);
     border-color: var(--focal);
     color: var(--focal-ink);
+  }
+
+  .def-decode {
+    margin-top: 12px;
+    background-color: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .def-decode summary {
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .def-decode summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .def-decode summary::after {
+    content: "Show";
+    font-size: 12px;
     font-weight: 600;
+    color: var(--muted);
+  }
+
+  .def-decode[open] summary {
+    border-bottom: 1px solid var(--rule);
+    background-color: var(--surface-2);
+  }
+
+  .def-decode[open] summary::after {
+    content: "Hide";
+  }
+
+  .def-decode-list {
+    margin: 0;
+    padding: 12px 14px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .def-decode-list strong {
+    color: var(--ink);
   }
 
   .def-step-grid {
@@ -1655,7 +1756,8 @@
   }
 
   @media (max-width: 680px) {
-    .card-grid-2 {
+    .card-grid-2,
+    .def-legend-grid {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -1871,8 +1973,9 @@
           <span class="lesson-hero-icon" aria-hidden="true"><svg class="ic-lg"><use href="#ic-shield"/></svg></span>
           <h1>Defense Survival Kit (Tomorrow's Exam)</h1>
         </div>
-        <p class="lesson-takeaway">Pinned 1-click battle card for all 6 teammates: exact verified 7-table Option B schema, live professor <code>psql</code> challenges (<code>SELECT</code>, adding <strong>Ham Sandwich</strong> live, slow-to-fast index demo), and individual 1-on-1 Q&amp;A drill.</p>
+        <p class="lesson-takeaway">Plain-English battle card for all 6 teammates — start from zero jargon: the 3-Act story, every tool and database symbol decoded, all 7 verified tables, live <code>psql</code> commands with word-by-word breakdowns, and the 12-question 1-on-1 drill.</p>
         <div class="def-jump-row" role="navigation" aria-label="Jump to Defense Survival Kit section">
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-0">0. Start Here</button>
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-1">1. 7-Table Sheet</button>
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-2">2. Live SELECTs</button>
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-3">3. Add Ham Sandwich</button>
@@ -1883,20 +1986,176 @@
         </div>
       </div>
 
-      <!-- SECTION 1: COMPLETE 7-TABLE & COLUMN CHEAT SHEET -->
-      <section class="lesson-section" id="def-sec-1">
+      <!-- SECTION 0: START HERE — 3-ACT BIG PICTURE, 4-TOOL GLOSSARY & B-TREE DIAGRAM -->
+      <section class="lesson-section" id="def-sec-0">
         <div class="row-between">
-          <h2><svg class="ic" aria-hidden="true"><use href="#ic-table"/></svg>1. Complete 7-Table &amp; Column Cheat Sheet (Exact <code>schema/models.py</code>)</h2>
-          <span class="tag tag-gold">PostgreSQL 18 · Option B</span>
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>0. Start Here: The 3-Act Big Picture, 4-Tool Glossary &amp; How B-Tree Works</h2>
+          <span class="tag tag-gold">Zero-Jargon Primer</span>
         </div>
-        <p class="section-intro">Every single table, column type, PK/FK/<code>CHECK</code> rule, and Gate 4 replication scope — memorized in one glance.</p>
 
+        <div class="card card-gold" style="margin-bottom:14px;">
+          <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-shield"/></svg>How to Use This Page</h3>
+          <p><strong>Lessons <code>01</code>–<code>16</code></strong> in the left sidebar teach the full SQL and distributed DBMS course step by step (and track your <code>0 / 16</code> course progress). This pinned <strong><code>DEF</code> tab</strong> is your plain-English Defense Guide: every single tool, abbreviation, table column, and SQL word is translated into everyday language so anyone on the team can read and explain it cold.</p>
+        </div>
+
+        <div class="card-grid-3">
+          <div class="card card-accent">
+            <div class="card-head">
+              <span class="tag tag-accent">Act 1</span>
+              <span class="tag">Baseline</span>
+            </div>
+            <h3 class="card-title">Normal Tiny Database</h3>
+            <p style="margin-top:8px;">When the coffee shop starts with 3 branches, ~50 menu items, and a few test orders, the whole table fits on a few tiny disk pages. Even a brute-force search finishes in under 1 ms, hiding future bottlenecks.</p>
+          </div>
+
+          <div class="card card-focal">
+            <div class="card-head">
+              <span class="tag tag-focal">Act 2</span>
+              <span class="tag">Real Stress</span>
+            </div>
+            <h3 class="card-title">Flood ~3.05M Rows + Virtual Shoppers</h3>
+            <p style="margin-top:8px;">No fake <code>sleep()</code> delays! We flood PostgreSQL with <strong>~3.05 million real rows</strong> using <code>generate_synthetic_orders.py</code> + PostgreSQL <code>COPY</code>, then launch <strong>Locust</strong> virtual shoppers. Unindexed lookups crawl to hundreds of milliseconds.</p>
+          </div>
+
+          <div class="card card-ok">
+            <div class="card-head">
+              <span class="tag tag-ok">Act 3</span>
+              <span class="tag">Real Fixes</span>
+            </div>
+            <h3 class="card-title">B-Tree Index + WAL Replication &amp; HAProxy</h3>
+            <p style="margin-top:8px;">Adding our composite <strong>B-Tree index</strong> on <code>(branch_code, created_at DESC)</code> drops branch queries to single-digit ms. Turning on <strong>WAL Logical Replication</strong> + <strong>HAProxy</strong> splits read traffic 50/50 across Diane &amp; Rei while Michell handles writes.</p>
+          </div>
+        </div>
+
+        <div class="card card-accent" style="margin-top:14px;">
+          <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-terminal"/></svg>Why <code>generate_synthetic_orders.py</code> Is Python (<code>.py</code>) + Uses <code>COPY</code></h3>
+          <p><strong>Why Python (<code>.py</code>)?</strong> A fixed-seed Python script creates reproducible, realistic fake coffee orders with valid UUIDs, real foreign keys, exact centavo totals, and <code>is_synthetic = true</code> so synthetic load rows are never confused with real customers.</p>
+          <p><strong>Why PostgreSQL <code>COPY ... FROM STDIN</code> in 10,000-row batches?</strong> Sending 3 million separate <code>INSERT</code> commands over the network is painfully slow. <code>COPY</code> streams 10,000 rows per batch straight into PostgreSQL storage while keeping laptop RAM usage low.</p>
+          <p><strong>Why <code>--stage 1m</code> equals ~3.05M total rows:</strong> Running <code>--stage 1m</code> inserts <strong>50,000 <code>users</code> + 1,000,000 <code>pickup_orders</code> + ~2,000,000 <code>order_items</code></strong> (~2 items per order) = <strong>~3.05M rows total</strong>. Need even more proof? Pass <code>--orders 2000000</code> (or any custom count) to scale higher.</p>
+        </div>
+
+        <h3 style="margin:22px 0 10px; font-size:16px; color:var(--ink);">4-Tool Real-World Glossary (Who Runs What)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Table &amp; Gate 4 Scope</th>
-                <th>Verified Columns, Types &amp; Constraints</th>
+                <th>Tool &amp; Laptop</th>
+                <th>Plain-English Definition</th>
+                <th>Exact Job in Our Project</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>PostgreSQL (<code>pg</code>)</strong><br>
+                  <span class="tag tag-accent" style="margin-top:6px;">Michell · Diane · Rei</span>
+                </td>
+                <td>Our relational database server (RDBMS) — the engine that stores tables on disk, enforces <code>PK</code>/<code>FK</code>/<code>CHECK</code> rules, locks stock rows, and executes SQL.</td>
+                <td>Runs on 3 nodes: <strong>Michell</strong> = Primary (read+write), <strong>Diane</strong> = Replica A (read-only), <strong>Rei</strong> = Replica B (read-only). Built-in PostgreSQL system views start with <code>pg_</code> (like <code>pg_stat_user_tables</code>).</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>FastAPI</strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">Menard (Windows 1)</span>
+                </td>
+                <td>Our Python web framework and API guard sitting between the storefront website and PostgreSQL.</td>
+                <td>Serves the menu/checkout API, hashes passwords with Argon2id, runs ACID checkout transactions, and decides whether a query uses the Write Pool (<code>:5433</code>) or Read Pool (<code>:5434</code>).</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>HAProxy</strong><br>
+                  <span class="tag tag-gold" style="margin-top:6px;">Diane (MacBook M2)</span>
+                </td>
+                <td>A standalone Layer-4 TCP network load balancer — it routes raw network connections and does <strong>not</strong> read or parse SQL.</td>
+                <td>Listens on <strong><code>:5433</code> (Write)</strong> -&gt; forwards strictly to <strong>Michell's Primary</strong>, and <strong><code>:5434</code> (Read)</strong> -&gt; splits new read connections <strong>50/50 between Diane (Replica A) &amp; Rei (Replica B)</strong>.</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Locust</strong><br>
+                  <span class="tag tag-focal" style="margin-top:6px;">Ralph (Chromebook)</span>
+                </td>
+                <td>A Python HTTP load-testing tool that simulates crowds of real users hitting a website at the same time.</td>
+                <td>Spawns concurrent virtual coffee shoppers browsing the menu and placing orders so we can measure real before/after latency on JC's monitoring dashboard.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 style="margin:22px 0 10px; font-size:16px; color:var(--ink);">How a B-Tree Index Actually Works (Visual Comparison)</h3>
+        <div class="example-box">
+          <div class="example-head">
+            <span class="example-title"><span class="tag tag-accent">Visual Diagram</span>Full Table Scan (No Index) vs. Composite B-Tree Index on <code>(branch_code, created_at DESC)</code></span>
+          </div>
+          <div class="example-body">
+            <pre class="code-box">Query: Find the newest Sta. Mesa orders in the last 30 days (LIMIT 50)
+==============================================================================
+
+[1] WITHOUT INDEX — Heap Table Scan (Seq Scan)
+------------------------------------------------------------------------------
+pickup_orders Heap on Disk = 25,000 UNSORTED 8 KB pages (1,000,000 rows mixed)
+
+  [Page 1: qc, val, sta] -> [Page 2: val, sta, qc] -> ... -> [Page 25,000]
+   |_____________________________________________________________________|
+         Seq Scan must read ALL 25,000 pages (all 1,000,000 rows),
+         throw away ~667,000 other-branch rows, then sort what is left.
+
+  Pages read: ~25,000 pages  |  Speed: Hundreds of ms+ (SLOW)
+
+
+[2] WITH B-TREE INDEX on (branch_code, created_at DESC)
+------------------------------------------------------------------------------
+  Root Node (1 page)     : [ 'quezon-city' | 'sta-mesa' | 'valenzuela' ]
+                                                 |
+                                                 v
+  Branch Node (1 page)   : [ 'sta-mesa' 2026-11-30..11-01 | older dates ... ]
+                                      |
+                                      v
+  Leaf Node (1 page)     : [ Pre-sorted newest 'sta-mesa' entries + pointers ]
+                                      |
+                                      v  (10 exact table disk pointers)
+  Table Heap (~10 pages) : Jump straight to exact matching rows — NO sorting!
+
+  Pages read: ~13 pages (3 tree + ~10 heap)  |  Speed: Single-digit ms
+                                                (100x–1,000x FASTER!)</pre>
+            <p class="def-say"><strong>Everyday analogy:</strong> Reading an entire 1,000-page textbook from page 1 to page 1,000 (<code>Seq Scan</code>) vs. flipping to the alphabetical index at the back of the book to jump directly to exact page numbers (<code>B-Tree Index Scan</code>).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 1: OUR 7 TABLES IN PLAIN ENGLISH (EXACT schema/models.py) -->
+      <section class="lesson-section" id="def-sec-1">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-table"/></svg>1. Our 7 Tables in Plain English (Exact <code>schema/models.py</code>)</h2>
+          <span class="tag tag-gold">PostgreSQL 18 · Option B</span>
+        </div>
+        <p class="section-intro">Read the quick symbol legend first, then scan all 7 verified tables below. Every column name, type, and constraint matches <code>schema/models.py</code> 100%.</p>
+
+        <div class="card card-accent" style="margin-bottom:16px;">
+          <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-key"/></svg>Plain-English Symbol Legend (Read Before Scanning the Table)</h3>
+          <ul class="def-legend-grid">
+            <li><code>PK</code> — <strong>Primary Key:</strong> unique ID badge of every row (never blank, never duplicated).</li>
+            <li><code>FK</code> — <strong>Foreign Key:</strong> link to a parent table; PostgreSQL rejects values not in the parent.</li>
+            <li><code>UNIQUE</code> — <strong>No duplicates:</strong> two rows cannot hold the same value (e.g., two accounts sharing an <code>email</code>).</li>
+            <li><code>UUID</code> — <strong>36-character random ID:</strong> generated by the app so multi-node replication never collides on IDs.</li>
+            <li><code>TEXT</code> — <strong>Text string:</strong> variable-length words like names, emails, or branch codes.</li>
+            <li><code>SMALLINT / INT / BIGINT</code> — <strong>Whole numbers:</strong> prices are stored as exact integer <strong>centavos</strong> (₱115 = <code>11500</code>, ₱145 = <code>14500</code>) to avoid decimal rounding errors.</li>
+            <li><code>TIMESTAMPTZ</code> — <strong>Date + time + timezone:</strong> exact moment in time with timezone (e.g., <code>+08</code>).</li>
+            <li><code>JSONB</code> — <strong>Structured key-value options:</strong> flexible drink/pastry modifiers (size, milk, warmed) stored cleanly in one column.</li>
+            <li><code>product_slug</code> — <strong>Readable "slug" ID:</strong> lowercase hyphenated text ID like <code>'spanish'</code> or <code>'ham-sandwich'</code>.</li>
+            <li><code>ON DELETE CASCADE</code> vs. <code>ON DELETE RESTRICT</code> — <strong><code>CASCADE</code></strong> auto-deletes child rows when a parent is deleted (sessions only); <strong><code>RESTRICT</code></strong> blocks deleting a parent if past orders reference it.</li>
+            <li><code>coffee_pub</code> vs. <code>Primary-Only</code> — <strong><code>coffee_pub</code></strong> replicates live to Diane &amp; Rei; <strong><code>Primary-Only</code></strong> stays strictly on Michell's laptop.</li>
+            <li><code>BOOLEAN</code> &amp; <code>NULLABLE</code> — <strong><code>BOOLEAN</code></strong> is <code>true/false</code>; <strong><code>NULLABLE</code></strong> means allowed to be empty <code>NULL</code> (used for guest orders).</li>
+          </ul>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table def-schema-table">
+            <thead>
+              <tr>
+                <th>Table &amp; Replication</th>
+                <th>Plain-English Purpose</th>
+                <th>ID &amp; Link Columns (PK / FK)</th>
+                <th>Data &amp; Rule Columns</th>
               </tr>
             </thead>
             <tbody>
@@ -1905,30 +2164,40 @@
                   <strong><code>users</code></strong><br>
                   <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
                 </td>
+                <td>Registered customer accounts (demo accounts + 50k synthetic benchmark users).</td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">user_id (UUID PK)</span>
-                    <span class="def-col-pill">email (TEXT UNIQUE)</span>
-                    <span class="def-col-pill">password_hash (TEXT &gt;=20, Argon2id)</span>
-                    <span class="def-col-pill">full_name (TEXT)</span>
-                    <span class="def-col-pill">is_synthetic (BOOLEAN)</span>
-                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK</span><strong><code>user_id</code></strong> (<code>UUID</code>)</li>
+                  </ul>
+                </td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><strong><code>email</code></strong> (<code>TEXT UNIQUE</code>)</li>
+                    <li><strong><code>password_hash</code></strong> (<code>TEXT &gt;=20</code>, Argon2id)</li>
+                    <li><strong><code>full_name</code></strong> (<code>TEXT</code>)</li>
+                    <li><strong><code>is_synthetic</code></strong> (<code>BOOLEAN</code>)</li>
+                    <li><strong><code>created_at</code></strong> (<code>TIMESTAMPTZ</code>)</li>
+                  </ul>
                 </td>
               </tr>
               <tr>
                 <td>
                   <strong><code>user_sessions</code></strong><br>
-                  <span class="tag tag-focal" style="margin-top:6px;">Primary-Only (NOT replicated)</span>
+                  <span class="tag tag-focal" style="margin-top:6px;">Primary-Only</span>
+                </td>
+                <td>Active login cookies. Stays strictly on Michell's Primary for zero-lag login and instant logout.</td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK</span><strong><code>session_id</code></strong> (<code>UUID</code>)</li>
+                    <li><span class="def-key-badge is-warn">FK</span><strong><code>user_id</code></strong> (<code>UUID</code> -&gt; <code>users</code>, <code>ON DELETE CASCADE</code>)</li>
+                  </ul>
                 </td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">session_id (UUID PK)</span>
-                    <span class="def-col-pill is-warn">user_id (UUID FK -&gt; users ON DELETE CASCADE)</span>
-                    <span class="def-col-pill">token_hash (TEXT UNIQUE len=64)</span>
-                    <span class="def-col-pill">expires_at (TIMESTAMPTZ &gt; created_at)</span>
-                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><strong><code>token_hash</code></strong> (<code>TEXT UNIQUE len=64</code>)</li>
+                    <li><strong><code>expires_at</code></strong> (<code>TIMESTAMPTZ &gt; created_at</code>)</li>
+                    <li><strong><code>created_at</code></strong> (<code>TIMESTAMPTZ</code>)</li>
+                  </ul>
                 </td>
               </tr>
               <tr>
@@ -1936,13 +2205,17 @@
                   <strong><code>branches</code></strong><br>
                   <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
                 </td>
+                <td>Our 3 physical café branches. Exact codes: <code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code>.</td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">branch_code (TEXT PK)</span>
-                    <span class="def-col-pill">name (TEXT)</span>
-                    <span class="def-col-pill">position (SMALLINT UNIQUE &gt;= 0)</span>
-                  </div>
-                  <p class="def-say"><strong>Exact codes:</strong> <code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code></p>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK</span><strong><code>branch_code</code></strong> (<code>TEXT</code>)</li>
+                  </ul>
+                </td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><strong><code>name</code></strong> (<code>TEXT</code>)</li>
+                    <li><strong><code>position</code></strong> (<code>SMALLINT UNIQUE &gt;= 0</code>)</li>
+                  </ul>
                 </td>
               </tr>
               <tr>
@@ -1950,16 +2223,21 @@
                   <strong><code>products</code></strong><br>
                   <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
                 </td>
+                <td>Coffee and bakehouse menu items shown on the storefront catalog.</td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">product_slug (TEXT PK)</span>
-                    <span class="def-col-pill">category (TEXT)</span>
-                    <span class="def-col-pill">position (SMALLINT UNIQUE &gt;= 0)</span>
-                    <span class="def-col-pill">name (TEXT)</span>
-                    <span class="def-col-pill">price_cents (INT &gt; 0)</span>
-                    <span class="def-col-pill">options_json (JSONB object)</span>
-                    <span class="def-col-pill">presentation (JSONB object)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK</span><strong><code>product_slug</code></strong> (<code>TEXT</code>)</li>
+                  </ul>
+                </td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><strong><code>category</code></strong> (<code>TEXT</code>)</li>
+                    <li><strong><code>position</code></strong> (<code>SMALLINT UNIQUE &gt;= 0</code>)</li>
+                    <li><strong><code>name</code></strong> (<code>TEXT</code>)</li>
+                    <li><strong><code>price_cents</code></strong> (<code>INT &gt; 0</code>)</li>
+                    <li><strong><code>options_json</code></strong> (<code>JSONB</code> object)</li>
+                    <li><strong><code>presentation</code></strong> (<code>JSONB</code> object)</li>
+                  </ul>
                 </td>
               </tr>
               <tr>
@@ -1967,31 +2245,41 @@
                   <strong><code>branch_stock</code></strong><br>
                   <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
                 </td>
+                <td>Live inventory per branch and item. Locked with <code>FOR UPDATE</code> at checkout to stop overselling.</td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">branch_code (TEXT PK/FK -&gt; branches RESTRICT)</span>
-                    <span class="def-col-pill is-key">product_slug (TEXT PK/FK -&gt; products RESTRICT)</span>
-                    <span class="def-col-pill">quantity (INT &gt;= 0)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK/FK</span><strong><code>branch_code</code></strong> (<code>TEXT</code> -&gt; <code>branches</code>, <code>ON DELETE RESTRICT</code>)</li>
+                    <li><span class="def-key-badge">PK/FK</span><strong><code>product_slug</code></strong> (<code>TEXT</code> -&gt; <code>products</code>, <code>ON DELETE RESTRICT</code>)</li>
+                  </ul>
+                </td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><strong><code>quantity</code></strong> (<code>INT &gt;= 0</code>)</li>
+                  </ul>
                 </td>
               </tr>
               <tr class="row-changed">
                 <td>
                   <strong><code>pickup_orders</code></strong><br>
-                  <span class="tag tag-gold" style="margin-top:6px;">coffee_pub · 1M Benchmark</span>
+                  <span class="tag tag-gold" style="margin-top:6px;">coffee_pub · 1M Rows</span>
+                </td>
+                <td>One header row per completed checkout (account or zero-PII guest). Our 1,000,000-row benchmark table.</td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK</span><strong><code>order_id</code></strong> (<code>UUID</code>)</li>
+                    <li><span class="def-key-badge">FK</span><strong><code>user_id</code></strong> (<code>UUID NULLABLE</code> -&gt; <code>users</code>, <code>ON DELETE RESTRICT</code>; <code>NULL</code> = Guest)</li>
+                    <li><span class="def-key-badge">FK</span><strong><code>branch_code</code></strong> (<code>TEXT</code> -&gt; <code>branches</code>, <code>ON DELETE RESTRICT</code>)</li>
+                  </ul>
                 </td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">order_id (UUID PK)</span>
-                    <span class="def-col-pill">request_hash (TEXT len=64)</span>
-                    <span class="def-col-pill is-key">user_id (UUID NULLABLE FK -&gt; users RESTRICT; NULL=Guest)</span>
-                    <span class="def-col-pill">guest_receipt_token_hash (TEXT NULLABLE len=64)</span>
-                    <span class="def-col-pill is-key">branch_code (TEXT FK -&gt; branches RESTRICT)</span>
-                    <span class="def-col-pill">pickup_at (TIMESTAMPTZ &gt;= created_at)</span>
-                    <span class="def-col-pill">total_cents (BIGINT &gt;= 0)</span>
-                    <span class="def-col-pill">is_synthetic (BOOLEAN)</span>
-                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><strong><code>request_hash</code></strong> (<code>TEXT len=64</code>)</li>
+                    <li><strong><code>guest_receipt_token_hash</code></strong> (<code>TEXT NULLABLE len=64</code>)</li>
+                    <li><strong><code>pickup_at</code></strong> (<code>TIMESTAMPTZ &gt;= created_at</code>)</li>
+                    <li><strong><code>total_cents</code></strong> (<code>BIGINT &gt;= 0</code>)</li>
+                    <li><strong><code>is_synthetic</code></strong> (<code>BOOLEAN</code>)</li>
+                    <li><strong><code>created_at</code></strong> (<code>TIMESTAMPTZ</code>)</li>
+                  </ul>
                 </td>
               </tr>
               <tr>
@@ -1999,16 +2287,21 @@
                   <strong><code>order_items</code></strong><br>
                   <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
                 </td>
+                <td>Line items inside each order (~2M rows at <code>--stage 1m</code>), freezing the purchase-time name &amp; price.</td>
                 <td>
-                  <div class="def-cols-list">
-                    <span class="def-col-pill is-key">order_id (UUID PK/FK -&gt; pickup_orders RESTRICT)</span>
-                    <span class="def-col-pill is-key">line_number (SMALLINT PK &gt;= 1)</span>
-                    <span class="def-col-pill is-key">product_slug (TEXT FK -&gt; products RESTRICT)</span>
-                    <span class="def-col-pill">product_name (TEXT)</span>
-                    <span class="def-col-pill">quantity (SMALLINT 1..12)</span>
-                    <span class="def-col-pill">unit_price_cents (INT &gt; 0)</span>
-                    <span class="def-col-pill">selected_options (JSONB object)</span>
-                  </div>
+                  <ul class="def-col-list">
+                    <li><span class="def-key-badge">PK/FK</span><strong><code>order_id</code></strong> (<code>UUID</code> -&gt; <code>pickup_orders</code>, <code>ON DELETE RESTRICT</code>)</li>
+                    <li><span class="def-key-badge">PK</span><strong><code>line_number</code></strong> (<code>SMALLINT &gt;= 1</code>)</li>
+                    <li><span class="def-key-badge">FK</span><strong><code>product_slug</code></strong> (<code>TEXT</code> -&gt; <code>products</code>, <code>ON DELETE RESTRICT</code>)</li>
+                  </ul>
+                </td>
+                <td>
+                  <ul class="def-col-list">
+                    <li><strong><code>product_name</code></strong> (<code>TEXT</code>)</li>
+                    <li><strong><code>quantity</code></strong> (<code>SMALLINT 1..12</code>)</li>
+                    <li><strong><code>unit_price_cents</code></strong> (<code>INT &gt; 0</code>)</li>
+                    <li><strong><code>selected_options</code></strong> (<code>JSONB</code> object)</li>
+                  </ul>
                 </td>
               </tr>
             </tbody>
@@ -2018,15 +2311,15 @@
         <div class="card-grid-3" style="margin-top:14px;">
           <div class="card">
             <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-database"/></svg>6 Replicated · 1 Primary-Only</h3>
-            <p><code>coffee_pub</code> streams 6 tables via WAL. <code>user_sessions</code> stays Primary-only for zero-lag login/logout, and <code>alembic_version</code> is excluded to avoid PK collisions.</p>
+            <p><code>coffee_pub</code> streams 6 tables live to Diane &amp; Rei via WAL. <code>user_sessions</code> stays Primary-only for zero-lag login/logout, and <code>alembic_version</code> is excluded to avoid PK collisions.</p>
           </div>
           <div class="card">
             <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-key"/></svg>RESTRICT vs. CASCADE</h3>
-            <p>Every domain FK uses <code>ON DELETE RESTRICT</code> so deleting a menu item never erases receipts. Only <code>user_sessions</code> uses <code>CASCADE</code> for temporary login cookies.</p>
+            <p>Every business table FK uses <code>ON DELETE RESTRICT</code> so deleting a menu item never wipes out past receipts. Only <code>user_sessions</code> uses <code>CASCADE</code> because login cookies are temporary.</p>
           </div>
           <div class="card">
             <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-shield"/></svg>Exact Centavos &amp; UUIDs</h3>
-            <p>All prices are integer centavos (<code>14500</code> = ₱145.00) for zero float drift. Client-generated UUIDs prevent logical-replication sequence collisions and allow safe retries.</p>
+            <p>Integer centavos (<code>14500</code> = ₱145.00) guarantee zero floating-point rounding drift. Client-generated UUIDs avoid sequence conflicts during logical replication and make checkout retries safe.</p>
           </div>
         </div>
       </section>
@@ -2037,7 +2330,7 @@
           <h2><svg class="ic" aria-hidden="true"><use href="#ic-terminal"/></svg>2. Live Professor Challenge #1: "Show me something / Run a SELECT live!"</h2>
           <span class="tag tag-accent">6 One-Line psql Commands</span>
         </div>
-        <p class="section-intro">Copy, paste into <code>psql -d coffee_db</code>, press Enter, and read the 1-sentence script out loud.</p>
+        <p class="section-intro">Copy, paste into <code>psql -d coffee_db</code>, press Enter, and read the 1-sentence script out loud. Click <strong>Word-by-word SQL breakdown</strong> under any command to see what every single keyword means.</p>
 
         <div class="def-cmd-list">
           <div class="example-box">
@@ -2050,6 +2343,16 @@
             <div class="example-body">
               <pre><code id="def-sel-1" data-highlight="sql">SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "This reads PostgreSQL's live table statistics to show all 7 Option B tables and how many active rows each table holds right now."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT</code> — pick which columns to print in the result.</li>
+                  <li><code>relname</code> — short for <strong>relation name</strong> (PostgreSQL's internal name for each table name).</li>
+                  <li><code>n_live_tup</code> — short for <strong>number of live tuples</strong> (how many active rows exist in that table).</li>
+                  <li><code>FROM pg_stat_user_tables</code> — read from PostgreSQL's built-in (<code>pg_</code>) statistics view covering our user tables.</li>
+                  <li><code>ORDER BY n_live_tup DESC</code> — sort rows from largest count down to smallest (<code>DESC</code> = descending).</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2063,6 +2366,17 @@
             <div class="example-body">
               <pre><code id="def-sel-2" data-highlight="sql">SELECT product_slug, name, price_cents / 100.0 AS php FROM products WHERE category = 'coffee' ORDER BY position LIMIT 10;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "We store prices as exact integer centavos to avoid floating-point rounding drift and only divide by 100.0 when formatting Philippine pesos for display."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT product_slug, name</code> — show each drink's readable hyphenated ID (<code>product_slug</code>, e.g., <code>'spanish'</code>) and display name.</li>
+                  <li><code>price_cents / 100.0 AS php</code> — divide centavos by <code>100.0</code> (the decimal promotes integers to PostgreSQL's exact <code>::numeric</code> decimal type instead of truncating) and rename the column <code>php</code> with <code>AS</code>.</li>
+                  <li><code>FROM products</code> — look inside our menu catalog table.</li>
+                  <li><code>WHERE category = 'coffee'</code> — keep only coffee drinks and skip bakehouse items.</li>
+                  <li><code>ORDER BY position</code> — sort in the storefront's display order (<code>0, 1, 2...</code>).</li>
+                  <li><code>LIMIT 10</code> — stop after the first 10 rows so the output fits neatly on screen.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2076,6 +2390,16 @@
             <div class="example-body">
               <pre><code id="def-sel-3" data-highlight="sql">SELECT product_slug, quantity FROM branch_stock WHERE branch_code = 'valenzuela' ORDER BY product_slug LIMIT 10;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "Inventory is isolated per branch using a composite primary key on <code>(branch_code, product_slug)</code> with a <code>CHECK (quantity &gt;= 0)</code> guard."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT product_slug, quantity</code> — display each item's readable slug ID and how many units remain in stock.</li>
+                  <li><code>FROM branch_stock</code> — read from our per-branch inventory table.</li>
+                  <li><code>WHERE branch_code = 'valenzuela'</code> — filter strictly to Valenzuela (ignoring <code>'sta-mesa'</code> and <code>'quezon-city'</code>).</li>
+                  <li><code>ORDER BY product_slug</code> — sort alphabetically A to Z by product slug.</li>
+                  <li><code>LIMIT 10</code> — show only the first 10 matching rows.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2089,6 +2413,16 @@
             <div class="example-body">
               <pre><code id="def-sel-4" data-highlight="sql">SELECT order_id, branch_code, user_id, total_cents / 100.0 AS php FROM pickup_orders ORDER BY created_at DESC LIMIT 5;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "Signed-in orders populate <code>user_id</code> with a UUID foreign key to <code>users</code>, while zero-PII guest orders store <code>NULL</code> and protect receipts via <code>guest_receipt_token_hash</code>."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT order_id, branch_code, user_id</code> — show each order's unique UUID, branch, and buyer account ID (empty <code>NULL</code> means a guest order).</li>
+                  <li><code>total_cents / 100.0 AS php</code> — convert integer centavos to exact <code>::numeric</code> Philippine pesos and label it <code>php</code>.</li>
+                  <li><code>FROM pickup_orders</code> — read from our 1M-row order header table.</li>
+                  <li><code>ORDER BY created_at DESC</code> — put the newest orders at the top (<code>DESC</code> = descending timestamp).</li>
+                  <li><code>LIMIT 5</code> — return only the 5 most recent orders.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2102,6 +2436,16 @@
             <div class="example-body">
               <pre><code id="def-sel-5" data-highlight="sql">SELECT o.branch_code, i.product_name, i.quantity, i.selected_options -&gt;&gt; 'size' AS size FROM pickup_orders o JOIN order_items i ON i.order_id = o.order_id ORDER BY o.created_at DESC LIMIT 5;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "This joins order headers with line items and uses PostgreSQL's <code>-&gt;&gt;</code> JSONB text operator to extract drink modifiers cleanly without 4 extra junction tables."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>o.</code> and <code>i.</code> — short table aliases (<code>pickup_orders o</code> and <code>order_items i</code>) so we know which table each column comes from.</li>
+                  <li><code>i.selected_options -&gt;&gt; 'size' AS size</code> — PostgreSQL's <code>-&gt;&gt;</code> JSONB operator pulls the <code>'size'</code> key out of the JSON object as plain text and names the output column <code>size</code>.</li>
+                  <li><code>FROM pickup_orders o JOIN order_items i</code> — combine each order header row with its child line-item rows.</li>
+                  <li><code>ON i.order_id = o.order_id</code> — the matching rule: pair rows that share the exact same <code>order_id</code> UUID.</li>
+                  <li><code>ORDER BY o.created_at DESC LIMIT 5</code> — sort newest-first and display only 5 line items.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2115,6 +2459,17 @@
             <div class="example-body">
               <pre><code id="def-sel-6" data-highlight="sql">SELECT branch_code, count(*) AS orders, sum(total_cents)/100.0 AS total_php FROM pickup_orders GROUP BY branch_code ORDER BY orders DESC;</code></pre>
               <p class="def-say"><strong>Say out loud:</strong> "<code>GROUP BY branch_code</code> aggregates order volume and exact centavo revenue across Sta. Mesa, Valenzuela, and Quezon City — an analytic read safe for our Read Replicas."</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT branch_code</code> — produce one summary row per branch.</li>
+                  <li><code>count(*) AS orders</code> — <code>COUNT(*)</code> counts every row inside each branch bucket and labels the column <code>orders</code>.</li>
+                  <li><code>sum(total_cents)/100.0 AS total_php</code> — <code>SUM()</code> adds up every order's integer centavos, divides by <code>100.0</code> (exact <code>::numeric</code> decimal math, zero float drift), and labels it <code>total_php</code>.</li>
+                  <li><code>FROM pickup_orders</code> — scan the orders table.</li>
+                  <li><code>GROUP BY branch_code</code> — group rows sharing the same <code>branch_code</code> before running <code>COUNT</code> and <code>SUM</code>.</li>
+                  <li><code>ORDER BY orders DESC</code> — list the busiest branch first.</li>
+                </ul>
+              </details>
             </div>
           </div>
         </div>
@@ -2156,11 +2511,24 @@ VALUES (
   14500,
   '{"serving":{"label":"Serving","multi":false,"values":[["As served",0],["Warmed",0]]}}'::jsonb,
   '{"description":"Toasted brioche with smoked ham and cheddar.","ingredients":["Brioche","Smoked ham","Cheddar"]}'::jsonb
-);
+)
+ON CONFLICT DO NOTHING;
 
 -- Step 2: Give all 3 branches starting stock (30 units each) so checkout works immediately!
 INSERT INTO branch_stock (branch_code, product_slug, quantity)
-SELECT branch_code, 'ham-sandwich', 30 FROM branches;</code></pre>
+SELECT branch_code, 'ham-sandwich', 30 FROM branches
+ON CONFLICT DO NOTHING;</code></pre>
+            <details class="def-decode">
+              <summary>Word-by-word SQL breakdown</summary>
+              <ul class="def-decode-list">
+                <li><code>INSERT INTO products (...) VALUES (...)</code> — add one brand-new row into the <code>products</code> table with exact column values.</li>
+                <li><code>(SELECT COALESCE(MAX(position), -1) + 1 FROM products)</code> — finds the highest existing menu <code>position</code> and adds <code>+ 1</code> so we never violate the <code>UNIQUE</code> constraint. <code>COALESCE(..., -1)</code> means "if the table is empty and <code>MAX</code> is <code>NULL</code>, fall back to <code>-1</code> so <code>-1 + 1 = 0</code>."</li>
+                <li><code>14500</code> — ₱145.00 stored in integer centavos (passes <code>CHECK (price_cents &gt; 0)</code>).</li>
+                <li><code>'...'::jsonb</code> — PostgreSQL's <code>::jsonb</code> cast converts the text string into validated binary JSONB so the storefront can render serving choices and ingredients.</li>
+                <li><code>SELECT branch_code, 'ham-sandwich', 30 FROM branches</code> — automatically generates 3 rows at once (one for each branch in <code>branches</code>) with slug <code>'ham-sandwich'</code> and quantity <code>30</code>.</li>
+                <li><code>ON CONFLICT DO NOTHING</code> — safety guard: if you accidentally paste and run this command twice during the demo, PostgreSQL quietly skips duplicates instead of crashing with a key error.</li>
+              </ul>
+            </details>
           </div>
         </div>
 
@@ -2182,6 +2550,14 @@ SELECT branch_code, 'ham-sandwich', 30 FROM branches;</code></pre>
 FROM branch_stock
 WHERE product_slug = 'ham-sandwich'
 ORDER BY branch_code;</code></pre>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>SELECT branch_code, product_slug, quantity</code> — print each branch's live inventory count for our new item.</li>
+                  <li><code>FROM branch_stock WHERE product_slug = 'ham-sandwich'</code> — look up only the 3 rows belonging to Ham Sandwich.</li>
+                  <li><code>ORDER BY branch_code</code> — sort alphabetically (<code>quezon-city</code>, <code>sta-mesa</code>, <code>valenzuela</code>) so the branch you ordered from clearly shows <code>29</code> while the other two stay <code>30</code>.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2196,6 +2572,14 @@ ORDER BY branch_code;</code></pre>
               <pre><code id="def-ham-cleanup" data-highlight="sql">DELETE FROM branch_stock WHERE product_slug = 'ham-sandwich';
 DELETE FROM products WHERE product_slug = 'ham-sandwich';</code></pre>
               <p class="def-say"><strong>Bonus proof:</strong> If you bought one first, <code>ON DELETE RESTRICT</code> intentionally blocks deleting from <code>products</code> until that test <code>order_items</code> row is removed!</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>DELETE FROM branch_stock WHERE ...</code> — deletes the child inventory rows first (always delete child FK rows before the parent).</li>
+                  <li><code>DELETE FROM products WHERE ...</code> — removes the parent menu item row from <code>products</code>.</li>
+                  <li><strong>Why order matters:</strong> Because <code>branch_stock</code> and <code>order_items</code> both enforce <code>ON DELETE RESTRICT</code>, PostgreSQL refuses to delete <code>'ham-sandwich'</code> from <code>products</code> while any child stock or receipt row still points to it.</li>
+                </ul>
+              </details>
             </div>
           </div>
         </div>
@@ -2221,6 +2605,15 @@ DELETE FROM products WHERE product_slug = 'ham-sandwich';</code></pre>
               <pre><code id="def-slow-1" data-highlight="sql">DROP INDEX IF EXISTS idx_pickup_orders_branch_created;
 ANALYZE pickup_orders;</code></pre>
               <p class="def-say"><strong>Why:</strong> Removes the B-Tree path so PostgreSQL is forced back into a full table scan on the 1M-row <code>pickup_orders</code> table.</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>DROP INDEX</code> — deletes the B-Tree lookup structure (zero table data is deleted; all 1,000,000 orders stay safe).</li>
+                  <li><code>IF EXISTS</code> — prevents an error if the index was already dropped earlier.</li>
+                  <li><code>idx_pickup_orders_branch_created</code> — exact name of our composite index on <code>pickup_orders</code>.</li>
+                  <li><code>ANALYZE pickup_orders</code> — refreshes PostgreSQL's table statistics (<code>pg_statistic</code>) so the Query Planner knows the index is gone.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2240,6 +2633,17 @@ WHERE branch_code = 'sta-mesa'
 ORDER BY created_at DESC
 LIMIT 50;</code></pre>
               <p class="def-say"><strong>Point at on screen:</strong> <strong><code>Parallel Seq Scan</code></strong>, huge <code>Rows Removed by Filter</code>, thousands of <code>shared read/hit</code> buffers, and slow execution time (hundreds of ms+).</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>EXPLAIN</code> — asks PostgreSQL to print the exact execution plan it chose.</li>
+                  <li><code>ANALYZE</code> (inside parentheses) — actually executes the query and reports real wall-clock milliseconds instead of estimates.</li>
+                  <li><code>BUFFERS</code> — prints how many 8 KB pages were touched (<code>shared hit</code> = RAM cache, <code>shared read</code> = disk).</li>
+                  <li><code>Seq Scan</code> / <code>Parallel Seq Scan</code> — Sequential Scan: reads the entire unsorted 1M-row heap page by page because there is no index.</li>
+                  <li><code>TIMESTAMPTZ '...' - INTERVAL '30 days'</code> — filters to a fixed, repeatable 30-day window in Philippine time (<code>+08</code>).</li>
+                  <li><code>ORDER BY created_at DESC LIMIT 50</code> — sorts newest-first (<code>DESC</code>) and returns only the top 50 rows.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2255,6 +2659,15 @@ LIMIT 50;</code></pre>
   ON pickup_orders (branch_code, created_at DESC);
 ANALYZE pickup_orders;</code></pre>
               <p class="def-say"><strong>Why:</strong> Builds the sorted <code>(branch_code, created_at DESC)</code> B-Tree and updates <code>pg_statistic</code> so the Query Planner switches plans immediately.</p>
+              <details class="def-decode">
+                <summary>Word-by-word SQL breakdown</summary>
+                <ul class="def-decode-list">
+                  <li><code>CREATE INDEX</code> — builds a sorted B-Tree lookup tree (PostgreSQL's default index structure).</li>
+                  <li><code>ON pickup_orders (branch_code, created_at DESC)</code> — puts the exact-match filter (<code>branch_code</code>) first and the newest-first sort column (<code>created_at DESC</code>) second.</li>
+                  <li><code>DESC</code> — stores timestamps descending (newest first) right inside the index leaves so PostgreSQL needs zero extra sorting.</li>
+                  <li><code>ANALYZE pickup_orders</code> — refreshes table statistics so the planner immediately adopts the new index.</li>
+                </ul>
+              </details>
             </div>
           </div>
 
@@ -2267,6 +2680,14 @@ ANALYZE pickup_orders;</code></pre>
             </div>
             <div class="example-body">
               <p class="def-say" style="margin-top:0;"><strong>Point at on screen:</strong> Plan flips from <code>Parallel Seq Scan</code> to <strong><code>Index Scan using idx_pickup_orders_branch_created</code></strong>, buffer touches collapse to tiny digits, and execution time drops to <strong>single-digit ms</strong>!</p>
+              <details class="def-decode">
+                <summary>What changed in the EXPLAIN output?</summary>
+                <ul class="def-decode-list">
+                  <li><code>Seq Scan</code> -&gt; <code>Index Scan</code> — PostgreSQL stops scanning all ~25,000 table pages and instead walks Root -&gt; Branch -&gt; Leaf in the B-Tree directly to Sta. Mesa's newest rows.</li>
+                  <li><code>Buffers</code> — drops from thousands of 8 KB pages down to a handful of pages.</li>
+                  <li><code>Execution Time</code> — drops from hundreds of milliseconds down to single-digit milliseconds (100x–1,000x speedup on the exact same 1M-row table).</li>
+                </ul>
+              </details>
             </div>
           </div>
         </div>

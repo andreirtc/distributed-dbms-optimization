@@ -61,6 +61,9 @@ BEGIN
     IF r.state <> 'streaming' THEN
         RAISE EXCEPTION 'FAIL 4: sub_replica_b state is % (expected streaming; catchup is normal during the first copy)', r.state;
     END IF;
+    IF r.lag_bytes IS NULL THEN
+        RAISE EXCEPTION 'FAIL 4: replay position of sub_replica_b is unknown (replay_lsn is NULL), so lag cannot be measured yet';
+    END IF;
     IF r.lag_bytes > 1048576 THEN
         RAISE EXCEPTION 'FAIL 4: replica is % bytes behind (more than 1 MB)', r.lag_bytes;
     END IF;

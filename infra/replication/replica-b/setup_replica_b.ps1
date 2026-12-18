@@ -26,7 +26,7 @@
   Print what would run and change nothing.
 
 .EXAMPLE
-  .\infra\replication\replica-b\setup_replica_b.ps1 -PrimaryHost 192.168.1.38
+  .\infra\replication\replica-b\setup_replica_b.ps1 -PrimaryHost <MICHELL_LAN_IP>
 #>
 [CmdletBinding()]
 param(
@@ -51,11 +51,19 @@ if (-not $AlembicPath) { $AlembicPath = Join-Path $RepoRoot 'schema/.venv/Script
 $VerifySql = Join-Path $PSScriptRoot 'verify_replica_b.sql'
 $SetupRoles = Join-Path $RepoRoot 'schema/scripts/setup_roles.sql'
 $VerifyRoles = Join-Path $RepoRoot 'schema/scripts/verify_roles.sql'
-$DomainTables = 'users, branches, products, branch_stock, pickup_orders, order_items'
 
 function Step($n, $text) { Write-Host ""; Write-Host "== Step ${n}: $text" -ForegroundColor Cyan }
 function Ok($text) { Write-Host "OK  $text" -ForegroundColor Green }
 function Fail($text) { throw "STOP: $text" }
+
+# Run a native tool and capture stdout+stderr as text. ErrorActionPreference is relaxed inside this function only:
+# Windows PowerShell 5.1 turns any stderr line (alembic INFO, psql NOTICE) into a terminating error under 'Stop'.
+function Invoke-Native([string]$Exe, [string[]]$ToolArgs, [string]$StdinText = $null) {
+    $ErrorActionPreference = 'Continue'
+    if ($null -ne $StdinText) { $out = $StdinText | & $Exe @ToolArgs 2>&1 | ForEach-Object { "$_" } }
+    else { $out = & $Exe @ToolArgs 2>&1 | ForEach-Object { "$_" } }
+    return [pscustomobject]@{ Out = @($out); Code = $LASTEXITCODE }
+}
 
 function Get-PlainSecret([string]$EnvName, [string]$Prompt) {
     $fromEnv = [Environment]::GetEnvironmentVariable($EnvName)
@@ -67,15 +75,17 @@ function Get-PlainSecret([string]$EnvName, [string]$Prompt) {
 # Run psql against THIS node as the local superuser. Password goes through PGPASSWORD (environment, not argv).
 function Invoke-LocalPsql([string[]]$PsqlArgs, [string]$StdinSql = $null) {
     $base = @('-h', $LocalHost, '-p', "$LocalPort", '-U', $LocalUser, '-d', $Database, '-X', '-v', 'ON_ERROR_STOP=1')
-    if ($null -ne $StdinSql) { $out = $StdinSql | & $PsqlPath @base @PsqlArgs 2>&1 }
-    else { $out = & $PsqlPath @base @PsqlArgs 2>&1 }
-    if ($LASTEXITCODE -ne 0) { Fail ("psql failed:`n" + ($out -join "`n")) }
-    return $out
+    $r = Invoke-Native $PsqlPath (@($base) + @($PsqlArgs)) $StdinSql
+    if ($r.Code -ne 0) { Fail ("psql failed:`n" + ($r.Out -join "`n")) }
+    return $r.Out
 }
 
 if (-not (Test-Path $PsqlPath)) { Fail "psql not found at $PsqlPath (use -PsqlPath)" }
 if (-not (Test-Path $AlembicPath)) { Fail "alembic not found at $AlembicPath (create schema\.venv first, see schema\README.md)" }
 foreach ($f in @($VerifySql, $SetupRoles, $VerifyRoles)) { if (-not (Test-Path $f)) { Fail "missing file $f" } }
+foreach ($v in 'PGHOSTADDR', 'PGSERVICE', 'PGSERVICEFILE') {
+    if ([Environment]::GetEnvironmentVariable($v)) { Fail "environment variable $v is set; it can silently redirect psql/alembic to another server. Remove it first." }
+}
 
 Write-Host "Replica B setup: node $LocalHost`:$LocalPort/$Database -> primary $PrimaryHost`:$PrimaryPort (publication $Publication)"
 if ($DryRun) {
@@ -85,6 +95,7 @@ if ($DryRun) {
 
 $localPassword = Get-PlainSecret 'REPLICA_B_POSTGRES_PASSWORD' "Password of local '$LocalUser' on this laptop"
 $env:PGPASSWORD = $localPassword
+$savedUrls = @{}
 Push-Location $RepoRoot
 try {
     $exists = (Invoke-LocalPsql @('-Atc', "SELECT count(*) FROM pg_subscription WHERE subname = '$SubscriptionName'")) -join ''
@@ -103,10 +114,17 @@ try {
         Ok "PostgreSQL $ver, replicated tables empty"
 
         Step 2 'alembic upgrade head on this node (Migration #2 included)'
+        # schema/migrations/env.py prefers MIGRATION_DATABASE_URL, then DATABASE_URL, then PG* variables.
+        # Clear the two URLs for this process so alembic can only reach THIS node (restored in finally).
+        foreach ($v in 'MIGRATION_DATABASE_URL', 'DATABASE_URL') {
+            $val = [Environment]::GetEnvironmentVariable($v)
+            if ($val) { $savedUrls[$v] = $val; Remove-Item "Env:$v"; Write-Host "   ($v was set; ignored for this run so alembic targets $LocalHost`:$LocalPort/$Database)" -ForegroundColor Yellow }
+        }
         $env:PGHOST = $LocalHost; $env:PGPORT = "$LocalPort"; $env:PGUSER = $LocalUser; $env:PGDATABASE = $Database
-        $alembicOut = & $AlembicPath -c (Join-Path $RepoRoot 'schema/alembic.ini') upgrade head 2>&1
-        if ($LASTEXITCODE -ne 0) { Fail ("alembic upgrade failed:`n" + ($alembicOut -join "`n")) }
-        $current = (& $AlembicPath -c (Join-Path $RepoRoot 'schema/alembic.ini') current 2>&1) -join ' '
+        $alembicIni = Join-Path $RepoRoot 'schema/alembic.ini'
+        $r = Invoke-Native $AlembicPath @('-c', $alembicIni, 'upgrade', 'head')
+        if ($r.Code -ne 0) { Fail ("alembic upgrade failed:`n" + ($r.Out -join "`n")) }
+        $current = (Invoke-Native $AlembicPath @('-c', $alembicIni, 'current')).Out -join ' '
         if ($current -notmatch '20261218_0002') { Fail "alembic current is '$current', expected 20261218_0002 (head)" }
         Ok 'alembic at 20261218_0002 (head)'
 
@@ -114,15 +132,15 @@ try {
         Invoke-LocalPsql @('-q', '-v', 'node=replica', '-f', $SetupRoles) | Out-Null
         $rolesOut = Invoke-LocalPsql @('-v', 'node=replica', '-f', $VerifyRoles)
         if (-not (($rolesOut -join "`n") -match 'PASSED')) { Fail "verify_roles.sql did not report PASSED:`n$($rolesOut -join "`n")" }
-        Ok 'roles created and verified. Set their passwords next (see README step 4), never in Git.'
+        Ok 'roles created and verified. Set their passwords next (see README step 5), never in Git.'
 
         Step 4 "Reach the primary as $ReplicatorUser"
         $replPassword = Get-PlainSecret 'REPLICA_B_REPLICATOR_PASSWORD' "Password of '$ReplicatorUser' on the primary (ask Michell)"
         $env:PGPASSWORD = $replPassword
-        $probe = & $PsqlPath -h $PrimaryHost -p "$PrimaryPort" -U $ReplicatorUser -d $Database -X -Atc "SELECT current_setting('wal_level') || ',' || (SELECT count(*) FROM pg_publication WHERE pubname = '$Publication')" 2>&1
+        $probe = Invoke-Native $PsqlPath @('-h', $PrimaryHost, '-p', "$PrimaryPort", '-U', $ReplicatorUser, '-d', $Database, '-X', '-Atc', "SELECT current_setting('wal_level') || ',' || (SELECT count(*) FROM pg_publication WHERE pubname = '$Publication')")
         $env:PGPASSWORD = $localPassword
-        if ($LASTEXITCODE -ne 0) { Fail ("cannot log in to the primary (check IP, port, firewall, pg_hba.conf and the password):`n" + ($probe -join "`n")) }
-        $parts = ($probe -join '').Trim().Split(',')
+        if ($probe.Code -ne 0) { Fail ("cannot log in to the primary (check IP, port, firewall, pg_hba.conf and the password):`n" + ($probe.Out -join "`n")) }
+        $parts = ($probe.Out -join '').Trim().Split(',')
         if ($parts[0] -ne 'logical') { Fail "primary wal_level is '$($parts[0])', Michell must set wal_level = logical and restart" }
         if ($parts[1] -ne '1') { Fail "publication $Publication does not exist on the primary yet (Michell creates it)" }
         Ok "primary reachable, wal_level=logical, publication $Publication exists"
@@ -147,12 +165,14 @@ try {
     } while ((Get-Date) -lt $deadline)
     if ($state -ne '6/6') { Fail "initial copy not finished after $SyncTimeoutSeconds s (state $state). Check the PostgreSQL log and pg_stat_subscription; re-run to keep waiting." }
     Start-Sleep -Seconds 3
-    & $PsqlPath -h $LocalHost -p "$LocalPort" -U $LocalUser -d $Database -X -v ON_ERROR_STOP=1 -f $VerifySql
-    if ($LASTEXITCODE -ne 0) { Fail 'verify_replica_b.sql reported a failure (see above)' }
+    $r = Invoke-Native $PsqlPath @('-h', $LocalHost, '-p', "$LocalPort", '-U', $LocalUser, '-d', $Database, '-X', '-v', 'ON_ERROR_STOP=1', '-f', $VerifySql)
+    $r.Out | ForEach-Object { Write-Host $_ }
+    if ($r.Code -ne 0) { Fail 'verify_replica_b.sql reported a failure (see above)' }
     Write-Host ""
     Write-Host "Replica B is ready. Next: ask Michell to run verify_primary_side.sql and compare row counts." -ForegroundColor Green
 }
 finally {
     Pop-Location
     foreach ($v in 'PGPASSWORD', 'PGHOST', 'PGPORT', 'PGUSER', 'PGDATABASE') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+    foreach ($k in $savedUrls.Keys) { Set-Item "Env:$k" $savedUrls[$k] }
 }

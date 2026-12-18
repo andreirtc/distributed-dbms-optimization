@@ -8,13 +8,14 @@ Rules enforced (`AGENTS.md` Rules 7, 9, 11) and PR #32 review fixes:
   - Connects with `autocommit=True` and `prepare_threshold=None` (no silent switch to
     generic server-side prepared plans mid-loop) and records `plan_cache_mode`.
   - Measures client round-trip timings BEFORE running `EXPLAIN (ANALYZE, BUFFERS)` and
-    runs exact `SELECT count(*)` AFTER all timings so `cold_first_ms` is genuinely the
+    runs exact `SELECT count(*)` AFTER all timings so `first_run_ms` is genuinely the
     first execution of the query.
   - Captures `pg_stat_statements` before/after diffs (excluding cumulative noise) and
     multiplies `rows_removed_by_filter` by `Actual Loops`.
   - Strict Before/After comparator checks row counts, parameters, `cache_state`,
-    `server_addr`, planner settings, `prepare_threshold`, iteration counts, missing
-    scenarios, zero-row results, and expected index usage (`--strict` fails on any warning).
+    `server_addr`, planner settings, `prepare_threshold`, baseline unindexed control
+    + Alembic revision bump, iteration counts, missing scenarios, zero-row results,
+    and expected index usage (`--strict` fails on any warning).
 
 Usage:
   python benchmarks/run_sql_benchmarks.py run --dry-run
@@ -255,6 +256,16 @@ def load_dotenv_file(path: Path) -> dict[str, str]:
     return loaded
 
 
+GATE3_INDEX_NAMES: frozenset[str] = frozenset(
+    {
+        "idx_pickup_orders_branch_created",
+        "idx_pickup_orders_user_created_id",
+        "idx_order_items_product_slug",
+        "idx_order_items_product_covering",
+    }
+)
+
+
 def _merge_session_options(
     existing_opts: str,
     statement_timeout: str = DEFAULT_STATEMENT_TIMEOUT,
@@ -270,13 +281,19 @@ def _merge_session_options(
     if plan_cache_mode:
         required.append(("plan_cache_mode", plan_cache_mode))
     for param, value in required:
-        # Strip any prior -c/-- setting for this parameter (e.g. =off or =0), then append enforced value last
-        opts = re.sub(
-            rf"(?:^|\s)(?:-c\s*|--){re.escape(param)}=\S+",
-            "",
-            opts,
+        pattern = re.compile(
+            rf"(?:^|\s)(?:-c\s*|--){re.escape(param)}=((?:\\.|[^\s])+)",
             flags=re.IGNORECASE,
-        ).strip()
+        )
+        for match in pattern.finditer(opts):
+            prev_val = match.group(1)
+            if prev_val.lower() != value.lower():
+                print(
+                    f"WARNING: Overriding DSN option '{param}={prev_val}' with '{param}={value}'.",
+                    file=sys.stderr,
+                )
+        # Strip any prior -c/-- setting for this parameter (preserving escaped spaces), then append enforced value last
+        opts = pattern.sub("", opts).strip()
         opts = f"{opts} -c {param}={value}".strip()
     return opts
 
@@ -713,7 +730,12 @@ def execute_benchmarks(
 
             page1_last_cursor: tuple[str, str] | None = None
             requested_cursor_mode = effective_params.get("cursor_source", "auto_from_page1")
-            actual_cursor_source = "explicit" if requested_cursor_mode == "explicit" else "default_fallback"
+            if "order_history_user_page2" not in scenario_keys:
+                actual_cursor_source = "not_used"
+            else:
+                actual_cursor_source = (
+                    "explicit" if requested_cursor_mode == "explicit" else "default_fallback"
+                )
 
             for key in scenario_keys:
                 sc = SCENARIO_MAP[key]
@@ -846,6 +868,20 @@ def compare_benchmark_runs(
         warnings.append(
             f"psycopg prepare_threshold mismatch: baseline={b_meta.get('prepare_threshold')} "
             f"vs optimized={o_meta.get('prepare_threshold')}."
+        )
+
+    baseline_index_names = {
+        str(idx.get("indexname") or "") for idx in (b_meta.get("indexes") or []) if isinstance(idx, dict)
+    }
+    leaked_gate3 = sorted(GATE3_INDEX_NAMES & baseline_index_names)
+    if leaked_gate3:
+        warnings.append(
+            f"Baseline already has Gate 3 indexes {leaked_gate3}; not an unindexed control."
+        )
+    if b_meta.get("alembic_revision") == o_meta.get("alembic_revision"):
+        warnings.append(
+            f"Alembic revision unchanged ({b_meta.get('alembic_revision')}); "
+            "indexes were not applied via Migration #2."
         )
 
     base_by_key = {s["key"]: s for s in baseline.get("scenarios") or []}

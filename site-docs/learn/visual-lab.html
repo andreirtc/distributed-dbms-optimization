@@ -430,8 +430,9 @@
   }
 
   .nav-num {
-    min-width: 22px;
+    min-width: 28px;
     height: 22px;
+    padding: 0 4px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -439,9 +440,14 @@
     background-color: var(--night-surface);
     color: var(--night-muted);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 700;
     flex-shrink: 0;
+  }
+
+  .nav-lesson[data-lesson="-1"] .nav-num {
+    background-color: var(--yellow);
+    color: var(--yellow-dark);
   }
 
   .nav-lesson.is-active .nav-num {
@@ -1451,6 +1457,162 @@
     cursor: pointer;
   }
 
+  /* Defense Survival Kit & Shared Editorial Helpers */
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .row-between h2 {
+    margin: 0;
+  }
+
+  .def-jump-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .def-cmd-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .def-say {
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .def-say strong {
+    color: var(--ink);
+  }
+
+  .def-cols-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .def-col-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 2px 7px;
+    border-radius: var(--radius-tag);
+    background-color: var(--code-bg);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+  }
+
+  .def-col-pill.is-key {
+    background-color: var(--accent-tint);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .def-col-pill.is-warn {
+    background-color: var(--focal-tint);
+    border-color: var(--focal);
+    color: var(--focal-ink);
+    font-weight: 600;
+  }
+
+  .def-step-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .def-drill-stage {
+    background-color: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .def-drill-q {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  .def-drill-ans {
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    background-color: var(--ok-tint);
+    border: 1px solid var(--ok);
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .def-drill-ans p {
+    margin: 0;
+  }
+
+  .def-drill-anchor {
+    padding-top: 8px;
+    border-top: 1px solid var(--rule-strong);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ok);
+  }
+
+  .def-drill-index {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .def-drill-row-btn {
+    width: 100%;
+    text-align: left;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    color: var(--ink);
+    font-size: 13.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .def-drill-row-btn:hover {
+    background-color: var(--surface-2);
+    border-color: var(--accent);
+  }
+
+  .def-drill-row-btn.is-current {
+    background-color: var(--accent-tint);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
   /* Responsive Breakpoints */
   @media (max-width: 960px) {
     .mobile-bar {
@@ -1619,6 +1781,7 @@
           <svg class="ic-sm ic-chevron" aria-hidden="true"><use href="#ic-chevron"/></svg>
         </summary>
         <ul class="tier-list">
+          <li><button type="button" class="nav-lesson" data-lesson="-1"><span class="nav-num">DEF</span><span>Defense Survival Kit</span></button></li>
           <li><button type="button" class="nav-lesson" data-lesson="0"><span class="nav-num">REF</span><span>Architecture &amp; ERD Atlas</span></button></li>
         </ul>
       </details>
@@ -1698,6 +1861,488 @@
         </button>
       </div>
     </div>
+
+    <!-- =================================================================
+         PINNED REFERENCE: DEFENSE SURVIVAL KIT (TOMORROW'S EXAM)
+         ================================================================= -->
+    <article class="lesson-page" id="lesson--1" data-lesson="-1" data-tier="Reference · Exam Cheat Sheet" data-title="Defense Survival Kit" data-time="Tomorrow's Exam">
+      <div class="lesson-hero">
+        <div class="lesson-title-row">
+          <span class="lesson-hero-icon" aria-hidden="true"><svg class="ic-lg"><use href="#ic-shield"/></svg></span>
+          <h1>Defense Survival Kit (Tomorrow's Exam)</h1>
+        </div>
+        <p class="lesson-takeaway">Pinned 1-click battle card for all 6 teammates: exact verified 7-table Option B schema, live professor <code>psql</code> challenges (<code>SELECT</code>, adding <strong>Ham Sandwich</strong> live, slow-to-fast index demo), and individual 1-on-1 Q&amp;A drill.</p>
+        <div class="def-jump-row" role="navigation" aria-label="Jump to Defense Survival Kit section">
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-1">1. 7-Table Sheet</button>
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-2">2. Live SELECTs</button>
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-3">3. Add Ham Sandwich</button>
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-4">4. Slow to Fast Demo</button>
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="def-sec-5">5. 1-on-1 Q&amp;A Drill</button>
+          <button type="button" class="btn btn-sm atlas-jump" data-jump="0">Open Visual Atlas</button>
+          <button type="button" class="btn btn-sm atlas-jump" data-jump="16">Open Lesson 16 Playbook</button>
+        </div>
+      </div>
+
+      <!-- SECTION 1: COMPLETE 7-TABLE & COLUMN CHEAT SHEET -->
+      <section class="lesson-section" id="def-sec-1">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-table"/></svg>1. Complete 7-Table &amp; Column Cheat Sheet (Exact <code>schema/models.py</code>)</h2>
+          <span class="tag tag-gold">PostgreSQL 18 · Option B</span>
+        </div>
+        <p class="section-intro">Every single table, column type, PK/FK/<code>CHECK</code> rule, and Gate 4 replication scope — memorized in one glance.</p>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Table &amp; Gate 4 Scope</th>
+                <th>Verified Columns, Types &amp; Constraints</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong><code>users</code></strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">user_id (UUID PK)</span>
+                    <span class="def-col-pill">email (TEXT UNIQUE)</span>
+                    <span class="def-col-pill">password_hash (TEXT &gt;=20, Argon2id)</span>
+                    <span class="def-col-pill">full_name (TEXT)</span>
+                    <span class="def-col-pill">is_synthetic (BOOLEAN)</span>
+                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong><code>user_sessions</code></strong><br>
+                  <span class="tag tag-focal" style="margin-top:6px;">Primary-Only (NOT replicated)</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">session_id (UUID PK)</span>
+                    <span class="def-col-pill is-warn">user_id (UUID FK -&gt; users ON DELETE CASCADE)</span>
+                    <span class="def-col-pill">token_hash (TEXT UNIQUE len=64)</span>
+                    <span class="def-col-pill">expires_at (TIMESTAMPTZ &gt; created_at)</span>
+                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong><code>branches</code></strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">branch_code (TEXT PK)</span>
+                    <span class="def-col-pill">name (TEXT)</span>
+                    <span class="def-col-pill">position (SMALLINT UNIQUE &gt;= 0)</span>
+                  </div>
+                  <p class="def-say"><strong>Exact codes:</strong> <code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code></p>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong><code>products</code></strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">product_slug (TEXT PK)</span>
+                    <span class="def-col-pill">category (TEXT)</span>
+                    <span class="def-col-pill">position (SMALLINT UNIQUE &gt;= 0)</span>
+                    <span class="def-col-pill">name (TEXT)</span>
+                    <span class="def-col-pill">price_cents (INT &gt; 0)</span>
+                    <span class="def-col-pill">options_json (JSONB object)</span>
+                    <span class="def-col-pill">presentation (JSONB object)</span>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong><code>branch_stock</code></strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">branch_code (TEXT PK/FK -&gt; branches RESTRICT)</span>
+                    <span class="def-col-pill is-key">product_slug (TEXT PK/FK -&gt; products RESTRICT)</span>
+                    <span class="def-col-pill">quantity (INT &gt;= 0)</span>
+                  </div>
+                </td>
+              </tr>
+              <tr class="row-changed">
+                <td>
+                  <strong><code>pickup_orders</code></strong><br>
+                  <span class="tag tag-gold" style="margin-top:6px;">coffee_pub · 1M Benchmark</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">order_id (UUID PK)</span>
+                    <span class="def-col-pill">request_hash (TEXT len=64)</span>
+                    <span class="def-col-pill is-key">user_id (UUID NULLABLE FK -&gt; users RESTRICT; NULL=Guest)</span>
+                    <span class="def-col-pill">guest_receipt_token_hash (TEXT NULLABLE len=64)</span>
+                    <span class="def-col-pill is-key">branch_code (TEXT FK -&gt; branches RESTRICT)</span>
+                    <span class="def-col-pill">pickup_at (TIMESTAMPTZ &gt;= created_at)</span>
+                    <span class="def-col-pill">total_cents (BIGINT &gt;= 0)</span>
+                    <span class="def-col-pill">is_synthetic (BOOLEAN)</span>
+                    <span class="def-col-pill">created_at (TIMESTAMPTZ)</span>
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong><code>order_items</code></strong><br>
+                  <span class="tag tag-ok" style="margin-top:6px;">coffee_pub</span>
+                </td>
+                <td>
+                  <div class="def-cols-list">
+                    <span class="def-col-pill is-key">order_id (UUID PK/FK -&gt; pickup_orders RESTRICT)</span>
+                    <span class="def-col-pill is-key">line_number (SMALLINT PK &gt;= 1)</span>
+                    <span class="def-col-pill is-key">product_slug (TEXT FK -&gt; products RESTRICT)</span>
+                    <span class="def-col-pill">product_name (TEXT)</span>
+                    <span class="def-col-pill">quantity (SMALLINT 1..12)</span>
+                    <span class="def-col-pill">unit_price_cents (INT &gt; 0)</span>
+                    <span class="def-col-pill">selected_options (JSONB object)</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-grid-3" style="margin-top:14px;">
+          <div class="card">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-database"/></svg>6 Replicated · 1 Primary-Only</h3>
+            <p><code>coffee_pub</code> streams 6 tables via WAL. <code>user_sessions</code> stays Primary-only for zero-lag login/logout, and <code>alembic_version</code> is excluded to avoid PK collisions.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-key"/></svg>RESTRICT vs. CASCADE</h3>
+            <p>Every domain FK uses <code>ON DELETE RESTRICT</code> so deleting a menu item never erases receipts. Only <code>user_sessions</code> uses <code>CASCADE</code> for temporary login cookies.</p>
+          </div>
+          <div class="card">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-shield"/></svg>Exact Centavos &amp; UUIDs</h3>
+            <p>All prices are integer centavos (<code>14500</code> = ₱145.00) for zero float drift. Client-generated UUIDs prevent logical-replication sequence collisions and allow safe retries.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: LIVE PROFESSOR CHALLENGE #1 (SELECT QUERIES) -->
+      <section class="lesson-section" id="def-sec-2">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-terminal"/></svg>2. Live Professor Challenge #1: "Show me something / Run a SELECT live!"</h2>
+          <span class="tag tag-accent">6 One-Line psql Commands</span>
+        </div>
+        <p class="section-intro">Copy, paste into <code>psql -d coffee_db</code>, press Enter, and read the 1-sentence script out loud.</p>
+
+        <div class="def-cmd-list">
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">1</span>Show all tables &amp; live row counts</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-1">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-1" data-highlight="sql">SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY n_live_tup DESC;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "This reads PostgreSQL's live table statistics to show all 7 Option B tables and how many active rows each table holds right now."</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">2</span>Show top 10 coffee menu items</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-2">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-2" data-highlight="sql">SELECT product_slug, name, price_cents / 100.0 AS php FROM products WHERE category = 'coffee' ORDER BY position LIMIT 10;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "We store prices as exact integer centavos to avoid floating-point rounding drift and only divide by 100.0 when formatting Philippine pesos for display."</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">3</span>Check live Valenzuela stock</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-3">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-3" data-highlight="sql">SELECT product_slug, quantity FROM branch_stock WHERE branch_code = 'valenzuela' ORDER BY product_slug LIMIT 10;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "Inventory is isolated per branch using a composite primary key on <code>(branch_code, product_slug)</code> with a <code>CHECK (quantity &gt;= 0)</code> guard."</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">4</span>Show latest 5 orders (Account vs. Guest <code>NULL</code>)</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-4">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-4" data-highlight="sql">SELECT order_id, branch_code, user_id, total_cents / 100.0 AS php FROM pickup_orders ORDER BY created_at DESC LIMIT 5;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "Signed-in orders populate <code>user_id</code> with a UUID foreign key to <code>users</code>, while zero-PII guest orders store <code>NULL</code> and protect receipts via <code>guest_receipt_token_hash</code>."</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">5</span>Join an order with items &amp; extract <code>JSONB -&gt;&gt;</code></span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-5">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-5" data-highlight="sql">SELECT o.branch_code, i.product_name, i.quantity, i.selected_options -&gt;&gt; 'size' AS size FROM pickup_orders o JOIN order_items i ON i.order_id = o.order_id ORDER BY o.created_at DESC LIMIT 5;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "This joins order headers with line items and uses PostgreSQL's <code>-&gt;&gt;</code> JSONB text operator to extract drink modifiers cleanly without 4 extra junction tables."</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">6</span>Total revenue &amp; orders per branch</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-sel-6">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy SQL</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-sel-6" data-highlight="sql">SELECT branch_code, count(*) AS orders, sum(total_cents)/100.0 AS total_php FROM pickup_orders GROUP BY branch_code ORDER BY orders DESC;</code></pre>
+              <p class="def-say"><strong>Say out loud:</strong> "<code>GROUP BY branch_code</code> aggregates order volume and exact centavo revenue across Sta. Mesa, Valenzuela, and Quezon City — an analytic read safe for our Read Replicas."</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: LIVE PROFESSOR CHALLENGE #2 (ADD HAM SANDWICH LIVE) -->
+      <section class="lesson-section" id="def-sec-3">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg>3. Live Professor Challenge #2: "Add a new product live (<code>Ham Sandwich</code>) &amp; show it on the website!"</h2>
+          <span class="tag tag-ok">Verified Against All CHECKs</span>
+        </div>
+
+        <div class="card-grid-2" style="margin-bottom:14px;">
+          <div class="card card-accent">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-table"/></svg>Why Insert #1 (<code>products</code>) Is Needed</h3>
+            <p>FastAPI's <code>GET /api/v1/catalog</code> reads directly from <code>products</code>. Inserting <code>ham-sandwich</code> with the next safe <code>UNIQUE position</code> makes <strong>Ham Sandwich (₱145)</strong> appear under Bakehouse immediately after a browser refresh.</p>
+          </div>
+          <div class="card card-ok">
+            <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-lock"/></svg>Why Insert #2 (<code>branch_stock</code>) Is Needed</h3>
+            <p>Checkout locks and deducts <code>branch_stock</code> rows. Seeding <strong>30 units across all 3 branches</strong> ensures the professor can actually buy Ham Sandwich on camera without hitting <code>HTTP 409 Conflict</code> (out of stock).</p>
+          </div>
+        </div>
+
+        <div class="example-box">
+          <div class="example-head">
+            <span class="example-title"><span class="tag tag-ok">2-Step Live INSERT</span>Add Ham Sandwich (₱145.00) + 30 Stock per Branch</span>
+            <button type="button" class="btn btn-primary btn-sm copy-btn" data-copy-target="def-ham-insert">
+              <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy 2-Step SQL</span>
+            </button>
+          </div>
+          <div class="example-body">
+            <pre><code id="def-ham-insert" data-highlight="sql">-- Step 1: Insert Ham Sandwich into `products` (auto-picks next safe UNIQUE position!)
+INSERT INTO products (product_slug, category, position, name, price_cents, options_json, presentation)
+VALUES (
+  'ham-sandwich',
+  'bakehouse',
+  (SELECT COALESCE(MAX(position), -1) + 1 FROM products),
+  'Ham Sandwich',
+  14500,
+  '{"serving":{"label":"Serving","multi":false,"values":[["As served",0],["Warmed",0]]}}'::jsonb,
+  '{"description":"Toasted brioche with smoked ham and cheddar.","ingredients":["Brioche","Smoked ham","Cheddar"]}'::jsonb
+);
+
+-- Step 2: Give all 3 branches starting stock (30 units each) so checkout works immediately!
+INSERT INTO branch_stock (branch_code, product_slug, quantity)
+SELECT branch_code, 'ham-sandwich', 30 FROM branches;</code></pre>
+          </div>
+        </div>
+
+        <div class="card card-gold" style="margin-top:14px;">
+          <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>Live On-Camera Walkthrough (30 Seconds)</h3>
+          <p>Refresh <code>http://127.0.0.1:8000/</code>, click <strong>Bakehouse</strong>, scroll to <strong>Ham Sandwich (₱145)</strong>, customize <strong>Warmed</strong>, and check out live — then run the verification <code>SELECT</code> below to prove stock dropped <code>30 -&gt; 29</code>!</p>
+        </div>
+
+        <div class="card-grid-2" style="margin-top:14px;">
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-accent">Verify</span>Prove Stock Dropped 30 -&gt; 29</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-ham-verify">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-ham-verify" data-highlight="sql">SELECT branch_code, product_slug, quantity
+FROM branch_stock
+WHERE product_slug = 'ham-sandwich'
+ORDER BY branch_code;</code></pre>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-focal">Cleanup</span>Remove Test Product After Demo</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-ham-cleanup">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-ham-cleanup" data-highlight="sql">DELETE FROM branch_stock WHERE product_slug = 'ham-sandwich';
+DELETE FROM products WHERE product_slug = 'ham-sandwich';</code></pre>
+              <p class="def-say"><strong>Bonus proof:</strong> If you bought one first, <code>ON DELETE RESTRICT</code> intentionally blocks deleting from <code>products</code> until that test <code>order_items</code> row is removed!</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: LIVE PROFESSOR CHALLENGE #3 (SLOW -> FAST IN 60 SECONDS) -->
+      <section class="lesson-section" id="def-sec-4">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-bolt"/></svg>4. Live Professor Challenge #3: "Make it crawl slow LIVE, then make it fast right in front of me!"</h2>
+          <span class="tag tag-focal">60-Second Live Script · Zero Reload</span>
+        </div>
+        <p class="section-intro">No need to reload 1,000,000 rows on camera. Drop and re-create our composite B-Tree index on <code>pickup_orders</code> in 4 crisp steps.</p>
+
+        <div class="def-step-grid">
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-focal">Step 1 · Break It</span>Drop Composite Index &amp; Refresh Stats</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-slow-1">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy Step 1</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-slow-1" data-highlight="sql">DROP INDEX IF EXISTS idx_pickup_orders_branch_created;
+ANALYZE pickup_orders;</code></pre>
+              <p class="def-say"><strong>Why:</strong> Removes the B-Tree path so PostgreSQL is forced back into a full table scan on the 1M-row <code>pickup_orders</code> table.</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-focal">Step 2 · Prove Slow</span>Run <code>EXPLAIN (ANALYZE, BUFFERS)</code> on Sta. Mesa 30-Day Orders</span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-slow-2">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy Query</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-slow-2" data-highlight="sql">EXPLAIN (ANALYZE, BUFFERS)
+SELECT order_id, branch_code, total_cents, created_at
+FROM pickup_orders
+WHERE branch_code = 'sta-mesa'
+  AND created_at &gt;= TIMESTAMPTZ '2026-11-30 23:59:59+08' - INTERVAL '30 days'
+ORDER BY created_at DESC
+LIMIT 50;</code></pre>
+              <p class="def-say"><strong>Point at on screen:</strong> <strong><code>Parallel Seq Scan</code></strong>, huge <code>Rows Removed by Filter</code>, thousands of <code>shared read/hit</code> buffers, and slow execution time (hundreds of ms+).</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-ok">Step 3 · Fix It Live</span>Re-Create Composite B-Tree Index &amp; Run <code>ANALYZE</code></span>
+              <button type="button" class="btn btn-primary btn-sm copy-btn" data-copy-target="def-slow-3">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy Step 3</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <pre><code id="def-slow-3" data-highlight="sql">CREATE INDEX idx_pickup_orders_branch_created
+  ON pickup_orders (branch_code, created_at DESC);
+ANALYZE pickup_orders;</code></pre>
+              <p class="def-say"><strong>Why:</strong> Builds the sorted <code>(branch_code, created_at DESC)</code> B-Tree and updates <code>pg_statistic</code> so the Query Planner switches plans immediately.</p>
+            </div>
+          </div>
+
+          <div class="example-box">
+            <div class="example-head">
+              <span class="example-title"><span class="tag tag-ok">Step 4 · Prove Fast</span>Re-Run the Exact Same <code>EXPLAIN (ANALYZE, BUFFERS)</code></span>
+              <button type="button" class="btn btn-sm copy-btn" data-copy-target="def-slow-2">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-copy"/></svg><span>Copy Query Again</span>
+              </button>
+            </div>
+            <div class="example-body">
+              <p class="def-say" style="margin-top:0;"><strong>Point at on screen:</strong> Plan flips from <code>Parallel Seq Scan</code> to <strong><code>Index Scan using idx_pickup_orders_branch_created</code></strong>, buffer touches collapse to tiny digits, and execution time drops to <strong>single-digit ms</strong>!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-ok" style="margin-top:14px;">
+          <h3 class="card-title"><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>Say Out Loud (2-Sentence Expert Explanation)</h3>
+          <p>"We place the equality filter column (<code>branch_code</code>) first and the range/sort column (<code>created_at DESC</code>) second so PostgreSQL jumps straight to Sta. Mesa's pre-sorted rows, cutting an <code>O(N)</code> full-table scan down to an <code>O(log N)</code> B-Tree lookup. The intentional DBMS tradeoff is a tiny amount of extra disk space and write maintenance per checkout <code>INSERT</code> in exchange for an orders-of-magnitude read speedup."</p>
+        </div>
+      </section>
+
+      <!-- SECTION 5: INDIVIDUAL 1-ON-1 RAPID-FIRE PROFESSOR DRILL -->
+      <section class="lesson-section" id="def-sec-5">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>5. Individual 1-on-1 Rapid-Fire Professor Drill (All 6 Members!)</h2>
+          <span class="tag tag-gold tabular" id="def-drill-progress">Practiced: 0 / 12</span>
+        </div>
+        <p class="section-intro">Every teammate must be able to answer any topic individually tomorrow. Filter by topic, draw a random question, answer out loud first, then reveal the 2-sentence expert answer.</p>
+
+        <div class="tryit-box">
+          <div class="tryit-head">
+            <div class="tryit-head-left">
+              <span class="tag tag-gold">1-on-1 Quizzer</span>
+              <span class="tryit-label">12 High-Probability Individual Defense Questions</span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-gold btn-sm" id="def-drill-random">
+                <svg class="ic-sm" aria-hidden="true"><use href="#ic-refresh"/></svg>
+                <span>Draw Random Professor Question</span>
+              </button>
+              <button type="button" class="btn-chip" id="def-drill-next">Next Question</button>
+            </div>
+          </div>
+
+          <div class="tryit-body">
+            <div class="preset-row" id="def-drill-topics" role="group" aria-label="Filter drill questions by topic"></div>
+
+            <div class="def-drill-stage" id="def-drill-stage">
+              <div class="card-head" style="margin-bottom:0;">
+                <div class="btn-row">
+                  <span class="tag tag-accent" id="def-drill-topic-tag">Schema/SQL</span>
+                  <span class="tag tabular" id="def-drill-counter">Question 1 of 12</span>
+                </div>
+                <button type="button" class="btn btn-sm" id="def-drill-mark">
+                  <svg class="ic-sm" aria-hidden="true"><use href="#ic-check"/></svg>
+                  <span id="def-drill-mark-label">Mark Practiced</span>
+                </button>
+              </div>
+
+              <p class="def-drill-q" id="def-drill-question"></p>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="def-drill-reveal" aria-expanded="false">
+                  <svg class="ic-sm" aria-hidden="true"><use href="#ic-book"/></svg>
+                  <span id="def-drill-reveal-label">Reveal Expert 2-Sentence Answer</span>
+                </button>
+              </div>
+
+              <div class="def-drill-ans hidden" id="def-drill-answer">
+                <p id="def-drill-answer-text"></p>
+                <div class="def-drill-anchor" id="def-drill-answer-anchor"></div>
+              </div>
+            </div>
+
+            <details class="qa-item">
+              <summary class="qa-summary">
+                <span>Browse All Filtered Rapid-Fire Questions</span>
+                <span class="tag tabular" id="def-drill-list-count">12 questions</span>
+              </summary>
+              <div class="qa-body">
+                <div class="def-drill-index" id="def-drill-list"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </article>
 
     <!-- =================================================================
          REFERENCE ATLAS: 6-LAPTOP ARCHITECTURE & 7-TABLE OPTION B ERD
@@ -4017,13 +4662,14 @@ ON pickup_orders (created_at, branch_code);</textarea>
 
   const SQL_KEYWORDS = new Set([
     'SELECT','FROM','WHERE','ORDER','BY','LIMIT','OFFSET','INSERT','INTO','VALUES',
-    'UPDATE','SET','DELETE','CREATE','TABLE','INDEX','UNIQUE','PRIMARY','KEY',
-    'FOREIGN','REFERENCES','ON','RESTRICT','CASCADE','CHECK','NOT','NULL','DEFAULT',
-    'JOIN','LEFT','RIGHT','INNER','AND','OR','IN','BETWEEN','AS','ASC','DESC',
-    'BEGIN','COMMIT','ROLLBACK','FOR','EXPLAIN','ANALYZE','BUFFERS','SHOW','COPY',
-    'PUBLICATION','SUBSCRIPTION','TRUE','FALSE','ANY','TEXT','INTEGER','BIGINT',
-    'SMALLINT','UUID','TIMESTAMPTZ','JSONB','BOOLEAN','FLOAT','REAL','INTERVAL',
-    'LIKE','ILIKE','CONCURRENTLY','USING','NOW','COALESCE','SUM','COUNT','LENGTH'
+    'UPDATE','SET','DELETE','CREATE','DROP','IF','EXISTS','TABLE','INDEX','UNIQUE',
+    'PRIMARY','KEY','FOREIGN','REFERENCES','ON','RESTRICT','CASCADE','CHECK','NOT',
+    'NULL','IS','DEFAULT','JOIN','LEFT','RIGHT','INNER','GROUP','AND','OR','IN',
+    'BETWEEN','AS','ASC','DESC','BEGIN','COMMIT','ROLLBACK','FOR','EXPLAIN','ANALYZE',
+    'BUFFERS','SHOW','COPY','PUBLICATION','SUBSCRIPTION','TRUE','FALSE','ANY','TEXT',
+    'INTEGER','BIGINT','SMALLINT','UUID','TIMESTAMPTZ','JSONB','BOOLEAN','FLOAT','REAL',
+    'INTERVAL','LIKE','ILIKE','CONCURRENTLY','USING','NOW','COALESCE','SUM','COUNT',
+    'MAX','LENGTH'
   ]);
 
   function highlightSql(raw) {
@@ -4143,7 +4789,7 @@ ON pickup_orders (created_at, branch_code);</textarea>
     try {
       const raw = localStorage.getItem(DONE_KEY);
       const arr = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(arr) ? arr.map(Number) : []);
+      return new Set(Array.isArray(arr) ? arr.map(Number).filter(n => n >= 1 && n <= TOTAL_LESSONS) : []);
     } catch (e) {
       return new Set();
     }
@@ -4193,22 +4839,25 @@ ON pickup_orders (created_at, branch_code);</textarea>
 
     navButtons.forEach(btn => {
       const n = Number(btn.getAttribute('data-lesson'));
-      const isDone = doneLessons.has(n);
+      const isRef = n <= 0;
+      const isDone = !isRef && doneLessons.has(n);
       btn.classList.toggle('is-done', isDone);
       const badge = btn.querySelector('.nav-num');
       if (badge) {
-        badge.textContent = isDone ? 'OK' : String(n).padStart(2, '0');
+        if (n === -1) badge.textContent = 'DEF';
+        else if (n === 0) badge.textContent = 'REF';
+        else badge.textContent = isDone ? 'OK' : String(n).padStart(2, '0');
       }
     });
 
-    const curDone = doneLessons.has(currentLesson);
+    const curDone = currentLesson > 0 && doneLessons.has(currentLesson);
     btnMarkDone.classList.toggle('btn-ok', curDone);
     botDoneLabel.textContent = curDone ? 'Lesson Completed' : 'Mark Lesson Complete';
   }
 
   function showLesson(num, opts) {
     const parsed = Number(num);
-    const target = Number.isFinite(parsed) ? Math.max(0, Math.min(TOTAL_LESSONS, parsed)) : 1;
+    const target = Number.isFinite(parsed) ? Math.max(-1, Math.min(TOTAL_LESSONS, parsed)) : 1;
     currentLesson = target;
 
     lessonPages.forEach(pg => {
@@ -4229,29 +4878,40 @@ ON pickup_orders (created_at, branch_code);</textarea>
     if (activePage) {
       const tier = activePage.getAttribute('data-tier') || '';
       const time = activePage.getAttribute('data-time') || '3 min read';
-      topCrumb.textContent = target === 0 ? 'Visual Reference Atlas · Architecture & ERD' : (tier + ' · Lesson ' + target + ' of ' + TOTAL_LESSONS);
+      if (target === -1) {
+        topCrumb.textContent = 'Reference · Defense Survival Kit (Tomorrow\'s Exam)';
+      } else if (target === 0) {
+        topCrumb.textContent = 'Visual Reference Atlas · Architecture & ERD';
+      } else {
+        topCrumb.textContent = tier + ' · Lesson ' + target + ' of ' + TOTAL_LESSONS;
+      }
       topTime.textContent = time;
     }
 
+    const isDefense = target === -1;
     const isAtlas = target === 0;
-    const isFirst = target <= 1;
+    const isRef = target <= 0;
+    const isFirstCourse = target === 1;
     const isLast = target === TOTAL_LESSONS;
-    btnTopPrev.disabled = isAtlas;
-    btnBotPrev.disabled = isAtlas;
+    btnTopPrev.disabled = isDefense;
+    btnBotPrev.disabled = isDefense;
     btnTopNext.disabled = isLast;
-    btnMarkDone.classList.toggle('hidden', isAtlas);
+    btnMarkDone.classList.toggle('hidden', isRef);
 
-    if (isAtlas) {
-      botPrevLabel.textContent = 'Visual Reference Atlas';
+    if (isDefense) {
+      botPrevLabel.textContent = 'Defense Survival Kit';
+      botNextLabel.textContent = 'Next: Architecture & ERD Atlas';
+    } else if (isAtlas) {
+      botPrevLabel.textContent = 'Prev: Defense Survival Kit';
       botNextLabel.textContent = 'Start Lesson 1: DB, DBMS, Schema & Tables';
-    } else if (!isFirst) {
+    } else if (!isFirstCourse) {
       const prevPg = document.getElementById('lesson-' + (target - 1));
       botPrevLabel.textContent = prevPg ? 'Prev: ' + (prevPg.getAttribute('data-title') || 'Previous') : 'Previous Lesson';
     } else {
       botPrevLabel.textContent = 'Prev: Visual Reference Atlas';
     }
 
-    if (!isAtlas) {
+    if (!isRef) {
       if (!isLast) {
         const nextPg = document.getElementById('lesson-' + (target + 1));
         botNextLabel.textContent = nextPg ? 'Mark Done & Next: ' + (nextPg.getAttribute('data-title') || 'Next') : 'Mark Done & Next';
@@ -4267,7 +4927,8 @@ ON pickup_orders (created_at, branch_code);</textarea>
       try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { /* noop */ }
     }
     if (!opts || !opts.noHash) {
-      try { history.replaceState(null, '', '#lesson-' + target); } catch (e) { /* noop */ }
+      const hashStr = target === -1 ? '#defense' : ('#lesson-' + target);
+      try { history.replaceState(null, '', hashStr); } catch (e) { /* noop */ }
     }
   }
 
@@ -4284,7 +4945,7 @@ ON pickup_orders (created_at, branch_code);</textarea>
   btnBotPrev.addEventListener('click', () => showLesson(currentLesson - 1));
 
   btnMarkDone.addEventListener('click', () => {
-    if (currentLesson === 0) return;
+    if (currentLesson <= 0) return;
     if (doneLessons.has(currentLesson)) doneLessons.delete(currentLesson);
     else doneLessons.add(currentLesson);
     saveDoneSet(doneLessons);
@@ -6549,6 +7210,241 @@ ON pickup_orders (created_at, branch_code);</textarea>
   });
 
   /* =========================================================================
+     18B. DEFENSE SURVIVAL KIT — SECTION JUMPS & 1-ON-1 RAPID-FIRE DRILL (12 Qs)
+     ========================================================================= */
+  document.querySelectorAll('.def-sec-jump').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const secId = btn.getAttribute('data-sec-target');
+      const sec = secId ? document.getElementById(secId) : null;
+      if (sec && typeof sec.scrollIntoView === 'function') {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+
+  const DEF_DRILL_KEY = 'kro_dbms_defense_drill_v1';
+  const DEF_DRILL_TOPICS = ['All', 'Schema/SQL', 'Transactions', 'Auth/Guest', 'Indexing', 'Replication/HAProxy'];
+  const DEF_DRILL_QS = [
+    {
+      id: 'd1',
+      topic: 'Schema/SQL',
+      q: 'Why did your team choose Option B (7 tables with JSONB) instead of normalizing every drink option into 10+ tables?',
+      a: 'Core transactional entities (users, branches, products, branch_stock, pickup_orders, order_items) stay strictly normalized with PK/FKs and CHECK constraints, while flexible drink/pastry modifiers live in JSONB. This removes 4 extra join tables, speeds up 1M-row COPY loads, and keeps logical replication simple while FastAPI validates allowed choices.',
+      anchor: 'Say first: Strict relational keys for money and stock; JSONB for flexible modifiers validated in FastAPI.'
+    },
+    {
+      id: 'd2',
+      topic: 'Schema/SQL',
+      q: 'Why store all prices as integer centavos (price_cents, total_cents) instead of FLOAT?',
+      a: 'Binary floating-point types cannot represent base-10 decimals like 0.10 exactly and accumulate rounding drift during SUM() revenue reports. Integer centavos (14500 = ₱145.00) guarantee exact arithmetic and compact 4- or 8-byte storage.',
+      anchor: 'Say first: Zero floating-point rounding drift in financial totals.'
+    },
+    {
+      id: 'd3',
+      topic: 'Schema/SQL',
+      q: 'Why duplicate product_name and unit_price_cents inside order_items if they already exist in products?',
+      a: 'It is intentional purchase-time snapshot denormalization for receipt audit integrity. If Cafe Latte rises from ₱150 to ₱170 next month, last month\'s receipt must still prove the customer paid ₱150.',
+      anchor: 'Say first: Intentional historical receipt snapshot so future price edits never rewrite past orders.'
+    },
+    {
+      id: 'd4',
+      topic: 'Schema/SQL',
+      q: 'Why do 6 domain foreign keys use ON DELETE RESTRICT while user_sessions uses ON DELETE CASCADE?',
+      a: 'ON DELETE RESTRICT prevents accidentally deleting a product, branch, or user referenced by past financial receipts. Only user_sessions uses ON DELETE CASCADE because login session tokens are temporary and should disappear cleanly if an account is removed.',
+      anchor: 'Say first: RESTRICT protects financial audit history; CASCADE cleans ephemeral login sessions.'
+    },
+    {
+      id: 'd5',
+      topic: 'Transactions',
+      q: 'How do you stop two customers from buying the last croissant at the exact same millisecond?',
+      a: 'Checkout runs inside one PostgreSQL transaction using SELECT ... FROM branch_stock ... FOR UPDATE, locking the branch-product row exclusively until COMMIT. Buyer 2 waits, reads quantity = 0 after Buyer 1 commits, rolls back cleanly, and gets HTTP 409 Conflict — backed by CHECK (quantity >= 0).',
+      anchor: 'Say first: Exclusive row lock (FOR UPDATE) plus PostgreSQL CHECK (quantity >= 0) guarantees zero overselling.'
+    },
+    {
+      id: 'd6',
+      topic: 'Transactions',
+      q: 'How does checkout prevent deadlocks when Buyer A orders [Latte, Croissant] and Buyer B orders [Croissant, Latte]?',
+      a: 'FastAPI sorts target stock rows deterministically with ORDER BY product_slug before acquiring FOR UPDATE locks. Because every transaction locks cafe-latte before ham-cheese-croissant, a circular wait cycle can never form.',
+      anchor: 'Say first: Deterministic lock ordering (ORDER BY product_slug) makes circular deadlocks impossible.'
+    },
+    {
+      id: 'd7',
+      topic: 'Transactions',
+      q: 'What prevents double stock deduction if a browser retries the same checkout request on flaky Wi-Fi?',
+      a: 'The client sends a UUID order_id and FastAPI computes a 64-char SHA-256 request_hash of the normalized cart. Replaying the same order_id with the same hash returns the saved receipt idempotently; reusing an order_id with a different cart returns HTTP 409 Conflict.',
+      anchor: 'Say first: Idempotent checkout via client UUID order_id and SHA-256 request_hash.'
+    },
+    {
+      id: 'd8',
+      topic: 'Auth/Guest',
+      q: 'Why use Argon2id and HttpOnly user_sessions cookies instead of SHA-256 or JWTs in localStorage?',
+      a: 'Argon2id is memory-hard and uniquely salted per user so leaked hashes resist GPU brute-force attacks, unlike plain SHA-256. Storing hashed session tokens in Primary-only user_sessions with HttpOnly cookies blocks XSS theft and allows instant server-side logout revocation.',
+      anchor: 'Say first: Memory-hard Argon2id passwords plus XSS-safe, instantly revocable HttpOnly sessions.'
+    },
+    {
+      id: 'd9',
+      topic: 'Auth/Guest',
+      q: 'How does Guest checkout work with zero PII while still stopping strangers from reading other guests\' receipts?',
+      a: 'Guest rows in pickup_orders store user_id = NULL with no name or email, and FastAPI mints a 32-byte random X-Guest-Receipt-Token whose SHA-256 digest is stored in guest_receipt_token_hash. Reading GET /api/v1/orders/{id} requires presenting that exact raw token header so nobody can enumerate receipts.',
+      anchor: 'Say first: user_id = NULL for zero PII, guarded by a SHA-256 hashed X-Guest-Receipt-Token.'
+    },
+    {
+      id: 'd10',
+      topic: 'Indexing',
+      q: 'Why does (branch_code, created_at DESC) beat (created_at DESC, branch_code) — and why not index every column?',
+      a: 'B-Tree indexes follow the Leftmost Prefix Rule: putting the equality column (branch_code) first jumps directly to one branch\'s rows already sorted newest-first, turning O(N) Seq Scan into O(log N) Index Scan. We avoid indexing every column because every extra index adds disk space and write overhead on every checkout INSERT.',
+      anchor: 'Say first: Equality-before-range (Leftmost Prefix) for reads, balanced against write amplification.'
+    },
+    {
+      id: 'd11',
+      topic: 'Replication/HAProxy',
+      q: 'Does Diane\'s HAProxy parse SQL queries to send SELECTs to replicas and INSERTs to the Primary?',
+      a: 'No — HAProxy runs at Layer-4 (mode tcp) and only balances NEW TCP connections without reading SQL. Menard\'s FastAPI backend chooses between the Write Pool (:5433 -> Michell Primary) and Read Pool (:5434 -> Replicas A & B round-robin).',
+      anchor: 'Say first: HAProxy balances Layer-4 TCP connections; FastAPI owns Read vs. Write routing.'
+    },
+    {
+      id: 'd12',
+      topic: 'Replication/HAProxy',
+      q: 'What does PostgreSQL logical replication NOT copy automatically, and why is user_sessions excluded from coffee_pub?',
+      a: 'Logical replication does not replicate DDL (CREATE/ALTER TABLE) or SERIAL sequence state, so we run Alembic migrations on Replicas first then Primary and use UUID keys. We exclude user_sessions so login/logout stays strictly Primary-only with zero replication lag, and exclude alembic_version to prevent primary-key collisions.',
+      anchor: 'Say first: No auto-DDL or sequence sync; 6-table coffee_pub keeps auth sessions Primary-only.'
+    }
+  ];
+
+  function loadDrillPracticed() {
+    try {
+      const raw = localStorage.getItem(DEF_DRILL_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveDrillPracticed(set) {
+    try { localStorage.setItem(DEF_DRILL_KEY, JSON.stringify(Array.from(set))); } catch (e) { /* noop */ }
+  }
+
+  const drillPracticed = loadDrillPracticed();
+  let drillTopic = 'All';
+  let drillIdx = 0;
+  let drillRevealed = false;
+
+  function getFilteredDrillQs() {
+    return drillTopic === 'All' ? DEF_DRILL_QS : DEF_DRILL_QS.filter(item => item.topic === drillTopic);
+  }
+
+  function renderDefenseDrill() {
+    const topicsEl = document.getElementById('def-drill-topics');
+    const progEl = document.getElementById('def-drill-progress');
+    const topicTagEl = document.getElementById('def-drill-topic-tag');
+    const counterEl = document.getElementById('def-drill-counter');
+    const qEl = document.getElementById('def-drill-question');
+    const revealBtn = document.getElementById('def-drill-reveal');
+    const revealLbl = document.getElementById('def-drill-reveal-label');
+    const ansBox = document.getElementById('def-drill-answer');
+    const ansText = document.getElementById('def-drill-answer-text');
+    const ansAnchor = document.getElementById('def-drill-answer-anchor');
+    const markBtn = document.getElementById('def-drill-mark');
+    const markLbl = document.getElementById('def-drill-mark-label');
+    const listCountEl = document.getElementById('def-drill-list-count');
+    const listEl = document.getElementById('def-drill-list');
+
+    if (!topicsEl || !qEl) return;
+
+    const pool = getFilteredDrillQs();
+    if (drillIdx >= pool.length || drillIdx < 0) drillIdx = 0;
+    const cur = pool[drillIdx];
+
+    progEl.textContent = 'Practiced: ' + drillPracticed.size + ' / ' + DEF_DRILL_QS.length;
+    progEl.className = 'tag tabular ' + (drillPracticed.size === DEF_DRILL_QS.length ? 'tag-ok' : 'tag-gold');
+
+    topicsEl.innerHTML = '';
+    DEF_DRILL_TOPICS.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn-chip' + (drillTopic === t ? ' is-active' : '');
+      b.textContent = t;
+      b.addEventListener('click', () => {
+        drillTopic = t;
+        drillIdx = 0;
+        drillRevealed = false;
+        renderDefenseDrill();
+      });
+      topicsEl.appendChild(b);
+    });
+
+    topicTagEl.textContent = cur.topic;
+    counterEl.textContent = 'Question ' + (drillIdx + 1) + ' of ' + pool.length;
+    qEl.textContent = cur.q;
+
+    const isDone = drillPracticed.has(cur.id);
+    markBtn.classList.toggle('btn-ok', isDone);
+    markLbl.textContent = isDone ? 'Practiced' : 'Mark Practiced';
+
+    revealBtn.setAttribute('aria-expanded', drillRevealed ? 'true' : 'false');
+    revealLbl.textContent = drillRevealed ? 'Hide Answer' : 'Reveal Expert 2-Sentence Answer';
+    ansBox.classList.toggle('hidden', !drillRevealed);
+    ansText.textContent = cur.a;
+    ansAnchor.textContent = cur.anchor;
+
+    listCountEl.textContent = pool.length + (pool.length === 1 ? ' question' : ' questions');
+    listEl.innerHTML = '';
+    pool.forEach((item, idx) => {
+      const rowBtn = document.createElement('button');
+      rowBtn.type = 'button';
+      rowBtn.className = 'def-drill-row-btn' + (idx === drillIdx ? ' is-current' : '');
+      const statusTag = drillPracticed.has(item.id)
+        ? '<span class="tag tag-ok">Done</span>'
+        : '<span class="tag">' + escapeHtml(item.topic) + '</span>';
+      rowBtn.innerHTML = '<span>' + (idx + 1) + '. ' + escapeHtml(item.q) + '</span>' + statusTag;
+      rowBtn.addEventListener('click', () => {
+        drillIdx = idx;
+        drillRevealed = false;
+        renderDefenseDrill();
+      });
+      listEl.appendChild(rowBtn);
+    });
+  }
+
+  document.getElementById('def-drill-reveal').addEventListener('click', () => {
+    drillRevealed = !drillRevealed;
+    renderDefenseDrill();
+  });
+
+  document.getElementById('def-drill-next').addEventListener('click', () => {
+    const pool = getFilteredDrillQs();
+    drillIdx = (drillIdx + 1) % pool.length;
+    drillRevealed = false;
+    renderDefenseDrill();
+  });
+
+  document.getElementById('def-drill-random').addEventListener('click', () => {
+    const pool = getFilteredDrillQs();
+    if (pool.length <= 1) {
+      drillIdx = 0;
+    } else {
+      let next = drillIdx;
+      while (next === drillIdx) {
+        next = Math.floor(Math.random() * pool.length);
+      }
+      drillIdx = next;
+    }
+    drillRevealed = false;
+    renderDefenseDrill();
+  });
+
+  document.getElementById('def-drill-mark').addEventListener('click', () => {
+    const pool = getFilteredDrillQs();
+    const cur = pool[drillIdx];
+    if (!cur) return;
+    if (drillPracticed.has(cur.id)) drillPracticed.delete(cur.id);
+    else drillPracticed.add(cur.id);
+    saveDrillPracticed(drillPracticed);
+    renderDefenseDrill();
+  });
+
+  /* =========================================================================
      19. INITIALIZE ALL MODULES
      ========================================================================= */
   highlightCodeBlocks();
@@ -6569,10 +7465,16 @@ ON pickup_orders (created_at, branch_code);</textarea>
   renderPlaybook();
   renderQaCards();
   renderFinalExam();
+  renderDefenseDrill();
 
   /* Restore lesson from URL hash if present */
-  const hashMatch = (window.location.hash || '').match(/^#lesson-(\d+)$/);
-  showLesson(hashMatch ? Number(hashMatch[1]) : 1, { noScroll: true, noHash: true });
+  const rawHash = window.location.hash || '';
+  if (rawHash === '#defense' || rawHash === '#lesson--1') {
+    showLesson(-1, { noScroll: true, noHash: true });
+  } else {
+    const hashMatch = rawHash.match(/^#lesson-(\d+)$/);
+    showLesson(hashMatch ? Number(hashMatch[1]) : 1, { noScroll: true, noHash: true });
+  }
 })();
 </script>
 </body>

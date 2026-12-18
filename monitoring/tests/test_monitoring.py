@@ -23,6 +23,7 @@ from monitoring.collector import (
     compute_tps,
     compute_wire_events,
     is_haproxy_server_down,
+    mask_sql_query,
     normalize_readonly_dsn,
     parse_haproxy_csv,
 )
@@ -74,6 +75,25 @@ class CollectorUnitTests(unittest.TestCase):
         self.assertIn("-c statement_timeout=5s", parsed_h["options"])
         self.assertNotIn("statement_timeout=0", parsed_h["options"])
         self.assertEqual(parsed_h["connect_timeout"], "3")
+        self.assertEqual(parsed_h["keepalives"], "1")
+        self.assertEqual(parsed_h["keepalives_idle"], "5")
+        self.assertEqual(parsed_h["keepalives_interval"], "2")
+        self.assertEqual(parsed_h["keepalives_count"], "2")
+        self.assertEqual(parsed_h["tcp_user_timeout"], "5000")
+
+    def test_mask_sql_query_covers_dollar_e_plain_and_comments(self) -> None:
+        raw = (
+            "SELECT * FROM users WHERE email = 'ana@example.com' "
+            "AND note = E'it\\'s secret@mail.com' "
+            "AND body = $$dollar_secret$$ "
+            "AND tok = $tag$tagged_hash$tag$ /* block secret */ -- line secret\n"
+            "LIMIT 5"
+        )
+        masked = mask_sql_query(raw, max_len=200)
+        for leaked in ("ana@example.com", "secret@mail.com", "dollar_secret", "tagged_hash", "block secret", "line secret"):
+            self.assertNotIn(leaked, masked)
+        self.assertIn("SELECT * FROM users WHERE email = '?'", masked)
+        self.assertIn("LIMIT 5", masked)
 
     def test_parse_haproxy_csv_and_invalid_html_rejection(self) -> None:
         parsed = parse_haproxy_csv(SAMPLE_HAPROXY_CSV)
@@ -117,6 +137,7 @@ class CollectorUnitTests(unittest.TestCase):
                 make_csv(100, 100, "UP"),
                 make_csv(150, 150, "UP"),
                 make_csv(550, 150, "DOWN 1/2"),
+                make_csv(550, 150, "DOWN 1/2"),  # Quiet poll after failover
             ]
         )
 
@@ -132,12 +153,40 @@ class CollectorUnitTests(unittest.TestCase):
             self.assertEqual(r2["replica_a_diane"]["window_share_pct"], 50.0)
             self.assertEqual(r2["replica_b_rei"]["window_share_pct"], 50.0)
 
-            # Poll 3: B is DOWN 1/2, +400 A / +0 B -> 100.0% A / 0.0% B immediately
+            # Poll 3: B flips to DOWN 1/2 (clears window), +400 A / +0 B -> 100.0% A / 0.0% B
             s3 = collector.poll_once()
             r3 = {s["name"]: s for s in s3["haproxy"]["read"]["servers"]}
             self.assertEqual(r3["replica_a_diane"]["window_share_pct"], 100.0)
             self.assertEqual(r3["replica_b_rei"]["window_share_pct"], 0.0)
             self.assertTrue(r3["replica_b_rei"]["is_down"])
+
+            # Poll 4: Quiet poll while B stays DOWN -> stays 100.0% A / 0.0% B (no 90/10 bleed!)
+            s4 = collector.poll_once()
+            r4 = {s["name"]: s for s in s4["haproxy"]["read"]["servers"]}
+            self.assertEqual(r4["replica_a_diane"]["window_share_pct"], 100.0)
+            self.assertEqual(r4["replica_b_rei"]["window_share_pct"], 0.0)
+        collector.stop()
+
+    def test_stuck_node_times_out_without_freezing_collector_or_stop(self) -> None:
+        gate = threading.Event()
+        collector = LiveMonitorCollector(MonitorConfig(poll_interval_seconds=2.0))
+
+        def slow_pg(role: str, raw_dsn: str):
+            if role == "replica_b":
+                gate.wait(timeout=5.0)
+            return collector._unconfigured_db(role)
+
+        try:
+            with patch.object(collector, "_poll_postgres_node", side_effect=slow_pg):
+                t0 = time.monotonic()
+                snap = collector.poll_once(poll_timeout_seconds=0.15)
+                elapsed = time.monotonic() - t0
+                self.assertLess(elapsed, 1.5)
+                self.assertEqual(snap["databases"]["replica_b"]["status"], "timeout")
+                self.assertEqual(snap["databases"]["primary"]["status"], "not_configured")
+        finally:
+            gate.set()
+            collector.stop()
 
     def test_collector_loop_resilience_and_null_replay_lsn_and_superuser_guard(self) -> None:
         # 1. Background loop survives an exception in poll_once() and recovers on next tick
@@ -225,6 +274,7 @@ class CollectorUnitTests(unittest.TestCase):
             self.assertIsNone(res_ok["replication"][0]["replay_lag_bytes"])
             self.assertEqual(res_ok["replication_slots"][0]["retained_wal_bytes"], 267000)
             self.assertEqual(res_ok["replication_slots"][0]["wal_status"], "reserved")
+        su_collector.stop()
 
     def test_math_helpers(self) -> None:
         self.assertIsNone(compute_buffer_hit_ratio(0, 0))
@@ -548,6 +598,7 @@ class LiveServerIntegrationTests(unittest.TestCase):
                 bad_snap = bad_collector.poll_once()
                 self.assertEqual(bad_snap["telemetry"]["status"], "error")
                 self.assertEqual(bad_snap["hosts"]["primary"]["status"], "error")
+                bad_collector.stop()
 
                 # Path traversal must be rejected
                 with self.assertRaises(HTTPError) as ctx:

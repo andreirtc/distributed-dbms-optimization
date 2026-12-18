@@ -43,6 +43,7 @@
     return (
       s === "OFFLINE" ||
       s === "ERROR" ||
+      s === "TIMEOUT" ||
       s === "UNSAFE_CONFIG" ||
       s.startsWith("DOWN") ||
       s.startsWith("MAINT") ||
@@ -241,9 +242,10 @@
   }
 
   function renderSnapshot(snap) {
+    const pollMs = Math.max(500, Number(snap.poll_interval_seconds || POLL_MS / 1000) * 1000);
     const snapTsMs = snap.timestamp_utc ? Date.parse(snap.timestamp_utc) : Number.NaN;
     const ageMs = Number.isNaN(snapTsMs) ? 0 : Date.now() - snapTsMs;
-    const isStale = ageMs > 3 * POLL_MS || Boolean(snap.collector_error);
+    const isStale = ageMs > 3 * pollMs || Boolean(snap.collector_error);
     const dt = Number.isNaN(snapTsMs) ? new Date() : new Date(snapTsMs);
     $("utc-clock").textContent = dt.toLocaleTimeString();
 
@@ -292,14 +294,14 @@
     if (snap.collector_error) {
       alerts.push(`<strong>Collector error:</strong> ${esc(snap.collector_error)}`);
     }
-    if (ageMs > 3 * POLL_MS) {
-      alerts.push(`<strong>STALE DATA:</strong> Last snapshot was ${(ageMs / 1000).toFixed(1)}s ago (> 3x poll interval).`);
+    if (ageMs > 3 * pollMs) {
+      alerts.push(`<strong>STALE DATA:</strong> Last snapshot was ${(ageMs / 1000).toFixed(1)}s ago (> 3x ${(pollMs / 1000).toFixed(0)}s poll interval).`);
     }
-    if (primary.status === "offline" || primary.status === "driver_missing" || primary.status === "unsafe_config") {
+    if (primary.status === "offline" || primary.status === "timeout" || primary.status === "driver_missing" || primary.status === "unsafe_config") {
       alerts.push(`<strong>Primary PostgreSQL (${esc(primary.status)}):</strong> ${esc(primary.error || "Unable to connect")}`);
     }
-    if (ha.status === "error") {
-      alerts.push(`<strong>HAProxy stats error:</strong> ${esc(ha.error || "Invalid ;csv response")}`);
+    if (ha.status === "error" || ha.status === "timeout") {
+      alerts.push(`<strong>HAProxy stats (${esc(ha.status)}):</strong> ${esc(ha.error || "Invalid ;csv response")}`);
     }
     if (alerts.length > 0) {
       banner.classList.remove("is-hidden");
@@ -419,7 +421,7 @@
 
     function updateReplicaSvg(key, db, ledId, rectId, statId, subId, walWireId, readWireId, hostLabel) {
       const haSrv = readMap[key];
-      const down = db.status === "offline" || db.status === "unsafe_config" || Boolean(haSrv?.is_down) || isDownStatus(haSrv?.status);
+      const down = db.status === "offline" || db.status === "timeout" || db.status === "unsafe_config" || Boolean(haSrv?.is_down) || isDownStatus(haSrv?.status);
       $(ledId).setAttribute("fill", dotColor(down ? "offline" : db.status));
       $(rectId).setAttribute("stroke", down ? "#c0281c" : "#2349bf");
       $(rectId).setAttribute("stroke-dasharray", down ? "5 4" : "");
@@ -588,6 +590,18 @@
             <td><strong>${label}</strong></td>
             <td class="${Number(h.cpu_pct) >= 75 ? "c-write" : "c-ok"}">${fmtNum(h.cpu_pct, 1)}%</td>
             <td>${fmtNum(h.ram_pct, 0)}%</td>
+          </tr>`;
+        }
+        if (h && h.status === "error") {
+          return `<tr>
+            <td>${label}</td>
+            <td colspan="2" class="c-write" title="${esc(h.error || "")}">ERROR</td>
+          </tr>`;
+        }
+        if (h && h.status === "timeout") {
+          return `<tr>
+            <td>${label}</td>
+            <td colspan="2" class="c-write" title="${esc(h.error || "")}">TIMEOUT</td>
           </tr>`;
         }
         return `<tr>

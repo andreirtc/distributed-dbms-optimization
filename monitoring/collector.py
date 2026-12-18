@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import base64
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 import csv
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -110,6 +110,11 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
         query["options"] = _merge_ro(query.get("options", ""))
         query.setdefault("application_name", "jc_live_monitor")
         query["connect_timeout"] = _clamp_timeout(query.get("connect_timeout"))
+        query.setdefault("keepalives", "1")
+        query.setdefault("keepalives_idle", "5")
+        query.setdefault("keepalives_interval", "2")
+        query.setdefault("keepalives_count", "2")
+        query.setdefault("tcp_user_timeout", "5000")
         return urlunsplit(
             (parts.scheme, parts.netloc, parts.path, urlencode(query, quote_via=quote), parts.fragment)
         )
@@ -122,6 +127,11 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
         parsed["options"] = _merge_ro(str(parsed.get("options") or ""))
         parsed.setdefault("application_name", "jc_live_monitor")
         parsed["connect_timeout"] = _clamp_timeout(parsed.get("connect_timeout"))
+        parsed.setdefault("keepalives", "1")
+        parsed.setdefault("keepalives_idle", "5")
+        parsed.setdefault("keepalives_interval", "2")
+        parsed.setdefault("keepalives_count", "2")
+        parsed.setdefault("tcp_user_timeout", "5000")
         return conninfo.make_conninfo(**parsed)
 
     ro_opts = _merge_ro("")
@@ -130,8 +140,28 @@ def normalize_readonly_dsn(dsn: str | None) -> str:
     if "application_name=" not in cleaned:
         cleaned = f"{cleaned} application_name=jc_live_monitor"
     cleaned = re.sub(r"\bconnect_timeout=\S+", "", cleaned).strip()
-    cleaned = f"{cleaned} connect_timeout=3"
+    cleaned = (
+        f"{cleaned} connect_timeout=3 keepalives=1 keepalives_idle=5 "
+        "keepalives_interval=2 keepalives_count=2 tcp_user_timeout=5000"
+    )
     return cleaned
+
+
+def mask_sql_query(query: str | None, max_len: int = 100) -> str:
+    """Mask SQL literals and comments in Python so emails/hashes/tokens never leak.
+
+    Order: dollar quotes -> E-strings -> plain strings -> block/line comments.
+    """
+    text = str(query or "")
+    if not text:
+        return ""
+    text = re.sub(r"\$((?:[A-Za-z_][A-Za-z0-9_]*)?)\$.*?\$\1\$", "'?'", text, flags=re.DOTALL)
+    text = re.sub(r"[eE]'(?:\\.|''|[^'\\])*'", "'?'", text, flags=re.DOTALL)
+    text = re.sub(r"'(?:''|[^'])*'", "'?'", text, flags=re.DOTALL)
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    text = re.sub(r"--[^\r\n]*", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:max_len]
 
 
 def parse_node_agent_urls(raw: str) -> dict[str, str]:
@@ -476,11 +506,14 @@ class LiveMonitorCollector:
         self._prev_snapshot: dict[str, Any] | None = None
         self._prev_xacts: dict[str, tuple[int, float]] = {}
         self._haproxy_read_window: deque[tuple[float, dict[str, int]]] = deque(maxlen=15)
+        self._prev_haproxy_down: dict[str, bool] = {}
         self._seen_telemetry_ids: deque[str] = deque(maxlen=500)
         self._seen_telemetry_set: set[str] = set()
         self._latest: dict[str, Any] = self._build_initial_snapshot()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="monitor-poll")
+        self._inflight: dict[str, Future[Any]] = {}
         self._local_sampler: Any = None
         try:
             from monitoring.node_agent import HostMetricsSampler
@@ -625,12 +658,12 @@ class LiveMonitorCollector:
                     total_xacts = int(db_stat.get("total_xacts") or 0)
                     prev_x = self._prev_xacts.get(role)
                     if prev_x is not None:
-                        # Subtract 1 for the previous monitor read-only poll transaction
-                        adjusted_xacts = max(prev_x[0], total_xacts - 1)
+                        # Subtract 2 commits per poll (fresh backend startup + read-only poll tx)
+                        adjusted_xacts = max(prev_x[0], total_xacts - 2)
                         out["tps"] = compute_tps(prev_x[0], adjusted_xacts, now_mono - prev_x[1])
                     self._prev_xacts[role] = (total_xacts, now_mono)
 
-                    # Active/waiting client queries & row locks (mask string literals for privacy)
+                    # Active/waiting client queries & row locks (literals/comments masked in Python)
                     cur.execute(
                         """
                         SELECT
@@ -640,7 +673,7 @@ class LiveMonitorCollector:
                             wait_event_type,
                             wait_event,
                             ROUND(EXTRACT(EPOCH FROM (now() - query_start))::numeric * 1000, 1) AS duration_ms,
-                            LEFT(regexp_replace(query, '''[^'']*''', '''?''', 'g'), 100) AS query_snippet
+                            LEFT(query, 500) AS query_snippet
                         FROM pg_stat_activity
                         WHERE datname = current_database()
                           AND backend_type = 'client backend'
@@ -660,7 +693,7 @@ class LiveMonitorCollector:
                             "duration_ms": float(r["duration_ms"])
                             if r["duration_ms"] is not None
                             else 0.0,
-                            "query": r["query_snippet"],
+                            "query": mask_sql_query(r["query_snippet"], 100),
                         }
                         for r in cur.fetchall()
                     ]
@@ -778,7 +811,7 @@ class LiveMonitorCollector:
                                     rows,
                                     shared_blks_hit,
                                     shared_blks_read,
-                                    LEFT(regexp_replace(regexp_replace(query, '''[^'']*''', '''?''', 'g'), '\\s+', ' ', 'g'), 95) AS query_snippet
+                                    LEFT(query, 500) AS query_snippet
                                 FROM pg_stat_statements
                                 WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                                   AND calls > 0
@@ -797,7 +830,7 @@ class LiveMonitorCollector:
                                     "rows": int(r["rows"] or 0),
                                     "shared_blks_hit": int(r["shared_blks_hit"] or 0),
                                     "shared_blks_read": int(r["shared_blks_read"] or 0),
-                                    "query": r["query_snippet"],
+                                    "query": mask_sql_query(r["query_snippet"], 95),
                                 }
                                 for r in cur.fetchall()
                             ]
@@ -928,7 +961,7 @@ class LiveMonitorCollector:
         return hosts
 
     def _apply_haproxy_read_deltas(self, haproxy: dict[str, Any]) -> None:
-        """Compute per-poll & short-window delta read shares so failover shows 100% on healthy replica."""
+        """Compute rolling 15s window delta read shares and clear window on server is_down change."""
         if haproxy.get("status") != "online":
             return
         servers = (haproxy.get("read") or {}).get("servers") or []
@@ -941,6 +974,11 @@ class LiveMonitorCollector:
             if isinstance(s, dict)
         }
 
+        curr_down = {str(s.get("name")): bool(s.get("is_down")) for s in servers}
+        if self._prev_haproxy_down and curr_down != self._prev_haproxy_down:
+            self._haproxy_read_window.clear()
+        self._prev_haproxy_down = curr_down
+
         poll_deltas: dict[str, int] = {}
         for s in servers:
             name = str(s.get("name"))
@@ -951,54 +989,128 @@ class LiveMonitorCollector:
             poll_deltas[name] = delta
 
         now_mono = time.monotonic()
-        poll_tot = sum(poll_deltas.values())
         self._haproxy_read_window.append((now_mono, poll_deltas))
 
-        # Prune entries older than 15 seconds for idle smoothing
+        # Prune entries older than 15 seconds and always compute shares from the rolling window
         cutoff = now_mono - 15.0
         while self._haproxy_read_window and self._haproxy_read_window[0][0] < cutoff:
             self._haproxy_read_window.popleft()
 
-        if poll_tot > 0:
-            # Active traffic right now -> reflect live routing immediately (e.g. 100% Replica A on failover)
-            for s in servers:
-                s["window_share_pct"] = round(100.0 * s["delta_conn"] / poll_tot, 1)
-            haproxy["read"]["window_total_delta_conn"] = poll_tot
+        agg: dict[str, int] = {}
+        for _, dmap in self._haproxy_read_window:
+            for k, v in dmap.items():
+                agg[k] = agg.get(k, 0) + v
+        win_tot = sum(agg.values())
+        haproxy["read"]["window_total_delta_conn"] = win_tot
+        for s in servers:
+            name = str(s.get("name"))
+            s["window_share_pct"] = (
+                round(100.0 * agg.get(name, 0) / win_tot, 1) if win_tot > 0 else None
+            )
+
+    def _submit_or_reuse(self, key: str, fn: Any, *args: Any) -> Future[Any]:
+        """Submit poll task to long-lived executor without stacking duplicates on a hung node."""
+        existing = self._inflight.get(key)
+        if existing is not None and not existing.done():
+            return existing
+        fut = self._executor.submit(fn, *args)
+        self._inflight[key] = fut
+        return fut
+
+    def poll_once(self, poll_timeout_seconds: float = 4.0) -> dict[str, Any]:
+        # Poll all DBs, HAProxy, FastAPI telemetry, and host agents in parallel with hard wait bound
+        futs: dict[str, Future[Any]] = {
+            "db:primary": self._submit_or_reuse(
+                "db:primary", self._poll_postgres_node, "primary", self.config.primary_dsn
+            ),
+            "db:replica_a": self._submit_or_reuse(
+                "db:replica_a", self._poll_postgres_node, "replica_a", self.config.replica_a_dsn
+            ),
+            "db:replica_b": self._submit_or_reuse(
+                "db:replica_b", self._poll_postgres_node, "replica_b", self.config.replica_b_dsn
+            ),
+            "haproxy": self._submit_or_reuse("haproxy", self._poll_haproxy),
+            "telemetry": self._submit_or_reuse("telemetry", self._poll_telemetry),
+        }
+        for name, url in self.config.node_agent_urls.items():
+            futs[f"host:{name}"] = self._submit_or_reuse(
+                f"host:{name}", self._poll_single_host, name, url
+            )
+
+        done, _ = wait(futs.values(), timeout=poll_timeout_seconds)
+
+        def _resolve_db(role: str) -> dict[str, Any]:
+            fut = futs[f"db:{role}"]
+            if fut not in done:
+                out = self._unconfigured_db(role)
+                out["status"] = "timeout"
+                out["error"] = f"Poll timed out after {poll_timeout_seconds:.1f}s (half-open connection or hung node)"
+                return out
+            self._inflight.pop(f"db:{role}", None)
+            try:
+                return fut.result()
+            except Exception as exc:
+                out = self._unconfigured_db(role)
+                out["status"] = "offline"
+                out["error"] = str(exc)
+                return out
+
+        databases = {
+            "primary": _resolve_db("primary"),
+            "replica_a": _resolve_db("replica_a"),
+            "replica_b": _resolve_db("replica_b"),
+        }
+
+        if futs["haproxy"] not in done:
+            haproxy: dict[str, Any] = {
+                "status": "timeout",
+                "error": f"HAProxy stats timed out after {poll_timeout_seconds:.1f}s",
+                "write": {},
+                "read": {"servers": []},
+            }
         else:
-            # Brief pause between bursts -> aggregate last 15s window; None if 0 new reads
-            agg: dict[str, int] = {}
-            for _, dmap in self._haproxy_read_window:
-                for k, v in dmap.items():
-                    agg[k] = agg.get(k, 0) + v
-            win_tot = sum(agg.values())
-            haproxy["read"]["window_total_delta_conn"] = win_tot
-            for s in servers:
-                name = str(s.get("name"))
-                s["window_share_pct"] = (
-                    round(100.0 * agg.get(name, 0) / win_tot, 1) if win_tot > 0 else None
-                )
+            self._inflight.pop("haproxy", None)
+            try:
+                haproxy = futs["haproxy"].result()
+            except Exception as exc:
+                haproxy = {"status": "error", "error": str(exc), "write": {}, "read": {"servers": []}}
 
-    def poll_once(self) -> dict[str, Any]:
-        # Poll all DBs, HAProxy, FastAPI telemetry, and host agents in parallel
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            f_pri = pool.submit(self._poll_postgres_node, "primary", self.config.primary_dsn)
-            f_repa = pool.submit(self._poll_postgres_node, "replica_a", self.config.replica_a_dsn)
-            f_repb = pool.submit(self._poll_postgres_node, "replica_b", self.config.replica_b_dsn)
-            f_ha = pool.submit(self._poll_haproxy)
-            f_tel = pool.submit(self._poll_telemetry)
-            f_hosts = {
-                name: pool.submit(self._poll_single_host, name, url)
-                for name, url in self.config.node_agent_urls.items()
+        if futs["telemetry"] not in done:
+            telemetry: dict[str, Any] = {
+                "status": "timeout",
+                "error": f"Telemetry timed out after {poll_timeout_seconds:.1f}s",
+                "recent": [],
+                "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
             }
+        else:
+            self._inflight.pop("telemetry", None)
+            try:
+                telemetry = futs["telemetry"].result()
+            except Exception as exc:
+                telemetry = {
+                    "status": "error",
+                    "error": str(exc),
+                    "recent": [],
+                    "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
+                }
 
-            databases = {
-                "primary": f_pri.result(),
-                "replica_a": f_repa.result(),
-                "replica_b": f_repb.result(),
-            }
-            haproxy = f_ha.result()
-            telemetry = f_tel.result()
-            hosts = self._finalize_hosts({name: fut.result() for name, fut in f_hosts.items()})
+        polled_hosts: dict[str, Any] = {}
+        for name in self.config.node_agent_urls:
+            key = f"host:{name}"
+            fut = futs[key]
+            if fut not in done:
+                polled_hosts[name] = {
+                    "node": name,
+                    "status": "timeout",
+                    "error": f"Host agent timed out after {poll_timeout_seconds:.1f}s",
+                }
+            else:
+                self._inflight.pop(key, None)
+                try:
+                    polled_hosts[name] = fut.result()
+                except Exception as exc:
+                    polled_hosts[name] = {"node": name, "status": "error", "error": str(exc)}
+        hosts = self._finalize_hosts(polled_hosts)
 
         online_replicas = sum(
             1 for r in ("replica_a", "replica_b") if databases[r]["status"] == "online"
@@ -1157,3 +1269,4 @@ class LiveMonitorCollector:
         self._stop_event.set()
         if self._thread is not None:
             self._thread.join(timeout=2.0)
+        self._executor.shutdown(wait=False, cancel_futures=True)

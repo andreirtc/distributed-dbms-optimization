@@ -1,0 +1,5 @@
+# Local Gate 3 benchmark artifacts & scratch exports (use `git add -f` only for tiny verified summaries)
+.env
+results/*.json
+results/*.md
+__pycache__/

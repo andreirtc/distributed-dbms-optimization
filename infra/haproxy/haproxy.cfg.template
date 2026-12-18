@@ -31,7 +31,7 @@ defaults
 listen pg_write
     bind <DIANE_LAN_IP>:5433
     mode tcp
-    server pg_primary <PRIMARY_LAN_IP>:5432 check inter 3s fall 3 rise 2
+    server pg_primary <PRIMARY_LAN_IP>:5432 check inter 2s fall 2 rise 2
 
 # READ ENDPOINT: Logical Replicas ONLY (Diane Replica A + Rei Replica B)
 # Balances NEW TCP connections (not individual SQL queries).
@@ -39,8 +39,8 @@ listen pg_read
     bind <DIANE_LAN_IP>:5434
     mode tcp
     balance roundrobin
-    server replica_a <REPLICA_A_LAN_IP>:5432 check inter 3s fall 3 rise 2
-    server replica_b <REPLICA_B_LAN_IP>:5432 check inter 3s fall 3 rise 2
+    server replica_a <REPLICA_A_LAN_IP>:5432 check inter 2s fall 2 rise 2
+    server replica_b <REPLICA_B_LAN_IP>:5432 check inter 2s fall 2 rise 2
 
 # READ-ONLY STATS ENDPOINT for JC's Monitoring Dashboard (Windows 2)
 # Poll URL: http://<DIANE_LAN_IP>:8404/stats;csv

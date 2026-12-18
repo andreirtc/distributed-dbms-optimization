@@ -102,7 +102,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   echo ""
   echo "[DRY RUN] No database changes made."
   echo "  1. Check local PostgreSQL 18 and ensure ${LOCAL_DB} exists (or create it empty)."
-  echo "  2. Clear MIGRATION_DATABASE_URL / DATABASE_URL / PGHOSTADDR / PGSERVICE and run:"
+  echo "  2. Clear MIGRATION_DATABASE_URL / DATABASE_URL / PGHOSTADDR / PGSERVICE / PGSERVICEFILE and run:"
   echo "       alembic -c schema/alembic.ini upgrade head"
   echo "  3. Run schema/scripts/setup_roles.sql -v node=replica and verify_roles.sql."
   echo "  4. Prompt silently for ${REPL_USER} password and test ${PUBLICATION} on Primary."
@@ -118,23 +118,23 @@ if [[ -z "$ALEMBIC" ]]; then
 fi
 
 # Guard against accidentally targeting a different DB via inherited env vars
-unset MIGRATION_DATABASE_URL DATABASE_URL PGHOSTADDR PGSERVICE
+unset MIGRATION_DATABASE_URL DATABASE_URL PGHOSTADDR PGSERVICE PGSERVICEFILE
 
 echo ""
 echo "[1/7] Checking local PostgreSQL 18 readiness..."
 "$PSQL" -v ON_ERROR_STOP=1 -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d postgres \
   -c "SELECT current_setting('server_version') AS pg_version, current_user;"
 
-DB_EXISTS="$("$PSQL" -tAc "SELECT 1 FROM pg_database WHERE datname = :'db'" \
-  -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d postgres -v db="$LOCAL_DB")"
+DB_EXISTS="$("$PSQL" -tA -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d postgres -v db="$LOCAL_DB" \
+  <<< "SELECT 1 FROM pg_database WHERE datname = :'db';")"
 if [[ "$DB_EXISTS" != "1" ]]; then
   echo "Creating local database ${LOCAL_DB}..."
   "$PSQL" -v ON_ERROR_STOP=1 -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d postgres \
     -c "CREATE DATABASE \"${LOCAL_DB}\";"
 fi
 
-SUB_EXISTS="$("$PSQL" -tAc "SELECT 1 FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE d.datname = current_database() AND s.subname = :'sub'" \
-  -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" -v sub="$SUB_NAME")"
+SUB_EXISTS="$("$PSQL" -tA -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" -v sub="$SUB_NAME" \
+  <<< "SELECT 1 FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE d.datname = current_database() AND s.subname = :'sub';")"
 
 echo ""
 echo "[2/7] Applying Alembic migrations (including Gate 3 indexes) on Replica A..."
@@ -168,11 +168,19 @@ if [[ "$SUB_EXISTS" == "1" ]]; then
   echo ""
   echo "[5/7] Subscription '${SUB_NAME}' already exists — skipping CREATE SUBSCRIPTION."
 else
-  # Refuse to subscribe into a non-empty database to prevent PK collisions during copy_data
-  NON_EMPTY="$("$PSQL" -tAc "SELECT count(*) FROM (SELECT 1 FROM pickup_orders LIMIT 1) t" \
-    -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB")"
+  # Refuse to subscribe into a non-empty database across all 6 replicated domain tables
+  NON_EMPTY="$("$PSQL" -tA -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" <<'SQL'
+SELECT
+  (SELECT count(*) FROM (SELECT 1 FROM public.users LIMIT 1) t)
+  + (SELECT count(*) FROM (SELECT 1 FROM public.branches LIMIT 1) t)
+  + (SELECT count(*) FROM (SELECT 1 FROM public.products LIMIT 1) t)
+  + (SELECT count(*) FROM (SELECT 1 FROM public.branch_stock LIMIT 1) t)
+  + (SELECT count(*) FROM (SELECT 1 FROM public.pickup_orders LIMIT 1) t)
+  + (SELECT count(*) FROM (SELECT 1 FROM public.order_items LIMIT 1) t);
+SQL
+)"
   if [[ "$NON_EMPTY" != "0" ]]; then
-    echo "ERROR: Local '${LOCAL_DB}.pickup_orders' is not empty. Drop/recreate an empty DB before initial subscription." >&2
+    echo "ERROR: One or more of the 6 replicated tables in '${LOCAL_DB}' already contain rows. Drop/recreate an empty DB before initial subscription." >&2
     exit 1
   fi
 
@@ -195,15 +203,15 @@ fi
 unset REPL_PASSWORD ESCAPED_PW CONNINFO
 
 echo ""
-echo "[6/7] Waiting for all 6 replicated tables to reach ready state ('r')..."
-for attempt in $(seq 1 60); do
-  READY_COUNT="$("$PSQL" -tAc "SELECT count(*) FROM pg_subscription_rel sr JOIN pg_subscription s ON s.oid = sr.srsubid WHERE s.subname = :'sub' AND sr.srsubstate = 'r'" \
-    -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" -v sub="$SUB_NAME")"
-  echo "  attempt ${attempt}/60: ready tables = ${READY_COUNT}/6"
+echo "[6/7] Waiting for all 6 replicated tables to reach ready state ('r') (up to 15 min)..."
+for attempt in $(seq 1 180); do
+  READY_COUNT="$("$PSQL" -tA -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" -v sub="$SUB_NAME" \
+    <<< "SELECT count(*) FROM pg_subscription_rel sr JOIN pg_subscription s ON s.oid = sr.srsubid JOIN pg_database d ON d.oid = s.subdbid WHERE d.datname = current_database() AND s.subname = :'sub' AND sr.srsubstate = 'r';")"
+  echo "  attempt ${attempt}/180: ready tables = ${READY_COUNT}/6"
   if [[ "${READY_COUNT:-0}" -ge 6 ]]; then
     break
   fi
-  sleep 2
+  sleep 5
 done
 
 echo ""

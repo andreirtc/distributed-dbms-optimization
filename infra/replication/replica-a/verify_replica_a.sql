@@ -12,7 +12,7 @@ DECLARE
     v_sub_enabled boolean;
     v_ready_count integer;
     v_worker_pid integer;
-    v_ro_default text;
+    v_ro_default boolean;
     v_session_count bigint;
 BEGIN
     -- 1. PostgreSQL 18 check
@@ -84,7 +84,7 @@ BEGIN
     END IF;
 
     -- 6. coffee_readonly default_transaction_read_only = on & user_sessions empty
-    SELECT setconfig[1] INTO v_ro_default
+    SELECT ('default_transaction_read_only=on' = ANY(s.setconfig)) INTO v_ro_default
     FROM pg_db_role_setting s
     JOIN pg_roles r ON r.oid = s.setrole
     WHERE r.rolname = 'coffee_readonly'
@@ -92,7 +92,7 @@ BEGIN
 
     SELECT count(*) INTO v_session_count FROM public.user_sessions;
 
-    IF v_ro_default = 'default_transaction_read_only=on' AND v_session_count = 0 THEN
+    IF COALESCE(v_ro_default, false) AND v_session_count = 0 THEN
         RAISE NOTICE 'PASS [6/6] coffee_readonly defaults to read-only and user_sessions is empty (Primary-only)';
     ELSE
         RAISE EXCEPTION 'FAIL [6/6] Check coffee_readonly (%) and user_sessions row count (%)', v_ro_default, v_session_count;

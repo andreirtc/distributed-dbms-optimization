@@ -41,10 +41,10 @@ python -m venv .venv
 ## 2. Automated Gate 3 Runner (`benchmarks/run_sql_benchmarks.py`)
 
 A read-only Python runner is included at [`../run_sql_benchmarks.py`](../run_sql_benchmarks.py):
-- Enforces percent-encoded URI options (`-c default_transaction_read_only=on -c statement_timeout=60s`, `application_name=jc_gate3_bench`) so libpq parses every URL cleanly without `+` errors.
-- Connects with `autocommit=True` and `prepare_threshold=None` so PostgreSQL never silently switches from custom plans to generic prepared plans after iteration 5.
-- Runs timed client round-trip iterations **before** `EXPLAIN (ANALYZE, BUFFERS)` and runs exact `SELECT count(*)` **after** all timings so `cold_first_ms` is genuinely cold.
-- Diffs `pg_stat_statements` before/after the run and validates Before/After pairs strictly (`--strict` fails on mismatched `server_addr`, `cache_state`, `planner_settings`, `prepare_threshold`, `iterations`, row counts, missing scenarios, `rows_returned == 0`, or missing expected indexes).
+- Always strips any conflicting `default_transaction_read_only` / `statement_timeout` flags and appends `-c default_transaction_read_only=on -c statement_timeout=60s` (`application_name=jc_gate3_bench`) with percent-encoded URI options (`quote_via=quote`, never `+`), then verifies `current_setting('transaction_read_only') = 'on'` on the live PostgreSQL session before running any query.
+- Connects with `autocommit=True` and `prepare_threshold=None` (recording `conn.prepare_threshold` in metadata) so PostgreSQL never silently switches from custom plans to generic prepared plans after iteration 5.
+- Runs timed client round-trip iterations **before** `EXPLAIN (ANALYZE, BUFFERS)` and runs exact `SELECT count(*)` **after** all timings. The first iteration is recorded honestly as `first_run_ms` (note: in a multi-scenario run, only the first scenario touching a table sees empty PostgreSQL `shared_buffers`; to measure isolated post-restart timings for one scenario, run `--scenarios <key>` individually after restarting PostgreSQL).
+- Diffs `pg_stat_statements` before/after the run (filtering on full SQL text so catalog/snapshot queries are excluded) and validates Before/After pairs strictly (`--strict` fails on mismatched `server_addr`, `cache_state`, `planner_settings`, `prepare_threshold`, `iterations`, row counts, missing scenarios, `rows_returned == 0`, or missing expected indexes).
 
 ### Required Gate 3 Database Load Order (Windows 3 — Michell)
 Load `sample_pickup_seed.sql` **before** running `generate_synthetic_orders.py` so demo customer `11111111-1111-4111-8111-000000000001` receives real orders for Scenarios 1a and 1b (otherwise Scenario 1 probes 0 rows!):

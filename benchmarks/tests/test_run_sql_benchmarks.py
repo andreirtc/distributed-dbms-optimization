@@ -48,6 +48,7 @@ BASELINE_EXPLAIN_SAMPLE = [
                             "Plans": [
                                 {
                                     "Node Type": "Seq Scan",
+                                    "Parallel Aware": True,
                                     "Relation Name": "pickup_orders",
                                     "Actual Loops": 3,
                                     "Rows Removed by Filter": 300000,
@@ -107,7 +108,7 @@ def _make_sample_run(
         {
             "key": "branch_recent_orders",
             "title": "Scenario 2: Branch 30-Day Recent Orders",
-            "expected_index_name": "idx_pickup_orders_branch_created",
+            "expected_index_names": ["idx_pickup_orders_branch_created"],
             "rows_returned": rows_returned,
             "explain": parse_explain_json(explain_sample),
             "timings": summarize_timings(timings),
@@ -118,7 +119,7 @@ def _make_sample_run(
             {
                 "key": "branch_stock_category",
                 "title": "Scenario 5: Branch Stock",
-                "expected_index_name": None,
+                "expected_index_names": [],
                 "rows_returned": 25,
                 "explain": parse_explain_json(INDEXED_EXPLAIN_SAMPLE),
                 "timings": summarize_timings(timings),
@@ -182,14 +183,27 @@ class RunSqlBenchmarksTests(unittest.TestCase):
         self.assertIn("-c statement_timeout=60s", parsed_kv["options"])
         self.assertEqual(parsed_kv["application_name"], "jc_gate3_bench")
 
+        # Must override malicious/accidental =off or statement_timeout=0 in DSN
+        bypass_uri = normalize_readonly_dsn(
+            "postgresql://coffee_app:pw@127.0.0.1:5432/coffee_db"
+            "?options=-c%20default_transaction_read_only%3Doff%20-c%20statement_timeout%3D0%20-c%20work_mem%3D16MB"
+        )
+        parsed_bypass = conninfo.conninfo_to_dict(bypass_uri)
+        self.assertNotIn("default_transaction_read_only=off", parsed_bypass["options"])
+        self.assertNotIn("statement_timeout=0", parsed_bypass["options"])
+        self.assertIn("-c work_mem=16MB", parsed_bypass["options"])
+        self.assertTrue(
+            parsed_bypass["options"].endswith("-c default_transaction_read_only=on -c statement_timeout=60s")
+        )
+
         # Password redaction
         redacted = redact_dsn(uri)
         self.assertNotIn("supersecret", redacted)
         self.assertIn("jc_monitor:***@", redacted)
 
-    def test_parse_explain_json_multiplies_rows_removed_by_loops_and_counts_total_blocks(self) -> None:
+    def test_parse_explain_json_handles_parallel_aware_loops_and_total_blocks(self) -> None:
         base = parse_explain_json(BASELINE_EXPLAIN_SAMPLE)
-        self.assertEqual(base["scan_nodes"], ["Seq Scan on pickup_orders"])
+        self.assertEqual(base["scan_nodes"], ["Parallel Seq Scan on pickup_orders"])
         self.assertEqual(base["indexes_used"], [])
         self.assertEqual(base["execution_time_ms"], 1482.45)
         self.assertEqual(base["shared_read_blocks"], 9800)
@@ -207,11 +221,12 @@ class RunSqlBenchmarksTests(unittest.TestCase):
         self.assertEqual(opt["total_shared_blocks"], 66)
         self.assertGreater(opt["buffer_hit_ratio_pct"], 95.0)
 
-    def test_summarize_timings_reports_client_rtt_iqr_and_cold_first(self) -> None:
+    def test_summarize_timings_reports_client_rtt_iqr_and_first_run(self) -> None:
         stats = summarize_timings([50.0, 10.0, 12.0, 14.0, 16.0, 20.0])
         self.assertEqual(stats["timing_kind"], "client_round_trip_ms")
         self.assertEqual(stats["iterations"], 6)
-        self.assertEqual(stats["cold_first_ms"], 50.0)
+        self.assertEqual(stats["first_run_ms"], 50.0)
+        self.assertNotIn("cold_first_ms", stats)
         self.assertEqual(stats["warm_count"], 5)
         self.assertEqual(stats["warm_q1_ms"], 12.0)
         self.assertEqual(stats["warm_median_ms"], 14.0)
@@ -219,17 +234,24 @@ class RunSqlBenchmarksTests(unittest.TestCase):
         self.assertEqual(stats["warm_iqr_ms"], 4.0)
         self.assertEqual(stats["warm_p95_ms"], 20.0)
 
-    def test_diff_pg_stat_statements_filters_catalog_and_unchanged_queries(self) -> None:
+    def test_diff_pg_stat_statements_filters_full_query_text_and_unchanged_queries(self) -> None:
+        long_pgss_query = (
+            "SELECT queryid::text AS queryid, calls, total_exec_time::float8 AS total_ms, "
+            "rows, shared_blks_hit, shared_blks_read, query AS full_query "
+            "FROM pg_stat_statements WHERE dbid = 12345"
+        )
         before = {
-            "1": {"calls": 100, "total_ms": 5000.0, "rows": 100000, "shared_blks_hit": 500, "shared_blks_read": 500, "query_snippet": "COPY pickup_orders FROM STDIN"},
-            "2": {"calls": 10, "total_ms": 100.0, "rows": 200, "shared_blks_hit": 50, "shared_blks_read": 10, "query_snippet": "SELECT * FROM pickup_orders WHERE branch_code = $1"},
-            "3": {"calls": 5, "total_ms": 2.0, "rows": 5, "shared_blks_hit": 10, "shared_blks_read": 0, "query_snippet": "SELECT * FROM pg_stat_statements"},
+            "1": {"calls": 100, "total_ms": 5000.0, "rows": 100000, "shared_blks_hit": 500, "shared_blks_read": 500, "full_query": "COPY pickup_orders FROM STDIN", "query_snippet": "COPY pickup_orders FROM STDIN"},
+            "2": {"calls": 10, "total_ms": 100.0, "rows": 200, "shared_blks_hit": 50, "shared_blks_read": 10, "full_query": "SELECT * FROM pickup_orders WHERE branch_code = $1", "query_snippet": "SELECT * FROM pickup_orders WHERE branch_code = $1"},
+            "3": {"calls": 5, "total_ms": 2.0, "rows": 5, "shared_blks_hit": 10, "shared_blks_read": 0, "full_query": long_pgss_query, "query_snippet": long_pgss_query[:120]},
         }
         after = {
             "1": before["1"],  # unchanged cumulative noise from synthetic generator
-            "2": {"calls": 30, "total_ms": 140.0, "rows": 1200, "shared_blks_hit": 150, "shared_blks_read": 12, "query_snippet": "SELECT * FROM pickup_orders WHERE branch_code = $1"},
-            "3": {"calls": 7, "total_ms": 3.0, "rows": 7, "shared_blks_hit": 14, "shared_blks_read": 0, "query_snippet": "SELECT * FROM pg_stat_statements"},
+            "2": {"calls": 30, "total_ms": 140.0, "rows": 1200, "shared_blks_hit": 150, "shared_blks_read": 12, "full_query": "SELECT * FROM pickup_orders WHERE branch_code = $1", "query_snippet": "SELECT * FROM pickup_orders WHERE branch_code = $1"},
+            "3": {"calls": 7, "total_ms": 3.0, "rows": 7, "shared_blks_hit": 14, "shared_blks_read": 0, "full_query": long_pgss_query, "query_snippet": long_pgss_query[:120]},
         }
+        # Confirm pg_stat_statements wasn't in the 120-char snippet, so full_query filtering is truly exercised
+        self.assertNotIn("pg_stat_statements", long_pgss_query[:120])
         diff = diff_pg_stat_statements(before, after)
         self.assertEqual(len(diff), 1)
         self.assertEqual(diff[0]["queryid"], "2")
@@ -310,6 +332,9 @@ class RunSqlBenchmarksTests(unittest.TestCase):
                 return []
 
         class FakeConn:
+            def __init__(self, prepare_threshold: object = None) -> None:
+                self.prepare_threshold = prepare_threshold
+
             def __enter__(self) -> "FakeConn":
                 return self
 
@@ -321,7 +346,7 @@ class RunSqlBenchmarksTests(unittest.TestCase):
 
         def fake_connect(dsn: str, **kwargs: object) -> FakeConn:
             connect_kwargs.update(kwargs)
-            return FakeConn()
+            return FakeConn(prepare_threshold=kwargs.get("prepare_threshold"))
 
         params = {
             "as_of": bench.DEFAULT_AS_OF,
@@ -344,9 +369,11 @@ class RunSqlBenchmarksTests(unittest.TestCase):
                 scenario_keys=["order_history_user", "order_history_user_page2"],
             )
 
-        # Verify autocommit=True and prepare_threshold=None
+        # Verify autocommit=True and explicit prepare_threshold=None kwarg
         self.assertIs(connect_kwargs.get("autocommit"), True)
-        self.assertIsNone(connect_kwargs.get("prepare_threshold"))
+        self.assertIn("prepare_threshold", connect_kwargs)
+        self.assertIsNone(connect_kwargs["prepare_threshold"])
+        self.assertIsNone(res["metadata"]["prepare_threshold"])
 
         # Verify timed SELECT runs BEFORE EXPLAIN, and exact count(*) runs LAST
         first_select_idx = next(i for i, s in enumerate(executed_log) if s.startswith("SELECT\n    po.order_id"))
@@ -355,13 +382,38 @@ class RunSqlBenchmarksTests(unittest.TestCase):
         self.assertLess(first_select_idx, first_explain_idx)
         self.assertLess(first_explain_idx, first_count_idx)
 
-        # Page 1's last row populated cursor for Page 2
+        # Page 1's last row populated cursor for Page 2 and recorded exact cursor_source
         self.assertEqual(res["parameters"]["cursor_order_id"], "22222222-2222-4222-8222-222222222222")
         self.assertEqual(res["parameters"]["cursor_created_at"], "2026-11-28T09:00:00+08:00")
+        self.assertEqual(res["parameters"]["cursor_source"], "derived_from_page1")
         # Empty Page 2 emitted an explicit warning
         self.assertTrue(any("order_history_user_page2" in w and "0 rows" in w for w in res["warnings"]))
         # pg_stat_statements diff recorded delta_calls == 3
         self.assertEqual(res["pg_stat_statements"]["top_queries"][0]["delta_calls"], 3)
+
+        # Running 1b alone (without 1a) must honestly report default_fallback cursor_source
+        with mock.patch.object(bench.psycopg, "connect", side_effect=fake_connect):
+            res_p2_only = execute_benchmarks(
+                dsn="postgresql://jc_monitor:pw@127.0.0.1:5432/coffee_db",
+                phase="baseline",
+                cache_state="warm",
+                iterations=2,
+                params=params,
+                scenario_keys=["order_history_user_page2"],
+            )
+        self.assertEqual(res_p2_only["parameters"]["cursor_source"], "default_fallback")
+
+    def test_collect_pre_run_metadata_fails_closed_when_server_is_writable(self) -> None:
+        class WritableCursor:
+            def execute(self, sql: str, params: object = None) -> None:
+                return None
+
+            def fetchone(self) -> dict:
+                return {"transaction_read_only": "off"}
+
+        with self.assertRaises(RuntimeError) as ctx:
+            bench.collect_pre_run_metadata(WritableCursor())
+        self.assertIn("transaction_read_only='off'", str(ctx.exception))
 
     def test_compare_strict_catches_all_invalid_pairs(self) -> None:
         base = _make_sample_run("b1", "20261207_0001", BASELINE_EXPLAIN_SAMPLE, [1550.0, 1400.0, 1450.0, 1500.0])
@@ -401,9 +453,23 @@ class RunSqlBenchmarksTests(unittest.TestCase):
             "Scenarios missing in baseline",
             "iteration count mismatch",
             "returned 0 rows",
-            "did not use expected index 'idx_pickup_orders_branch_created'",
+            "did not use any expected index ['idx_pickup_orders_branch_created']",
         ):
             self.assertIn(expected_phrase, joined)
+
+        # Scenario 4 accepts either idx_order_items_product_slug OR idx_order_items_product_covering
+        s4_base = _make_sample_run("s4b", "20261207_0001", BASELINE_EXPLAIN_SAMPLE, [90.0, 88.0, 88.0])
+        s4_opt = _make_sample_run("s4o", "20261215_0002", INDEXED_EXPLAIN_SAMPLE, [12.0, 10.0, 10.0])
+        s4_base["scenarios"][0]["key"] = "product_sales_analytics"
+        s4_opt["scenarios"][0]["key"] = "product_sales_analytics"
+        s4_opt["scenarios"][0]["expected_index_names"] = [
+            "idx_order_items_product_slug",
+            "idx_order_items_product_covering",
+        ]
+        s4_opt["scenarios"][0]["explain"]["indexes_used"] = ["idx_order_items_product_covering"]
+        s4_report = compare_benchmark_runs(s4_base, s4_opt)
+        self.assertEqual(s4_report["warnings"], [])
+        self.assertTrue(s4_report["comparisons"][0]["expected_index_used"])
 
         with tempfile.TemporaryDirectory() as tmp:
             b_path = Path(tmp) / "b.json"

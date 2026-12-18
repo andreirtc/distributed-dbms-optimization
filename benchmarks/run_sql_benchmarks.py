@@ -31,6 +31,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -74,6 +75,7 @@ CATALOG_QUERY_MARKERS = (
     "alembic_version",
     "current_setting(",
     "inet_server_addr()",
+    "select count(*) as c from",
 )
 
 
@@ -83,7 +85,7 @@ class BenchmarkScenario:
     title: str
     expected_baseline: str
     expected_index: str
-    expected_index_name: str | None
+    expected_index_names: tuple[str, ...]
     sql: str
 
 
@@ -94,7 +96,7 @@ SCENARIOS: tuple[BenchmarkScenario, ...] = (
         title="Scenario 1a: Customer Order History Page 1 (GET /api/v1/me/orders)",
         expected_baseline="Seq Scan / Parallel Seq Scan on pickup_orders + Sort",
         expected_index="idx_pickup_orders_user_created_id (user_id, created_at DESC, order_id DESC WHERE user_id IS NOT NULL)",
-        expected_index_name="idx_pickup_orders_user_created_id",
+        expected_index_names=("idx_pickup_orders_user_created_id",),
         sql="""
 SELECT
     po.order_id,
@@ -117,7 +119,7 @@ LIMIT 20
         title="Scenario 1b: Customer Order History Page 2 Keyset Cursor (GET /api/v1/me/orders?cursor=...)",
         expected_baseline="Seq Scan / Parallel Seq Scan on pickup_orders + Sort",
         expected_index="idx_pickup_orders_user_created_id (exercises full (user_id, created_at DESC, order_id DESC) key)",
-        expected_index_name="idx_pickup_orders_user_created_id",
+        expected_index_names=("idx_pickup_orders_user_created_id",),
         sql="""
 SELECT
     po.order_id,
@@ -141,7 +143,7 @@ LIMIT 20
         title="Scenario 2: Branch 30-Day Recent Orders (Issue #22 Acts 2-3 Hero Query)",
         expected_baseline="Parallel Seq Scan on pickup_orders + Sort",
         expected_index="idx_pickup_orders_branch_created (branch_code, created_at DESC)",
-        expected_index_name="idx_pickup_orders_branch_created",
+        expected_index_names=("idx_pickup_orders_branch_created",),
         sql="""
 SELECT
     po.order_id,
@@ -167,7 +169,7 @@ LIMIT 50
         title="Scenario 3: Fixed-Window Branch Sales & Revenue Aggregation (Selectivity Tradeoff)",
         expected_baseline="Parallel Seq Scan + Hash Join / Hash Aggregate",
         expected_index="Honest selectivity case: broad 30-day branch aggregation may still prefer Hash Join / Seq Scan over index",
-        expected_index_name=None,
+        expected_index_names=(),
         sql="""
 SELECT
     p.category,
@@ -191,8 +193,8 @@ ORDER BY revenue_cents DESC, units_sold DESC
         key="product_sales_analytics",
         title="Scenario 4: Product-Level Sales Analytics Across Branches (order_items)",
         expected_baseline="Parallel Seq Scan / Seq Scan on order_items",
-        expected_index="idx_order_items_product_slug (or covering (product_slug, order_id) INCLUDE (quantity, unit_price_cents))",
-        expected_index_name="idx_order_items_product_slug",
+        expected_index="idx_order_items_product_slug (or covering idx_order_items_product_covering)",
+        expected_index_names=("idx_order_items_product_slug", "idx_order_items_product_covering"),
         sql="""
 SELECT
     po.branch_code,
@@ -214,7 +216,7 @@ ORDER BY revenue_cents DESC, po.branch_code ASC
         title="Scenario 5: Branch Stock Availability & Category Filter (Read-Replica Path)",
         expected_baseline="Small-table Join + Shared Buffer Hit Check (120 products / 360 stock)",
         expected_index="Existing PKs (products.product_slug, branch_stock PK); Gate 4 Replica Read Split",
-        expected_index_name=None,
+        expected_index_names=(),
         sql="""
 SELECT
     p.category,
@@ -258,6 +260,7 @@ def _merge_session_options(
     statement_timeout: str = DEFAULT_STATEMENT_TIMEOUT,
     plan_cache_mode: str | None = None,
 ) -> str:
+    """Enforce read-only & timeout options so caller-provided DSN options can never disable them."""
     opts = existing_opts.strip()
     required = [
         ("default_transaction_read_only", "on"),
@@ -267,8 +270,14 @@ def _merge_session_options(
     if plan_cache_mode:
         required.append(("plan_cache_mode", plan_cache_mode))
     for param, value in required:
-        if f"{param}=" not in opts:
-            opts = f"{opts} -c {param}={value}".strip()
+        # Strip any prior -c/-- setting for this parameter (e.g. =off or =0), then append enforced value last
+        opts = re.sub(
+            rf"(?:^|\s)(?:-c\s*|--){re.escape(param)}=\S+",
+            "",
+            opts,
+            flags=re.IGNORECASE,
+        ).strip()
+        opts = f"{opts} -c {param}={value}".strip()
     return opts
 
 
@@ -374,6 +383,8 @@ def parse_explain_json(explain_payload: Any) -> dict[str, Any]:
     rows_removed = 0
     for nd in nodes:
         ntype = str(nd.get("Node Type") or "")
+        if nd.get("Parallel Aware") and not ntype.startswith("Parallel "):
+            ntype = f"Parallel {ntype}"
         rel = nd.get("Relation Name")
         idx = nd.get("Index Name")
         if idx and str(idx) not in indexes_used:
@@ -425,11 +436,11 @@ def _linear_percentile(sorted_vals: list[float], pct: float) -> float:
 
 
 def summarize_timings(timings_ms: list[float]) -> dict[str, Any]:
-    """Compute cold first-run and warm client round-trip stats including median and IQR."""
+    """Compute first-run and warm client round-trip stats including median and IQR."""
     if not timings_ms:
         raise ValueError("timings_ms must contain at least one timing.")
     all_vals = [round(float(v), 3) for v in timings_ms]
-    cold_first = all_vals[0]
+    first_run = all_vals[0]
     warm_sample = sorted(all_vals[1:] if len(all_vals) > 1 else all_vals)
     n = len(warm_sample)
 
@@ -445,7 +456,7 @@ def summarize_timings(timings_ms: list[float]) -> dict[str, Any]:
     return {
         "timing_kind": "client_round_trip_ms",
         "iterations": len(all_vals),
-        "cold_first_ms": cold_first,
+        "first_run_ms": first_run,
         "warm_count": n,
         "warm_min_ms": warm_sample[0],
         "warm_q1_ms": q1,
@@ -477,7 +488,7 @@ def get_git_sha(repo_root: Path) -> str | None:
     return None
 
 
-def collect_pre_run_metadata(cur: Any) -> dict[str, Any]:
+def collect_pre_run_metadata(cur: Any, prepare_threshold: Any = None) -> dict[str, Any]:
     """Collect lightweight catalog metadata BEFORE timings (zero full-table scans!)."""
     cur.execute(
         """
@@ -498,6 +509,11 @@ def collect_pre_run_metadata(cur: Any) -> dict[str, Any]:
         """
     )
     info = dict(cur.fetchone() or {})
+    if str(info.get("transaction_read_only") or "").lower() != "on":
+        raise RuntimeError(
+            "Refusing to run benchmarks: PostgreSQL session reported "
+            f"transaction_read_only='{info.get('transaction_read_only')}' (expected 'on')."
+        )
 
     alembic_rev = None
     try:
@@ -548,7 +564,7 @@ def collect_pre_run_metadata(cur: Any) -> dict[str, Any]:
         "transaction_read_only": info.get("transaction_read_only"),
         "application_name": info.get("application_name"),
         "statement_timeout": info.get("statement_timeout"),
-        "prepare_threshold": None,
+        "prepare_threshold": prepare_threshold,
         "alembic_revision": alembic_rev,
         "planner_settings": {
             "plan_cache_mode": info.get("plan_cache_mode"),
@@ -583,6 +599,7 @@ def capture_pg_stat_statements_map(cur: Any) -> tuple[str, dict[str, dict[str, A
                 rows,
                 shared_blks_hit,
                 shared_blks_read,
+                query AS full_query,
                 LEFT(regexp_replace(query, '\\s+', ' ', 'g'), 120) AS query_snippet
             FROM pg_stat_statements
             WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
@@ -598,6 +615,7 @@ def capture_pg_stat_statements_map(cur: Any) -> tuple[str, dict[str, dict[str, A
                 "rows": int(r["rows"] or 0),
                 "shared_blks_hit": int(r["shared_blks_hit"] or 0),
                 "shared_blks_read": int(r["shared_blks_read"] or 0),
+                "full_query": str(r.get("full_query") or r.get("query_snippet") or ""),
                 "query_snippet": str(r["query_snippet"] or ""),
             }
         return "enabled", snap
@@ -614,8 +632,8 @@ def diff_pg_stat_statements(
     deltas: list[dict[str, Any]] = []
     for qid, after in after_map.items():
         snippet = after.get("query_snippet") or ""
-        low = snippet.lower()
-        if any(marker in low for marker in CATALOG_QUERY_MARKERS):
+        full_text = str(after.get("full_query") or snippet).lower()
+        if any(marker in full_text for marker in CATALOG_QUERY_MARKERS):
             continue
         before = before_map.get(qid)
         d_calls = after["calls"] - (before["calls"] if before else 0)
@@ -684,7 +702,9 @@ def execute_benchmarks(
         prepare_threshold=None,
     ) as conn:
         with conn.cursor() as cur:
-            meta = collect_pre_run_metadata(cur)
+            meta = collect_pre_run_metadata(
+                cur, prepare_threshold=getattr(conn, "prepare_threshold", None)
+            )
 
             pgss_status = "skipped"
             pgss_before: dict[str, dict[str, Any]] = {}
@@ -692,17 +712,20 @@ def execute_benchmarks(
                 pgss_status, pgss_before = capture_pg_stat_statements_map(cur)
 
             page1_last_cursor: tuple[str, str] | None = None
+            requested_cursor_mode = effective_params.get("cursor_source", "auto_from_page1")
+            actual_cursor_source = "explicit" if requested_cursor_mode == "explicit" else "default_fallback"
+
             for key in scenario_keys:
                 sc = SCENARIO_MAP[key]
-                if (
-                    key == "order_history_user_page2"
-                    and page1_last_cursor is not None
-                    and effective_params.get("cursor_source") == "auto_from_page1"
-                ):
-                    effective_params["cursor_created_at"] = page1_last_cursor[0]
-                    effective_params["cursor_order_id"] = page1_last_cursor[1]
+                if key == "order_history_user_page2":
+                    if requested_cursor_mode != "explicit" and page1_last_cursor is not None:
+                        effective_params["cursor_created_at"] = page1_last_cursor[0]
+                        effective_params["cursor_order_id"] = page1_last_cursor[1]
+                        actual_cursor_source = "derived_from_page1"
+                    elif requested_cursor_mode != "explicit":
+                        actual_cursor_source = "default_fallback"
 
-                # 1. Run timed client-RTT loop FIRST so iteration 1 is genuinely cold (not pre-warmed by EXPLAIN)
+                # 1. Run timed client-RTT loop FIRST before EXPLAIN
                 timings_ms: list[float] = []
                 first_rows: list[dict[str, Any]] = []
                 for idx in range(iterations):
@@ -749,12 +772,14 @@ def execute_benchmarks(
                         "title": sc.title,
                         "expected_baseline": sc.expected_baseline,
                         "expected_index": sc.expected_index,
-                        "expected_index_name": sc.expected_index_name,
+                        "expected_index_names": list(sc.expected_index_names),
                         "rows_returned": rows_returned,
                         "explain": explain_summary,
                         "timings": summarize_timings(timings_ms),
                     }
                 )
+
+            effective_params["cursor_source"] = actual_cursor_source
 
             pgss_diff: list[dict[str, Any]] = []
             if capture_pgss and pgss_status == "enabled":
@@ -854,14 +879,22 @@ def compare_benchmark_runs(
                 "empty-probe timings are not valid speedup proof."
             )
 
-        expected_idx_name = o_sc.get("expected_index_name")
-        if expected_idx_name is None and key in SCENARIO_MAP:
-            expected_idx_name = SCENARIO_MAP[key].expected_index_name
+        expected_names_raw = o_sc.get("expected_index_names")
+        if expected_names_raw is not None:
+            expected_index_names = [str(x) for x in expected_names_raw if x]
+        elif o_sc.get("expected_index_name"):
+            expected_index_names = [str(o_sc["expected_index_name"])]
+        elif key in SCENARIO_MAP:
+            expected_index_names = list(SCENARIO_MAP[key].expected_index_names)
+        else:
+            expected_index_names = []
+
         used_after = o_sc.get("explain", {}).get("indexes_used") or []
-        if expected_idx_name and expected_idx_name not in used_after:
+        matched_expected = any(name in used_after for name in expected_index_names)
+        if expected_index_names and not matched_expected:
             warnings.append(
-                f"Scenario '{key}' optimized plan did not use expected index '{expected_idx_name}' "
-                f"(used: {used_after or 'none'})."
+                f"Scenario '{key}' optimized plan did not use any expected index "
+                f"{expected_index_names} (used: {used_after or 'none'})."
             )
 
         b_med = float(b_sc["timings"]["warm_median_ms"])
@@ -889,10 +922,8 @@ def compare_benchmark_runs(
                 "title": b_sc["title"],
                 "rows_returned_before": b_ret,
                 "rows_returned_after": o_ret,
-                "expected_index_name": expected_idx_name,
-                "expected_index_used": (
-                    expected_idx_name in used_after if expected_idx_name else None
-                ),
+                "expected_index_names": expected_index_names,
+                "expected_index_used": matched_expected if expected_index_names else None,
                 "plan_before": ", ".join(b_ex.get("scan_nodes") or [])
                 or str(b_ex.get("root_node_type")),
                 "plan_after": ", ".join(o_ex.get("scan_nodes") or [])
@@ -1140,7 +1171,7 @@ def main(argv: list[str] | None = None) -> int:
                             "title": SCENARIO_MAP[k].title,
                             "expected_baseline": SCENARIO_MAP[k].expected_baseline,
                             "expected_index": SCENARIO_MAP[k].expected_index,
-                            "expected_index_name": SCENARIO_MAP[k].expected_index_name,
+                            "expected_index_names": list(SCENARIO_MAP[k].expected_index_names),
                         }
                         for k in args.scenarios
                     ],
@@ -1181,7 +1212,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"- {sc['key']} (rows={sc['rows_returned']}): plan={ex.get('scan_nodes')} | "
             f"server_explain={ex.get('execution_time_ms')} ms | "
-            f"client_rtt_cold={tm['cold_first_ms']} ms | "
+            f"client_rtt_first={tm['first_run_ms']} ms | "
             f"client_rtt_warm_median={tm['warm_median_ms']} ms (IQR {tm['warm_iqr_ms']} ms, p95 {tm['warm_p95_ms']} ms) | "
             f"buffers={ex.get('total_shared_blocks')} (read={ex.get('shared_read_blocks')})"
         )

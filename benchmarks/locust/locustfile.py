@@ -10,22 +10,31 @@ Targets Menard's merged Option B routes (`backend/main.py`, `backend/auth.py`, `
   - `GET  /api/v1/orders/{order_id}`      (Authorized receipt lookup)
 
 Key design choices (no fabricated delays, zero hardcoded secrets):
-  - Pure payload builders are importable without `locust` installed for fast CI/unit tests.
+  - Pure payload builders, auth-gate logic, and 409 classifiers are importable without `locust`
+    installed for fast CI/unit tests.
   - Supports `KRO_SHARE_AUTH_COOKIE=1` (default) so a single authenticated login cookie is
     shared across virtual users without tripping Menard's 20/min per-IP `AuthLimiter`.
-  - Respects `Origin` and `Sec-Fetch-Site: same-origin` headers required by `require_storefront_origin`.
-  - Treats `409 Conflict` on checkout as an expected stock-exhaustion response when `KRO_ALLOW_409=1`
-    (default), so real `5xx` errors remain clearly visible while inventory locks stay honest.
+  - Records a login failure whenever authentication is rejected (including HTTP 429) or the
+    `kro_session` cookie is missing, and fails the Locust exit code if an authenticated run
+    completes with zero successful `/api/v1/me/orders` samples. Intentional guest-only runs
+    (both `KRO_DEMO_EMAIL` and `KRO_DEMO_PASSWORD` unset) remain supported.
+  - Classifies expected `Insufficient stock for ...` `409 Conflict` shortages under a separate
+    metric name when `KRO_ALLOW_409=1` (default) so completed-order throughput stays distinct
+    while unexpected `409` conflicts still fail.
+  - Respects `Origin` and `Sec-Fetch-Site: same-origin` headers required by
+    `require_storefront_origin`.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import re
 import secrets
+import sys
 import threading
-from typing import Any
+from typing import Any, Callable, Mapping
 import uuid
 
 
@@ -34,20 +43,36 @@ PICKUP_SLOTS = ("asap", "30m", "60m")
 SLOT_WEIGHTS = (0.45, 0.35, 0.20)
 DEFAULT_BRANCHES = ("sta-mesa", "valenzuela", "quezon-city")
 BRANCH_WEIGHTS = {"sta-mesa": 0.55, "valenzuela": 0.27, "quezon-city": 0.18}
+INSUFFICIENT_STOCK_PREFIX = "Insufficient stock for "
 
 
-def env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name)
+def env_bool(name: str, default: bool, env: Mapping[str, str] | None = None) -> bool:
+    source = os.environ if env is None else env
+    raw = source.get(name)
     if raw is None or not raw.strip():
         return default
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
+def env_float(name: str, default: float, env: Mapping[str, str] | None = None) -> float:
+    source = os.environ if env is None else env
+    raw = source.get(name)
     if raw is None or not raw.strip():
         return default
     return float(raw.strip())
+
+
+def auth_credentials_from_env(env: Mapping[str, str] | None = None) -> tuple[str, str]:
+    source = os.environ if env is None else env
+    email = (source.get("KRO_DEMO_EMAIL") or "").strip()
+    password = source.get("KRO_DEMO_PASSWORD") or ""
+    return email, password
+
+
+def auth_required_from_env(env: Mapping[str, str] | None = None) -> bool:
+    """Return True whenever demo credentials are configured (partial creds also require auth)."""
+    email, password = auth_credentials_from_env(env)
+    return bool(email or password)
 
 
 def generate_guest_token() -> str:
@@ -55,15 +80,115 @@ def generate_guest_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def storefront_headers(host: str, guest_token: str | None = None) -> dict[str, str]:
+def storefront_headers(
+    host: str,
+    guest_token: str | None = None,
+    origin_override: str | None = None,
+) -> dict[str, str]:
     """Build same-origin headers satisfying `backend/auth.py:require_storefront_origin`."""
+    origin = (origin_override or host).rstrip("/")
     headers = {
-        "Origin": host.rstrip("/"),
+        "Origin": origin,
         "Sec-Fetch-Site": "same-origin",
     }
     if guest_token:
         headers["X-Guest-Receipt-Token"] = guest_token
     return headers
+
+
+def evaluate_login_response(status_code: int, cookie: str | None) -> tuple[bool, str | None]:
+    """Classify `/api/v1/auth/login` result: reject non-200 (including 429) or missing cookie."""
+    if status_code == 200:
+        if cookie:
+            return True, None
+        return False, "Login returned HTTP 200 without kro_session cookie"
+    if status_code == 429:
+        return False, "Login rate-limited with HTTP 429"
+    return False, f"Login failed with HTTP {status_code}"
+
+
+def extract_error_detail(body_text: str) -> str:
+    """Extract FastAPI JSON `detail` string when available, falling back to raw snippet."""
+    try:
+        parsed = json.loads(body_text)
+        if isinstance(parsed, dict) and isinstance(parsed.get("detail"), str):
+            return parsed["detail"]
+    except (ValueError, TypeError):
+        pass
+    return (body_text or "").strip()[:120]
+
+
+def classify_checkout_response(
+    status_code: int,
+    body_text: str,
+    *,
+    allow_stock_409: bool,
+    role: str,
+) -> tuple[str, bool, str | None]:
+    """Classify `POST /api/v1/orders` response into `(metric_name, is_success, failure_msg)`.
+
+    Completed orders stay under `POST /api/v1/orders (<role>)`. Expected stock shortages
+    (`409` with `Insufficient stock for ...`) are separated into their own metric bucket
+    when `allow_stock_409=True` so saved-order throughput is never inflated by shortages,
+    while unexpected `409` conflicts (e.g. idempotency mismatch) always fail.
+    """
+    base_name = f"POST /api/v1/orders ({role})"
+    if status_code == 200:
+        return base_name, True, None
+
+    detail = extract_error_detail(body_text)
+    if status_code == 409:
+        is_stock_shortage = detail.startswith(INSUFFICIENT_STOCK_PREFIX)
+        if allow_stock_409 and is_stock_shortage:
+            return f"POST /api/v1/orders ({role} - stock 409)", True, None
+        return base_name, False, f"{role.title()} checkout HTTP 409: {detail}"
+
+    return base_name, False, f"{role.title()} checkout HTTP {status_code}: {detail}"
+
+
+def check_authenticated_benchmark_gate(
+    *,
+    auth_required: bool,
+    history_success_count: int,
+    auth_failure_reason: str | None = None,
+) -> str | None:
+    """Return a clear error message when an authenticated run recorded zero `/me/orders` samples."""
+    if not auth_required:
+        return None
+    if history_success_count > 0:
+        return None
+    detail = f" ({auth_failure_reason})" if auth_failure_reason else ""
+    return (
+        "Authenticated benchmark failed: expected GET /api/v1/me/orders traffic "
+        f"but recorded 0 successful history requests{detail}."
+    )
+
+
+class SharedAuthCoordinator:
+    """Thread-safe shared session cookie coordinator for Locust virtual users."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.cookie: str | None = None
+        self.failure_reason: str | None = None
+
+    def reset(self) -> None:
+        with self._lock:
+            self.cookie = None
+            self.failure_reason = None
+
+    def acquire(self, login_fn: Callable[[], tuple[str | None, str | None]]) -> tuple[str | None, str | None]:
+        with self._lock:
+            if self.cookie:
+                return self.cookie, None
+            if self.failure_reason is not None:
+                return None, self.failure_reason
+            cookie, reason = login_fn()
+            if cookie:
+                self.cookie = cookie
+                return cookie, None
+            self.failure_reason = reason or "Shared login failed"
+            return None, self.failure_reason
 
 
 def build_option_selections(options_json: dict[str, Any], rng: random.Random) -> dict[str, int | list[int]]:
@@ -98,7 +223,7 @@ def build_option_selections(options_json: dict[str, Any], rng: random.Random) ->
         if group.get("multi"):
             pick_count = rng.choices((0, 1, 2), weights=(0.65, 0.25, 0.10), k=1)[0]
             pick_count = min(pick_count, len(values))
-            selected[group_code] = sorted(rng.sample(range(len(values)), k=pick_count))
+            selected[group_code] = sorted(rng.sample(range(len(values)), pick_count))
         else:
             selected[group_code] = rng.randrange(len(values))
 
@@ -109,34 +234,33 @@ def build_checkout_payload(
     products: list[dict[str, Any]],
     branches: list[str],
     rng: random.Random,
+    *,
     branch_override: str | None = None,
-    order_id: str | None = None,
     max_lines: int = 3,
+    order_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build an exact `Checkout` request body (`extra='forbid'`, zero client prices/user_id)."""
+    """Construct a strict `Checkout` JSON payload matching `backend/orders.py` (`extra='forbid'`)."""
     if not products:
-        raise ValueError("Cannot build checkout payload with an empty product catalog.")
-    branch_pool = list(branches) if branches else list(DEFAULT_BRANCHES)
-    if branch_override and branch_override in branch_pool:
+        raise ValueError("products list must not be empty")
+    active_branches = branches or list(DEFAULT_BRANCHES)
+    if branch_override:
         branch_code = branch_override
     else:
-        weights = [BRANCH_WEIGHTS.get(b, 1.0 / len(branch_pool)) for b in branch_pool]
-        branch_code = rng.choices(branch_pool, weights=weights, k=1)[0]
+        weights = [BRANCH_WEIGHTS.get(b, 1.0 / len(active_branches)) for b in active_branches]
+        branch_code = rng.choices(active_branches, weights=weights, k=1)[0]
 
     slot = rng.choices(PICKUP_SLOTS, weights=SLOT_WEIGHTS, k=1)[0]
     line_count = rng.randint(1, max(1, min(max_lines, len(products))))
-    chosen_products = rng.sample(products, k=line_count)
+    chosen = rng.sample(products, k=line_count)
 
-    lines: list[dict[str, Any]] = []
-    for prod in chosen_products:
+    lines = []
+    for prod in chosen:
         slug = prod.get("id") or prod.get("product_slug")
-        if not slug:
-            raise ValueError(f"Product entry missing 'id'/'product_slug': {prod!r}")
         opts = prod.get("options") if "options" in prod else prod.get("options_json", {})
         lines.append(
             {
-                "product_id": str(slug),
-                "quantity": rng.choices((1, 2), weights=(0.85, 0.15), k=1)[0],
+                "product_id": slug,
+                "quantity": rng.choices((1, 2, 3), weights=(0.75, 0.20, 0.05), k=1)[0],
                 "options": build_option_selections(opts or {}, rng),
             }
         )
@@ -153,11 +277,45 @@ def build_checkout_payload(
 # Locust runtime classes (guarded so pure helpers import cleanly without locust)
 # ---------------------------------------------------------------------------
 try:
-    from locust import HttpUser, between, task
+    from locust import HttpUser, between, events, task
 
-    _SHARED_AUTH_LOCK = threading.Lock()
-    _SHARED_SESSION_COOKIE: str | None = None
-    _SHARED_AUTH_FAILED = False
+    _SHARED_AUTH = SharedAuthCoordinator()
+    _RUN_STATE_LOCK = threading.Lock()
+    _HISTORY_SUCCESS_COUNT = 0
+    _LAST_AUTH_FAILURE: str | None = None
+
+    def _record_auth_failure(reason: str) -> None:
+        global _LAST_AUTH_FAILURE
+        with _RUN_STATE_LOCK:
+            if _LAST_AUTH_FAILURE is None:
+                _LAST_AUTH_FAILURE = reason
+
+    def _record_history_success() -> None:
+        global _HISTORY_SUCCESS_COUNT
+        with _RUN_STATE_LOCK:
+            _HISTORY_SUCCESS_COUNT += 1
+
+    @events.test_start.add_listener
+    def _on_test_start(environment: Any, **kwargs: Any) -> None:
+        global _HISTORY_SUCCESS_COUNT, _LAST_AUTH_FAILURE
+        _SHARED_AUTH.reset()
+        with _RUN_STATE_LOCK:
+            _HISTORY_SUCCESS_COUNT = 0
+            _LAST_AUTH_FAILURE = None
+
+    @events.quitting.add_listener
+    def _on_quitting(environment: Any, **kwargs: Any) -> None:
+        with _RUN_STATE_LOCK:
+            history_count = _HISTORY_SUCCESS_COUNT
+            auth_err = _LAST_AUTH_FAILURE or _SHARED_AUTH.failure_reason
+        gate_error = check_authenticated_benchmark_gate(
+            auth_required=auth_required_from_env(),
+            history_success_count=history_count,
+            auth_failure_reason=auth_err,
+        )
+        if gate_error:
+            print(f"[ERROR] {gate_error}", file=sys.stderr)
+            environment.process_exit_code = 1
 
     class CoffeeShopUser(HttpUser):
         """Mixed coffee-shop shopper exercising catalog reads, paginated history, and checkout."""
@@ -173,6 +331,8 @@ try:
             self.enable_writes = env_bool("KRO_ENABLE_WRITES", True)
             self.allow_409 = env_bool("KRO_ALLOW_409", True)
             self.branch_override = (os.environ.get("KRO_BRANCH") or "").strip() or None
+            self.origin_override = (os.environ.get("KRO_ORIGIN") or "").strip() or None
+            self.client.verify = env_bool("KRO_VERIFY_TLS", True)
             self.catalog_products: list[dict[str, Any]] = []
             self.catalog_branches: list[str] = list(DEFAULT_BRANCHES)
             self.authenticated = False
@@ -197,33 +357,30 @@ try:
                 resp.success()
 
         def _maybe_authenticate(self) -> None:
-            global _SHARED_SESSION_COOKIE, _SHARED_AUTH_FAILED
-            email = (os.environ.get("KRO_DEMO_EMAIL") or "").strip()
-            password = os.environ.get("KRO_DEMO_PASSWORD") or ""
+            email, password = auth_credentials_from_env()
+            if not email and not password:
+                return
             if not email or not password:
+                _record_auth_failure("Both KRO_DEMO_EMAIL and KRO_DEMO_PASSWORD must be set together")
                 return
 
             share_cookie = env_bool("KRO_SHARE_AUTH_COOKIE", True)
             if share_cookie:
-                with _SHARED_AUTH_LOCK:
-                    if _SHARED_SESSION_COOKIE:
-                        self.client.cookies.set("kro_session", _SHARED_SESSION_COOKIE)
-                        self.authenticated = True
-                        return
-                    if _SHARED_AUTH_FAILED:
-                        return
-                    cookie = self._login_once(email, password)
-                    if cookie:
-                        _SHARED_SESSION_COOKIE = cookie
-                        self.authenticated = True
-                    else:
-                        _SHARED_AUTH_FAILED = True
-            else:
-                if self._login_once(email, password):
+                cookie, err = _SHARED_AUTH.acquire(lambda: self._login_once(email, password))
+                if cookie:
+                    self.client.cookies.set("kro_session", cookie)
                     self.authenticated = True
+                elif err:
+                    _record_auth_failure(err)
+            else:
+                cookie, err = self._login_once(email, password)
+                if cookie:
+                    self.authenticated = True
+                elif err:
+                    _record_auth_failure(err)
 
-        def _login_once(self, email: str, password: str) -> str | None:
-            headers = storefront_headers(self.host)
+        def _login_once(self, email: str, password: str) -> tuple[str | None, str | None]:
+            headers = storefront_headers(self.host, origin_override=self.origin_override)
             with self.client.post(
                 "/api/v1/auth/login",
                 json={"email": email, "password": password},
@@ -231,15 +388,13 @@ try:
                 name="POST /api/v1/auth/login",
                 catch_response=True,
             ) as resp:
-                if resp.status_code == 200:
+                cookie = resp.cookies.get("kro_session") or self.client.cookies.get("kro_session")
+                ok, err = evaluate_login_response(resp.status_code, cookie)
+                if ok and cookie:
                     resp.success()
-                    return resp.cookies.get("kro_session") or self.client.cookies.get("kro_session")
-                if resp.status_code == 429:
-                    # Single-worker 20/min login limiter reached; skip auth gracefully instead of crashing.
-                    resp.success()
-                    return None
-                resp.failure(f"Login failed with HTTP {resp.status_code}")
-                return None
+                    return cookie, None
+                resp.failure(err or f"Login failed with HTTP {resp.status_code}")
+                return None, err
 
         @task(6)
         def browse_catalog(self) -> None:
@@ -264,6 +419,7 @@ try:
                 body = resp.json()
                 cursor = body.get("next_cursor")
                 resp.success()
+                _record_history_success()
 
             if cursor:
                 self.client.get(
@@ -283,12 +439,17 @@ try:
                 branch_override=self.branch_override,
                 max_lines=2,
             )
-            headers = storefront_headers(self.host, guest_token=token)
+            headers = storefront_headers(
+                self.host,
+                guest_token=token,
+                origin_override=self.origin_override,
+            )
             # Send checkout without session cookie so guest path is genuinely exercised
             saved_cookie = self.client.cookies.get("kro_session")
             if saved_cookie:
                 self.client.cookies.pop("kro_session", None)
             try:
+                order_id = None
                 with self.client.post(
                     "/api/v1/orders",
                     json=payload,
@@ -296,20 +457,30 @@ try:
                     name="POST /api/v1/orders (guest)",
                     catch_response=True,
                 ) as resp:
-                    if resp.status_code == 200:
-                        order_id = resp.json().get("order_id")
+                    metric_name, ok, err = classify_checkout_response(
+                        resp.status_code,
+                        resp.text,
+                        allow_stock_409=self.allow_409,
+                        role="guest",
+                    )
+                    if hasattr(resp, "request_meta") and isinstance(resp.request_meta, dict):
+                        resp.request_meta["name"] = metric_name
+                    if ok:
+                        if resp.status_code == 200:
+                            order_id = resp.json().get("order_id")
                         resp.success()
-                    elif resp.status_code == 409 and self.allow_409:
-                        resp.success()
-                        return
                     else:
-                        resp.failure(f"Guest checkout HTTP {resp.status_code}: {resp.text[:120]}")
+                        resp.failure(err or f"Guest checkout HTTP {resp.status_code}")
                         return
 
                 if order_id:
                     self.client.get(
                         f"/api/v1/orders/{order_id}",
-                        headers=storefront_headers(self.host, guest_token=token),
+                        headers=storefront_headers(
+                            self.host,
+                            guest_token=token,
+                            origin_override=self.origin_override,
+                        ),
                         name="GET /api/v1/orders/{id} (guest)",
                     )
             finally:
@@ -330,16 +501,22 @@ try:
             with self.client.post(
                 "/api/v1/orders",
                 json=payload,
-                headers=storefront_headers(self.host),
+                headers=storefront_headers(self.host, origin_override=self.origin_override),
                 name="POST /api/v1/orders (account)",
                 catch_response=True,
             ) as resp:
-                if resp.status_code == 200:
-                    resp.success()
-                elif resp.status_code == 409 and self.allow_409:
+                metric_name, ok, err = classify_checkout_response(
+                    resp.status_code,
+                    resp.text,
+                    allow_stock_409=self.allow_409,
+                    role="account",
+                )
+                if hasattr(resp, "request_meta") and isinstance(resp.request_meta, dict):
+                    resp.request_meta["name"] = metric_name
+                if ok:
                     resp.success()
                 else:
-                    resp.failure(f"Account checkout HTTP {resp.status_code}: {resp.text[:120]}")
+                    resp.failure(err or f"Account checkout HTTP {resp.status_code}")
 
 except ImportError:  # pragma: no cover - allows offline unit testing without locust installed
     pass

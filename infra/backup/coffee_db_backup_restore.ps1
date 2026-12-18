@@ -33,7 +33,7 @@
 
 .EXAMPLE
   # Rei on Windows 4: dump the primary over the LAN (needs pg_hba to allow postgres from Rei's IP), restore locally
-  .\infra\backup\coffee_db_backup_restore.ps1 -SourceHost 192.168.1.38 -Jobs 4
+  .\infra\backup\coffee_db_backup_restore.ps1 -SourceHost <MICHELL_LAN_IP> -Jobs 4
 
 .EXAMPLE
   # Rei on Windows 4: dump her own Replica B copy (6 replicated tables; user_sessions stays empty on a replica)
@@ -157,7 +157,7 @@ if ($DryRun) {
 
 $sameServer = ($SourcePort -eq $LocalPort) -and ($SourceHost -in @('127.0.0.1', 'localhost', '::1'))
 $script:Secrets['local'] = Get-PlainSecret 'COFFEE_BACKUP_LOCAL_PASSWORD' "Password of '$LocalUser' on THIS laptop"
-if ($sameServer -and $SourceUser -eq $LocalUser) { $script:Secrets['source'] = $script:Secrets['local'] }
+if (-not $doDump -or ($sameServer -and $SourceUser -eq $LocalUser)) { $script:Secrets['source'] = $script:Secrets['local'] }
 else { $script:Secrets['source'] = Get-PlainSecret 'COFFEE_BACKUP_SOURCE_PASSWORD' "Password of '$SourceUser' on $SourceHost" }
 
 $result = 'FAIL'
@@ -248,14 +248,16 @@ try {
         }
     }
     $integrity = @(Invoke-Psql 'local' $RestoreDb @('-At', '-F', '|', '-f', $IntegritySql))
-    $bad = @($integrity | Where-Object { $_ -match '\|' -and ($_ -split '\|')[1].Trim() -ne '0' })
+    $integrityRows = @($integrity | Where-Object { $_ -match '\|' })
+    $bad = @($integrityRows | Where-Object { ($_ -split '\|')[1].Trim() -ne '0' })
+    if ($integrityRows.Count -ne 6) { $bad += "expected 6 check rows, got $($integrityRows.Count)" }
     $checks.Add([pscustomobject]@{ Check = 'verify_integrity.sql'; Result = $(if ($bad.Count -eq 0) { 'PASS' } else { 'FAIL' }); Detail = $(if ($bad.Count -eq 0) { 'all 6 checks 0 violations' } else { $bad -join '; ' }) })
     $noPubSub = Get-Scalar 'local' $RestoreDb "SELECT (SELECT count(*) FROM pg_publication) + (SELECT count(*) FROM pg_subscription s JOIN pg_database d ON d.oid = s.subdbid WHERE d.datname = current_database())"
     $checks.Add([pscustomobject]@{ Check = 'no publication/subscription in copy'; Result = $(if ($noPubSub -eq '0') { 'PASS' } else { 'FAIL' }); Detail = "$noPubSub found" })
     $checks | Format-Table -AutoSize -Wrap | Out-String -Width 200 | Write-Host
 
     $rows = @($fpRestore | Where-Object { $_.StartsWith('rows|') -and -not $_.StartsWith('rows|alembic_version|') } | ForEach-Object { $p = $_ -split '\|'; '{0,-16} {1,12:N0}' -f $p[1], [int64]$p[2] })
-    $total = ($fpRestore | Where-Object { $_.StartsWith('rows|') } | ForEach-Object { [int64](($_ -split '\|')[2]) } | Measure-Object -Sum).Sum
+    $total = ($fpRestore | Where-Object { $_.StartsWith('rows|') -and -not $_.StartsWith('rows|alembic_version|') } | ForEach-Object { [int64](($_ -split '\|')[2]) } | Measure-Object -Sum).Sum
     $result = if (@($checks | Where-Object { $_.Result -ne 'PASS' }).Count -eq 0) { 'PASS' } else { 'FAIL' }
 
     # ---------------------------------------------------------------------------------------------

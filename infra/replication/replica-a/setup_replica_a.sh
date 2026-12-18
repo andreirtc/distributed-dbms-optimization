@@ -186,21 +186,31 @@ SQL
 
   echo ""
   echo "[5/7] Creating logical subscription '${SUB_NAME}' (copy_data = true)..."
-  # Escape single quotes and backslashes for libpq single-quoted conninfo string
-  ESCAPED_PW="${REPL_PASSWORD//\\/\\\\}"
-  ESCAPED_PW="${ESCAPED_PW//\'/\\\'}"
-  CONNINFO="host=${PRIMARY_HOST} port=${PRIMARY_PORT} dbname=${PRIMARY_DB} user=${REPL_USER} password='${ESCAPED_PW}'"
-
-  # Feed SQL via stdin so password never appears in psql argv / process listing
-  "$PSQL" -v ON_ERROR_STOP=1 -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB" <<SQL
-CREATE SUBSCRIPTION ${SUB_NAME}
-CONNECTION '${CONNINFO//\'/\'\'}'
-PUBLICATION ${PUBLICATION}
-WITH (copy_data = true);
-SQL
+  # Build SQL via Python -> psql stdin so quotes/backslashes work on macOS Bash 3.2
+  # and the password never appears in psql argv / process listings.
+  REPL_PASSWORD="$REPL_PASSWORD" PRIMARY_HOST="$PRIMARY_HOST" PRIMARY_PORT="$PRIMARY_PORT" \
+    PRIMARY_DB="$PRIMARY_DB" REPL_USER="$REPL_USER" SUB_NAME="$SUB_NAME" PUBLICATION="$PUBLICATION" \
+    python3 - <<'PY' | "$PSQL" -v ON_ERROR_STOP=1 -h "$LOCAL_HOST" -p "$LOCAL_PORT" -U "$LOCAL_USER" -d "$LOCAL_DB"
+import os
+pw = os.environ["REPL_PASSWORD"].replace("\\", "\\\\").replace("'", "\\'")
+conninfo = (
+    f"host={os.environ['PRIMARY_HOST']} "
+    f"port={os.environ['PRIMARY_PORT']} "
+    f"dbname={os.environ['PRIMARY_DB']} "
+    f"user={os.environ['REPL_USER']} "
+    f"password='{pw}'"
+)
+conn_sql = conninfo.replace("'", "''")
+print(
+    f"CREATE SUBSCRIPTION {os.environ['SUB_NAME']} "
+    f"CONNECTION '{conn_sql}' "
+    f"PUBLICATION {os.environ['PUBLICATION']} "
+    f"WITH (copy_data = true);"
+)
+PY
 fi
 
-unset REPL_PASSWORD ESCAPED_PW CONNINFO
+unset REPL_PASSWORD
 
 echo ""
 echo "[6/7] Waiting for all 6 replicated tables to reach ready state ('r') (up to 15 min)..."

@@ -20,20 +20,35 @@ def create_app(
     database_url: str | None = None,
     storefront_origin: str | None = None,
     storefront_path: Path = STOREFRONT,
+    *,
+    write_database_url: str | None = None,
+    read_database_url: str | None = None,
 ) -> FastAPI:
-    url = os.environ.get("DATABASE_URL") if database_url is None else database_url
+    # Explicit legacy URLs isolate existing callers and tests from deployment environment settings.
+    url = database_url
+    if url is None:
+        url = os.environ.get("WRITE_DATABASE_URL") or os.environ.get("DATABASE_URL")
+    if write_database_url is not None:
+        url = write_database_url
     engine = open_engine(url) if url else None
+    read_url = read_database_url
+    if read_url is None and database_url is None:
+        read_url = os.environ.get("READ_DATABASE_URL")
+    read_engine = open_engine(read_url, read_only=True) if read_url else engine
 
     @asynccontextmanager
     async def lifespan(_app):
         try:
             yield
         finally:
+            if read_engine is not None and read_engine is not engine:
+                read_engine.dispose()
             if engine is not None:
                 engine.dispose()
 
     app = FastAPI(title="kro. local pickup", lifespan=lifespan)
     app.state.engine = engine
+    app.state.read_engine = read_engine
     app.state.storefront_origin = (
         storefront_origin or os.environ.get("STOREFRONT_ORIGIN", "http://127.0.0.1:8000")
     ).rstrip("/")
@@ -57,6 +72,9 @@ def create_app(
             ))
         if read_only:
             raise HTTPException(503, "The configured database is read-only.")
+        if read_engine is not engine:
+            with database(request, read_only=True).connect() as conn:
+                conn.execute(text("SELECT 1"))
         return {"status": "ok"}
 
     @app.exception_handler(RequestValidationError)

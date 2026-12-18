@@ -19,15 +19,23 @@ schema-identical during Act 3 optimization and Gate 4 logical replication:
           NULL guest orders from the B-Tree
   3. idx_order_items_product_slug
        ON order_items (product_slug)
-       -> Accelerates Scenario 4 (product-level analytics) and supports
-          the order_items -> products ON DELETE RESTRICT foreign-key check
+       -> Primarily supports the order_items -> products ON DELETE RESTRICT
+          foreign-key check and selective product lookups (note: on 500k warm
+          runs Scenario 4 aggregation measured ~0.79x due to heap-fetch /
+          selectivity tradeoffs and is reported honestly alongside Scenarios 1-2)
 
 Notes:
   - Keep `coffee_db` at revision `20261207_0001` (`alembic upgrade 20261207_0001`)
     while capturing unindexed Act 2 baselines; upgrade to `20261218_0002` (`head`)
-    for Act 3 and Gate 4.
-  - Uses `IF NOT EXISTS` / `IF EXISTS` so upgrading after live on-camera
-    `CREATE INDEX` commands in Act 3 succeeds cleanly without duplicate-index errors.
+    for Act 3 and Gate 4 (run separately on Primary, Replica A, and Replica B
+    because PostgreSQL logical replication does not replicate DDL or indexes).
+  - Pause application writes briefly while applying on a large table: `CREATE INDEX`
+    inside Alembic's transaction takes a brief write lock (~2s at 500k orders),
+    guarded by `SET LOCAL lock_timeout = '5s'`.
+  - Uses `IF NOT EXISTS` paired with an explicit `pg_get_indexdef()` + `indisvalid`
+    / `indisready` verification block so pre-existing exact Act 3 indexes succeed
+    cleanly while any invalid or mismatched index under the same name fails fast
+    and rolls back.
 """
 
 from __future__ import annotations
@@ -44,7 +52,8 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Create the 3 Gate 3 B-Tree indexes and refresh planner statistics."""
+    """Create the 3 Gate 3 B-Tree indexes, verify exact definitions, and ANALYZE."""
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute(
         "CREATE INDEX IF NOT EXISTS idx_pickup_orders_branch_created "
         "ON pickup_orders (branch_code, created_at DESC)"
@@ -58,11 +67,72 @@ def upgrade() -> None:
         "CREATE INDEX IF NOT EXISTS idx_order_items_product_slug "
         "ON order_items (product_slug)"
     )
+    op.execute(
+        """
+        DO $$
+        DECLARE
+            v_schema text := current_schema();
+            rec record;
+            actual_def text;
+            is_valid boolean;
+            is_ready boolean;
+        BEGIN
+            FOR rec IN
+                SELECT *
+                FROM (VALUES
+                    (
+                        'idx_pickup_orders_branch_created',
+                        format(
+                            'CREATE INDEX idx_pickup_orders_branch_created ON %I.pickup_orders USING btree (branch_code, created_at DESC)',
+                            v_schema
+                        )
+                    ),
+                    (
+                        'idx_pickup_orders_user_created_id',
+                        format(
+                            'CREATE INDEX idx_pickup_orders_user_created_id ON %I.pickup_orders USING btree (user_id, created_at DESC, order_id DESC) WHERE (user_id IS NOT NULL)',
+                            v_schema
+                        )
+                    ),
+                    (
+                        'idx_order_items_product_slug',
+                        format(
+                            'CREATE INDEX idx_order_items_product_slug ON %I.order_items USING btree (product_slug)',
+                            v_schema
+                        )
+                    )
+                ) AS expected(idx_name, expected_def)
+            LOOP
+                SELECT pg_get_indexdef(i.indexrelid), i.indisvalid, i.indisready
+                INTO actual_def, is_valid, is_ready
+                FROM pg_index AS i
+                JOIN pg_class AS c ON c.oid = i.indexrelid
+                JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                WHERE n.nspname = v_schema
+                  AND c.relname = rec.idx_name;
+
+                IF actual_def IS NULL THEN
+                    RAISE EXCEPTION 'Expected Gate 3 index "%.%" was not found after CREATE INDEX.',
+                        v_schema, rec.idx_name;
+                END IF;
+                IF NOT (is_valid AND is_ready) THEN
+                    RAISE EXCEPTION 'Gate 3 index "%.%" is invalid or not ready (indisvalid=%, indisready=%). Drop it and re-run alembic upgrade head.',
+                        v_schema, rec.idx_name, is_valid, is_ready;
+                END IF;
+                IF actual_def <> rec.expected_def THEN
+                    RAISE EXCEPTION 'Gate 3 index "%.%" definition mismatch. Actual: [%] | Expected: [%]. Drop the mismatched index and re-run alembic upgrade head.',
+                        v_schema, rec.idx_name, actual_def, rec.expected_def;
+                END IF;
+            END LOOP;
+        END $$
+        """
+    )
     op.execute("ANALYZE pickup_orders, order_items")
 
 
 def downgrade() -> None:
     """Drop the 3 Gate 3 B-Tree indexes in reverse order (preserves all table rows)."""
+    op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute("DROP INDEX IF EXISTS idx_order_items_product_slug")
     op.execute("DROP INDEX IF EXISTS idx_pickup_orders_user_created_id")
     op.execute("DROP INDEX IF EXISTS idx_pickup_orders_branch_created")

@@ -87,7 +87,10 @@ $env:PGPASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
 ```
 
 ### Step 3: Apply Option B Migrations (`20261207_0001` baseline vs. `20261218_0002` indexed `head`)
-> **Gate 3 Baseline Rule:** When preparing an **unindexed Act 2 baseline** on `coffee_db`, migrate explicitly to **`20261207_0001`** (do **not** apply `20261218_0002` until Act 3!):
+> **Gate 3 & Gate 4 Rules:**
+> - **Act 2 unindexed baseline:** Migrate explicitly to **`20261207_0001`** (do **not** apply `20261218_0002` until Act 3!).
+> - **Pause app writes briefly on large tables:** `20261218_0002` builds the 3 indexes inside Alembic's transaction (brief write lock on `pickup_orders` / `order_items`, ~2s at 500k orders, guarded by `SET LOCAL lock_timeout = '5s'`).
+> - **Gate 4 logical replication:** Run `alembic upgrade head` on **Primary (Windows 3), Replica A (MacBook M2), and Replica B (Windows 4) separately** — PostgreSQL logical replication does **not** replicate DDL or indexes!
 
 ```powershell
 # Unindexed Act 2 baseline (7 tables, PKs & UNIQUE constraints ONLY):

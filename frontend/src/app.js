@@ -152,7 +152,7 @@ function isDrink(item) {
 }
 
 function menuPhoto(item) {
-  return catalogArt.get(item.id)?.shelf ?? IMAGES[item.id];
+  return catalogArt.get(item.id)?.shelf ?? IMAGES[item.id] ?? (item.category === 4 ? IMAGES.croissant : IMAGES.spanish);
 }
 
 function hotMenuPhoto(item) {

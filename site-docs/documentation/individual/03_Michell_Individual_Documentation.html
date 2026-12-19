@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Individual Documentation — Michell (Windows 3 | Primary PostgreSQL 18 &amp; Schema)</title>
+  <style>
+:root {
+  --navy: #0f2454;
+  --navy-mid: #1d3a78;
+  --navy-soft: #eef2f8;
+  --ink: #1a202c;
+  --ink-muted: #4a5568;
+  --border: #cfd7e3;
+  --border-strong: #9fb0c8;
+  --surface: #ffffff;
+  --canvas: #edf1f7;
+  --code-bg: #f6f8fb;
+  --stripe: #f8fafd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Georgia, "Liberation Serif", "Times New Roman", serif;
+  line-height: 1.66;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--navy);
+  color: #ffffff;
+  border-bottom: 3px solid #2b4c8f;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+}
+
+.topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topbar-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e6edf8;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 6px 13px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: inherit;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.btn-primary {
+  background: #ffffff;
+  color: var(--navy);
+  border-color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #e9eff9;
+}
+
+.paper {
+  max-width: 920px;
+  margin: 28px auto 48px;
+  padding: 48px 54px 56px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(15, 36, 84, 0.08);
+}
+
+.doc-header {
+  border-top: 4px solid var(--navy);
+  border-bottom: 2px solid var(--navy);
+  padding: 20px 0 18px;
+  margin-bottom: 22px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-kicker {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--navy-mid);
+  margin: 0 0 8px;
+}
+
+.doc-header h1 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.78rem;
+  line-height: 1.24;
+  color: var(--navy);
+  margin: 0 0 8px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.doc-subtitle {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  margin: 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.toc-box {
+  background: var(--navy-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--navy);
+  padding: 14px 18px;
+  margin: 20px 0 26px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.toc-title {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+
+.toc-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 28px;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.toc-list li {
+  margin: 3px 0;
+  text-align: left;
+  break-inside: avoid;
+}
+
+.toc-list li.toc-h2 {
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.toc-list li.toc-h3 {
+  padding-left: 14px;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
+.toc-list a {
+  color: var(--navy-mid);
+  text-decoration: none;
+}
+
+.toc-list a:hover {
+  text-decoration: underline;
+}
+
+h2 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.26rem;
+  line-height: 1.3;
+  color: var(--navy);
+  border-bottom: 1.5px solid var(--navy);
+  padding-bottom: 5px;
+  margin: 28px 0 12px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h3 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.04rem;
+  line-height: 1.35;
+  color: var(--navy-mid);
+  margin: 20px 0 8px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h4 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.94rem;
+  color: var(--ink);
+  margin: 16px 0 6px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+p {
+  margin: 0 0 12px;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+ul, ol {
+  margin: 8px 0 14px;
+  padding-left: 24px;
+}
+
+li {
+  margin: 5px 0;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  margin: 24px 0;
+}
+
+code {
+  font-family: "Cascadia Mono", "Consolas", "Liberation Mono", "Courier New", monospace;
+  font-size: 0.85em;
+  background: var(--code-bg);
+  border: 1px solid #dde4ef;
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: #162a50;
+  word-break: break-word;
+}
+
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--navy);
+  border-radius: 3px;
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  overflow-x: auto;
+  line-height: 1.42;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #162238;
+  white-space: pre;
+  word-break: normal;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  border: 1px solid var(--border-strong);
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+th {
+  background: var(--navy);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 8px 10px;
+  border: 1px solid #243c70;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+td {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+
+tbody tr:nth-child(even) td {
+  background: var(--stripe);
+}
+
+.align-right {
+  text-align: right;
+}
+
+.align-center {
+  text-align: center;
+}
+
+blockquote {
+  margin: 14px 0;
+  padding: 10px 16px;
+  background: var(--navy-soft);
+  border-left: 4px solid var(--navy);
+  color: var(--ink);
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-footer {
+  margin-top: 34px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .paper {
+    margin: 0;
+    padding: 24px 18px 34px;
+    border: 0;
+    box-shadow: none;
+  }
+  .toc-list {
+    columns: 1;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 16mm 16mm 18mm 16mm;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    font-size: 10pt;
+    line-height: 1.54;
+  }
+  .topbar {
+    display: none !important;
+  }
+  .paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .doc-header {
+    padding-top: 10px;
+    margin-bottom: 14px;
+  }
+  .doc-header h1 {
+    font-size: 16.5pt;
+  }
+  .doc-subtitle {
+    font-size: 10.5pt;
+  }
+  h2 {
+    font-size: 12pt;
+    margin-top: 18px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 10.5pt;
+    margin-top: 13px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  p, li {
+    text-align: justify;
+    text-justify: inter-word;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  table {
+    font-size: 8.2pt;
+    line-height: 1.35;
+  }
+  th, td {
+    padding: 5px 7px;
+  }
+  pre {
+    padding: 8px 10px;
+    overflow: visible;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  pre code {
+    font-size: 7.3pt;
+    white-space: pre-wrap;
+  }
+  .toc-box {
+    padding: 10px 14px;
+    margin: 14px 0 18px;
+  }
+  .toc-list {
+    font-size: 8.4pt;
+  }
+  a {
+    color: var(--navy);
+    text-decoration: none;
+  }
+}
+</style>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-title">kro. Distributed DBMS — Individual Documentation: Michell (Windows 3)</div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Back to Documentation Hub</a>
+        <a class="btn" href="03_Michell_Individual_Documentation.md">Markdown Source</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="paper">
+    <div class="doc-header">
+      <div class="doc-kicker">INDIVIDUAL TECHNICAL DOCUMENTATION — MEMBER 03 OF 06</div>
+      <h1>Individual Technical Documentation — Michell</h1>
+      <p class="doc-subtitle">Primary PostgreSQL 18 Administration, Option B Schema, Migrations, Roles &amp; Replication Publisher</p>
+    </div>
+
+    <div class="table-wrap"><table><thead><tr><th>Field</th><th>Specification</th></tr></thead><tbody><tr><td><strong>Team Member</strong></td><td>Michell</td></tr><tr><td><strong>Assigned Hardware Node</strong></td><td>Windows 3 (<code>192.168.1.38</code>, Subnet <code>192.168.1.0/24</code>, Gateway <code>192.168.1.1</code>)</td></tr><tr><td><strong>Bound Database Service</strong></td><td>Primary PostgreSQL 18.7 (<code>192.168.1.38:5432</code>, Database <code>coffee_db</code>)</td></tr><tr><td><strong>Primary Responsibilities</strong></td><td>Option B 7-Table ERD &amp; SQLAlchemy Models, Alembic Migrations <code>#1</code> &amp; <code>#2</code>, 4 Least-Privilege Roles, 3.00M-Row Synthetic Bulk Loading, WAL Logical Publication <code>coffee_pub</code></td></tr><tr><td><strong>Merged Pull Requests</strong></td><td>PR #11, PR #25, PR #38</td></tr><tr><td><strong>Project Title</strong></td><td>Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>)</td></tr><tr><td><strong>Date</strong></td><td>December 19, 2026</td></tr></tbody></table></div>
+<nav class="toc-box" aria-label="Document Contents"><div class="toc-title">Table of Contents</div><ul class="toc-list"><li class="toc-h2"><a href="#part-a-whole-system-distributed-dbms-mastery">Part A — Whole-System Distributed DBMS Mastery</a></li><li class="toc-h3"><a href="#a1-six-laptop-offline-distributed-topology">A.1 Six-Laptop Offline Distributed Topology</a></li><li class="toc-h3"><a href="#a2-option-b-seven-table-relational-schema-controlled-denormalization">A.2 Option B Seven-Table Relational Schema &amp; Controlled Denormalization</a></li><li class="toc-h3"><a href="#a3-acid-transactions-locking-multi-layer-security">A.3 ACID Transactions, Locking &amp; Multi-Layer Security</a></li><li class="toc-h3"><a href="#a4-gate-3-bulk-data-scale-verified-optimization-evidence">A.4 Gate 3 Bulk Data Scale &amp; Verified Optimization Evidence</a></li><li class="toc-h3"><a href="#a5-gate-45-logical-replication-failover-disaster-recovery">A.5 Gate 4–5 Logical Replication, Failover &amp; Disaster Recovery</a></li><li class="toc-h2"><a href="#part-b-individual-role-ownership-deliverables-technical-walkthrough">Part B — Individual Role, Ownership, Deliverables &amp; Technical Walkthrough</a></li><li class="toc-h3"><a href="#b1-hardware-node-network-allocation-primary-db-administration-scope">B.1 Hardware Node, Network Allocation &amp; Primary DB Administration Scope</a></li><li class="toc-h3"><a href="#b2-owned-files-engineering-deliverables">B.2 Owned Files &amp; Engineering Deliverables</a></li><li class="toc-h3"><a href="#b3-operational-commands-verification-procedures-windows-3-powershell">B.3 Operational Commands &amp; Verification Procedures (Windows 3 PowerShell)</a></li><li class="toc-h3"><a href="#b4-specific-engineering-problems-solved-edge-cases-handled">B.4 Specific Engineering Problems Solved &amp; Edge Cases Handled</a></li><li class="toc-h3"><a href="#b5-five-core-dbms-concepts-mastered-through-this-role">B.5 Five Core DBMS Concepts Mastered Through This Role</a></li></ul></nav>
+<h2 id="part-a-whole-system-distributed-dbms-mastery">Part A — Whole-System Distributed DBMS Mastery</h2>
+<h3 id="a1-six-laptop-offline-distributed-topology">A.1 Six-Laptop Offline Distributed Topology</h3>
+<p>The <code>kro.</code> coffee shop and bakehouse DBMS runs strictly on six local laptops connected over an offline PLDT FiberHome HG6245D LAN (<code>192.168.1.0/24</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.1.1</code>) without cloud databases or external internet access. My node, Windows 3 (<code>192.168.1.38</code>), hosts the authoritative Primary PostgreSQL 18.7 instance (<code>:5432</code>). Ralph's Chromebook (<code>192.168.1.106</code>) drives storefront and Locust HTTP requests to Menard's Windows 1 HTTPS FastAPI server (<code>https://192.168.1.36:8443</code>). Menard connects through Diane's HAProxy Layer-4 TCP proxy on MacBook M2 (<code>192.168.1.105</code>), which forwards all write and critical-read connections (<code>:5433</code>) to my Primary node and round-robin balances catalog read connections (<code>:5434</code>) across Diane's Replica A (<code>192.168.1.105:5432</code>) and Rei's Replica B (<code>192.168.1.104:5432</code>). JC (<code>192.168.1.102</code>, Windows 2) runs SQL benchmarks against my Primary and polls all three PostgreSQL nodes plus HAProxy <code>:8404/stats;csv</code> via the standalone monitoring dashboard (<code>http://192.168.1.102:8050</code>).</p>
+<h3 id="a2-option-b-seven-table-relational-schema-controlled-denormalization">A.2 Option B Seven-Table Relational Schema &amp; Controlled Denormalization</h3>
+<p>In response to faculty guidance against unnecessary 2NF–5NF over-normalization, the team streamlined an initial ten-table schema into <strong>Option B: seven relational tables</strong>. Six domain tables (<code>users</code>, <code>branches</code>, <code>products</code>, <code>branch_stock</code>, <code>pickup_orders</code>, <code>order_items</code>) replicate via WAL logical replication, while <code>user_sessions</code> stays strictly <strong>Primary-only</strong>. Dropping five separate category and option tables in favor of PostgreSQL <code>JSONB</code> (<code>products.options_json</code> and <code>order_items.selected_options</code>) eliminated four-way joins on every catalog browse and receipt fetch. All currency columns use exact integer centavos (<code>price_cents</code>, <code>unit_price_cents</code>, <code>total_cents</code>), receipt items preserve purchase-time snapshots (<code>product_name</code>, <code>unit_price_cents</code>, <code>selected_options</code>), domain foreign keys enforce <code>ON DELETE RESTRICT</code> (<code>ON DELETE CASCADE</code> only on <code>user_sessions</code>), and zero PostgreSQL sequences are used.</p>
+<h3 id="a3-acid-transactions-locking-multi-layer-security">A.3 ACID Transactions, Locking &amp; Multi-Layer Security</h3>
+<p>Every checkout on Windows 1 executes inside a single PostgreSQL transaction on my Primary node using <code>SET LOCAL lock_timeout = '2s'</code>, <code>pg_advisory_xact_lock</code>, SHA-256 <code>request_hash</code> retry verification, server-side pricing (<code>extra="forbid"</code>), and sorted row locking (<code>SELECT ... FROM branch_stock WHERE branch_code = :branch AND product_slug IN (:slugs) ORDER BY product_slug FOR UPDATE</code>) to eliminate overselling and deadlocks. Four least-privilege PostgreSQL roles (<code>coffee_app</code>, <code>coffee_readonly</code>, <code>jc_monitor</code>, <code>replicator</code>) isolate application writes, replica reads, read-only observability, and WAL replication, paired with Argon2id password hashes, <code>HttpOnly</code> SHA-256 cookies, zero-PII guest receipt tokens, and LAN HTTPS + <code>STOREFRONT_ORIGIN</code> enforcement.</p>
+<h3 id="a4-gate-3-bulk-data-scale-verified-optimization-evidence">A.4 Gate 3 Bulk Data Scale &amp; Verified Optimization Evidence</h3>
+<p>Executing Ralph's streaming <code>COPY ... FROM STDIN</code> loader (<code>--stage 1m</code>) locally on Windows 3 populated <strong>3,000,556 core rows</strong> (<code>1,000,005</code> <code>pickup_orders</code>, <code>1,950,066</code> <code>order_items</code>, <code>50,002</code> <code>users</code>, <code>120</code> <code>products</code>, <code>360</code> <code>branch_stock</code>, <code>3</code> <code>branches</code>) with <code>0</code> violations across all six <code>verify_integrity.sql</code> checks. JC's <code>compare --strict</code> (<code>Warnings: 0 (STRICT PASS)</code>, Server <code>192.168.1.38/32</code>) verified the exact impact of upgrading from <code>20261207_0001</code> to Migration <code>#2</code> (<code>20261218_0002</code>):</p>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Plan Shift (Before -&gt; After)</th><th>SQL Exec (Before -&gt; After)</th><th class="align-right">Speedup</th><th>8 KB Buffers (Before -&gt; After)</th></tr></thead><tbody><tr><td><strong>1a — User Orders Page 1</strong></td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>69.874</code> -&gt; <code>0.052 ms</code></td><td class="align-right"><strong>1,343× SQL</strong> (<code>14.71×</code> RTT)</td><td><code>23,828</code> -&gt; <code>28</code></td></tr><tr><td><strong>1b — User Orders Page 2</strong></td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>92.417</code> -&gt; <code>0.172 ms</code></td><td class="align-right"><strong>537× SQL</strong> (<code>19.69×</code> RTT)</td><td><code>23,831</code> -&gt; <code>29</code></td></tr><tr><td><strong>2 — Branch 30d Recent</strong></td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>131.723</code> -&gt; <code>0.079 ms</code></td><td class="align-right"><strong>1,667× SQL</strong> (<code>21.07×</code> RTT)</td><td><code>23,817</code> -&gt; <code>55</code></td></tr><tr><td><strong>3 — Branch 30d Revenue</strong></td><td><code>Parallel Seq Scan</code> -&gt; <code>Parallel Seq Scan</code></td><td><code>307.352</code> -&gt; <code>319.026 ms</code></td><td class="align-right"><strong>0.98×</strong> (selectivity limit)</td><td><code>61,924</code> -&gt; <code>61,956</code></td></tr><tr><td><strong>4 — Product Analytics</strong></td><td><code>Parallel Seq Scan</code> -&gt; <code>Bitmap Index Scan</code></td><td><code>243.898</code> -&gt; <code>219.140 ms</code></td><td class="align-right"><strong>1.06×</strong> (-38.4% buffers)</td><td><code>61,905</code> -&gt; <code>38,139</code></td></tr><tr><td><strong>5 — Branch Stock Control</strong></td><td><code>Seq Scan</code> -&gt; <code>Seq Scan</code></td><td><code>0.099</code> -&gt; <code>0.101 ms</code></td><td class="align-right">Control (360 rows)</td><td><code>14</code> -&gt; <code>14</code></td></tr></tbody></table></div>
+<p>Simultaneously, Ralph's 150-user Locust HTTPS test (<code>-u 150 -r 15 --tags history --reset-stats -t 60s</code>) improved <code>GET /api/v1/me/orders (page 1)</code> median latency from <strong><code>5,300 -&gt; 2,300 ms</code> (2.3×)</strong>, p95 from <strong><code>6,000 -&gt; 3,200 ms</code></strong>, max from <strong><code>7,481 -&gt; 3,600 ms</code></strong>, and page-1 throughput from <strong><code>685 -&gt; 1,476</code> requests</strong> (<code>1,373 -&gt; 2,950</code> total, <code>~61.5 req/s</code>, <code>0</code> errors), shifting the remaining bottleneck cleanly to single-worker Uvicorn/TLS queueing.</p>
+<h3 id="a5-gate-45-logical-replication-failover-disaster-recovery">A.5 Gate 4–5 Logical Replication, Failover &amp; Disaster Recovery</h3>
+<p>With <code>wal_level = logical</code> and bounded <code>max_slot_wal_keep_size</code> on Windows 3, <code>PUBLICATION coffee_pub</code> streams the 6 core tables to <code>sub_replica_a</code> (Diane) and <code>sub_replica_b</code> (Rei) at <code>0 B</code> lag. HAProxy splits <code>:5433</code> writes and <code>:5434</code> reads (<code>50/50</code> verified via <code>verify_read_split.sh</code>) using L4 TCP probes (<code>check inter 2s fall 2 rise 2</code>) under strict <code>scram-sha-256</code>. During Rei's live Replica B outage (<code>50/50 -&gt; 100/0 -&gt; 50/50</code>), my Primary's replication slot safely retained uncommitted WAL until <code>Start-Service</code> replayed back to <code>0 B</code> lag, while 6 transient <code>503</code>s in the ~4s window cleared via <code>pool_pre_ping=True</code>. Rei's <code>coffee_db_backup_restore.ps1</code> verified <code>pg_dump -Fc</code> / <code>pg_restore -j 4</code> recovery via full column-hash fingerprinting and <code>0</code> integrity violations.</p>
+<hr>
+<h2 id="part-b-individual-role-ownership-deliverables-technical-walkthrough">Part B — Individual Role, Ownership, Deliverables &amp; Technical Walkthrough</h2>
+<h3 id="b1-hardware-node-network-allocation-primary-db-administration-scope">B.1 Hardware Node, Network Allocation &amp; Primary DB Administration Scope</h3>
+<p>On <strong>Windows 3 (<code>192.168.1.38</code>)</strong>, I administrate the Primary PostgreSQL 18.7 server (<code>coffee_db</code>), author the team's reviewed SQLAlchemy schema models and Alembic migrations (<code>schema/</code>), maintain the four least-privilege database roles, execute the 1M-row bulk data loads (using Windows 3's ample SSD capacity rather than overloading Ralph's Chromebook or JC's Windows 2), and manage the Gate 4 logical publication (<code>coffee_pub</code>) and <code>pg_stat_statements</code> instrumentation.</p>
+<h3 id="b2-owned-files-engineering-deliverables">B.2 Owned Files &amp; Engineering Deliverables</h3>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Merged PR</th><th>Functional Responsibility</th></tr></thead><tbody><tr><td><code>site-docs/erd.md</code>, <code>data-mapping.md</code>, <code>migration-plan.md</code></td><td>PR #11</td><td>Approved Gate 1 Option B ERD, table/column rationale, controlled denormalization analysis, and forward/rollback migration procedure.</td></tr><tr><td><code>schema/models.py</code></td><td>PR #11, PR #38</td><td>SQLAlchemy 2.x ORM definitions for all 7 tables, deterministic <code>NAMING_CONVENTION</code>, explicit <code>CHECK</code>/<code>UNIQUE</code>/<code>FK</code> constraints, <code>pickup_order_timestamps()</code>, and declared Gate 3 indexes.</td></tr><tr><td><code>schema/migrations/versions/20261207_0001_initial_pickup_schema.py</code></td><td>PR #11</td><td>Baseline Gate 1–2 Option B migration (PKs and <code>UNIQUE</code> constraints only, intentionally deferring secondary indexes so Gate 3 baselines show genuine sequential scans).</td></tr><tr><td><code>schema/migrations/versions/20261218_0002_gate3_indexes.py</code></td><td>PR #38</td><td>Gate 3 optimization migration adding <code>idx_pickup_orders_branch_created</code>, partial <code>idx_pickup_orders_user_created_id</code>, and <code>idx_order_items_product_slug</code>, guarded by <code>lock_timeout = '5s'</code>, catalog <code>pg_get_indexdef</code> + <code>indisvalid</code>/<code>indisready</code> validation, and <code>ANALYZE</code>.</td></tr><tr><td><code>schema/scripts/setup_roles.sql</code> &amp; <code>verify_roles.sql</code></td><td>PR #25</td><td>Idempotent primary/replica 4-role provisioning (<code>coffee_app</code>, <code>coffee_readonly</code>, <code>jc_monitor</code>, <code>replicator</code>) with zero passwords in SQL/argv, verified by 26 Primary / 15 Replica automated privilege tests.</td></tr><tr><td><code>schema/scripts/verify_constraints.sql</code> &amp; <code>verify_integrity.sql</code></td><td>PR #11</td><td>11 negative constraint tests + 1 ASAP single-clock test, plus 6 read-only relational/JSONB/password-hash integrity checks (<code>violations = 0</code>).</td></tr><tr><td><code>schema/fixtures/sample_pickup_seed.sql</code> &amp; <code>schema/README.md</code></td><td>PR #11, PR #25, PR #38</td><td>Deterministic demo fixture (<code>ana.demo@example.com</code>, 3 locked branches) and complete PowerShell migration/role runbook.</td></tr></tbody></table></div>
+<h3 id="b3-operational-commands-verification-procedures-windows-3-powershell">B.3 Operational Commands &amp; Verification Procedures (Windows 3 PowerShell)</h3>
+<pre><code class="lang-powershell"># 1. Configure session-scoped PG* vars (UTF-8 for accented pastry names, masked password)
+$env:PGHOST = "localhost"; $env:PGPORT = "5432"; $env:PGUSER = "postgres"
+$env:PGDATABASE = "coffee_db"; $env:PGCLIENTENCODING = "UTF8"
+
+# 2. Gate 3 Baseline -&gt; Seed -&gt; 1M COPY Load -&gt; Integrity Audit
+.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade 20261207_0001
+psql -v ON_ERROR_STOP=1 -f schema\fixtures\sample_pickup_seed.sql
+.\schema\.venv\Scripts\python.exe scripts\data\seed_catalog.py --catalog 120
+.\schema\.venv\Scripts\python.exe scripts\data\generate_synthetic_orders.py --stage 1m
+psql -v ON_ERROR_STOP=1 -f schema\scripts\verify_integrity.sql
+
+# 3. Apply Gate 3 Index Migration #2 (after JC &amp; Ralph finish unindexed Act 2 baselines)
+.\schema\.venv\Scripts\alembic.exe -c schema\alembic.ini upgrade head
+
+# 4. Provision &amp; audit 4 least-privilege roles in Primary mode (passwords set privately via \password)
+psql -v ON_ERROR_STOP=1 -v node=primary -f schema\scripts\setup_roles.sql
+psql -v ON_ERROR_STOP=1 -v node=primary -f schema\scripts\verify_roles.sql
+
+# 5. Create Gate 4 explicit 6-table logical publication (excludes user_sessions &amp; alembic_version)
+psql -v ON_ERROR_STOP=1 -c "CREATE PUBLICATION coffee_pub FOR TABLE users, branches, products, branch_stock, pickup_orders, order_items;"
+psql -v ON_ERROR_STOP=1 -f infra\replication\replica-b\verify_primary_side.sql</code></pre>
+<h3 id="b4-specific-engineering-problems-solved-edge-cases-handled">B.4 Specific Engineering Problems Solved &amp; Edge Cases Handled</h3>
+<ol><li><strong>Eliminating LAN Clock-Skew Failures on ASAP Orders (<code>pickup_order_timestamps</code>):</strong> During Gate 1 review, we recognized that <code>CHECK (pickup_at &gt;= created_at)</code> could reject valid ASAP orders if Windows 1 Python generated <code>pickup_at</code> milliseconds behind Windows 3 PostgreSQL's <code>DEFAULT now()</code>. I implemented <code>schema.models.pickup_order_timestamps(slot_minutes)</code> using <code>func.now()</code> and <code>make_interval(mins =&gt; :slot_minutes)</code> so both timestamps derive atomically from Primary PostgreSQL's single <code>transaction_timestamp()</code>.</li><li><strong>Primary vs. Replica Least-Privilege Separation (<code>-v node=primary|replica</code>):</strong> Logical subscribers must never grant <code>coffee_app</code> write permissions or <code>replicator</code> login privileges. Following PR #25 review, I refactored <code>setup_roles.sql</code> with psql conditional <code>\if :_is_primary</code> blocks and column-level grants (<code>UPDATE (quantity)</code> on <code>branch_stock</code>, restricted column lists on <code>users</code> omitting <code>password_hash</code> and <code>email</code> where unauthorized), verified by <code>verify_roles.sql</code>.</li><li><strong>Hardening Gate 3 Index Migration (<code>pg_get_indexdef</code> + <code>indisvalid</code> + <code>lock_timeout</code>):</strong> In PR #38, using bare <code>CREATE INDEX IF NOT EXISTS</code> risked silently passing if a stale or invalid index already occupied the same name. I added <code>SET LOCAL lock_timeout = '5s'</code> and a <code>DO $$</code> catalog verification block resolving schema dynamically via <code>regclass</code> and asserting exact <code>pg_get_indexdef()</code> equality plus <code>indisvalid AND indisready</code>, rolling back immediately on any mismatch.</li><li><strong>Preventing Primary Disk Exhaustion Under Replica Outage:</strong> Configuring <code>wal_level = logical</code> alongside a finite <code>max_slot_wal_keep_size</code> in <code>postgresql.conf</code> ensures that if a replica disconnects indefinitely, Primary retains bounded WAL rather than filling the Windows 3 system volume.</li><li><strong>Windows PowerShell UTF-8 Encoding for Catalog Fixtures:</strong> Windows <code>psql</code> defaults to <code>WIN1252</code>, corrupting accented product names such as <code>Ube Cream Frappé</code>. Documenting <code>$env:PGCLIENTENCODING = "UTF8"</code> in <code>schema/README.md</code> eliminated encoding drift across Windows nodes.</li></ol>
+<h3 id="b5-five-core-dbms-concepts-mastered-through-this-role">B.5 Five Core DBMS Concepts Mastered Through This Role</h3>
+<ol><li><strong>Controlled Denormalization &amp; Pragmatic Normalization:</strong> Weighing 3NF/5NF purity against OLTP join overhead by retaining strict relational keys and constraints for core entities while leveraging PostgreSQL <code>JSONB</code> for variable product options and immutable receipt snapshots.</li><li><strong>Composite &amp; Partial B-Tree Index Design:</strong> Ordering index columns by equality predicate first, then range/sort direction (<code>(user_id, created_at DESC, order_id DESC)</code>), and applying <code>WHERE (user_id IS NOT NULL)</code> to shrink index size and reduce write amplification on guest orders.</li><li><strong>Database-Enforced Integrity &amp; Constraint Hierarchy:</strong> Using <code>CHECK</code>, <code>UNIQUE</code>, <code>PRIMARY KEY</code>, and <code>ON DELETE RESTRICT</code> constraints inside PostgreSQL so data invariants hold regardless of which client, script, or API version writes to <code>coffee_db</code>.</li><li><strong>Principle of Least Privilege &amp; Column-Level RBAC:</strong> Revoking default <code>PUBLIC</code> privileges and granting granular table and column permissions (<code>SELECT (user_id, is_synthetic, created_at)</code> for <code>jc_monitor</code>, <code>UPDATE (quantity)</code> for <code>coffee_app</code>) to prevent privilege escalation and PII exposure.</li><li><strong>Logical Replication Publisher Internals:</strong> Managing <code>wal_level = logical</code>, explicit table-scoped publications, replication slots, <code>ANALYZE</code> statistics refreshes, and manual DDL coordination across independent Alembic migration histories on Primary and subscribers.</li></ol>
+
+    <footer class="doc-footer">
+      <span>Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>) &mdash; 100% Offline Academic Package</span>
+      <span>Date: December 19, 2026 &middot; PostgreSQL 18.7</span>
+    </footer>
+  </main>
+</body>
+</html>

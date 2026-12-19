@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Individual Documentation — Diane (MacBook M2 | Replica A, LAN &amp; HAProxy)</title>
+  <style>
+:root {
+  --navy: #0f2454;
+  --navy-mid: #1d3a78;
+  --navy-soft: #eef2f8;
+  --ink: #1a202c;
+  --ink-muted: #4a5568;
+  --border: #cfd7e3;
+  --border-strong: #9fb0c8;
+  --surface: #ffffff;
+  --canvas: #edf1f7;
+  --code-bg: #f6f8fb;
+  --stripe: #f8fafd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Georgia, "Liberation Serif", "Times New Roman", serif;
+  line-height: 1.66;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--navy);
+  color: #ffffff;
+  border-bottom: 3px solid #2b4c8f;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+}
+
+.topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topbar-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e6edf8;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 6px 13px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: inherit;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.btn-primary {
+  background: #ffffff;
+  color: var(--navy);
+  border-color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #e9eff9;
+}
+
+.paper {
+  max-width: 920px;
+  margin: 28px auto 48px;
+  padding: 48px 54px 56px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(15, 36, 84, 0.08);
+}
+
+.doc-header {
+  border-top: 4px solid var(--navy);
+  border-bottom: 2px solid var(--navy);
+  padding: 20px 0 18px;
+  margin-bottom: 22px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-kicker {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--navy-mid);
+  margin: 0 0 8px;
+}
+
+.doc-header h1 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.78rem;
+  line-height: 1.24;
+  color: var(--navy);
+  margin: 0 0 8px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.doc-subtitle {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  margin: 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.toc-box {
+  background: var(--navy-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--navy);
+  padding: 14px 18px;
+  margin: 20px 0 26px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.toc-title {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+
+.toc-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 28px;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.toc-list li {
+  margin: 3px 0;
+  text-align: left;
+  break-inside: avoid;
+}
+
+.toc-list li.toc-h2 {
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.toc-list li.toc-h3 {
+  padding-left: 14px;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
+.toc-list a {
+  color: var(--navy-mid);
+  text-decoration: none;
+}
+
+.toc-list a:hover {
+  text-decoration: underline;
+}
+
+h2 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.26rem;
+  line-height: 1.3;
+  color: var(--navy);
+  border-bottom: 1.5px solid var(--navy);
+  padding-bottom: 5px;
+  margin: 28px 0 12px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h3 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.04rem;
+  line-height: 1.35;
+  color: var(--navy-mid);
+  margin: 20px 0 8px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h4 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.94rem;
+  color: var(--ink);
+  margin: 16px 0 6px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+p {
+  margin: 0 0 12px;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+ul, ol {
+  margin: 8px 0 14px;
+  padding-left: 24px;
+}
+
+li {
+  margin: 5px 0;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  margin: 24px 0;
+}
+
+code {
+  font-family: "Cascadia Mono", "Consolas", "Liberation Mono", "Courier New", monospace;
+  font-size: 0.85em;
+  background: var(--code-bg);
+  border: 1px solid #dde4ef;
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: #162a50;
+  word-break: break-word;
+}
+
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--navy);
+  border-radius: 3px;
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  overflow-x: auto;
+  line-height: 1.42;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #162238;
+  white-space: pre;
+  word-break: normal;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  border: 1px solid var(--border-strong);
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+th {
+  background: var(--navy);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 8px 10px;
+  border: 1px solid #243c70;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+td {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+
+tbody tr:nth-child(even) td {
+  background: var(--stripe);
+}
+
+.align-right {
+  text-align: right;
+}
+
+.align-center {
+  text-align: center;
+}
+
+blockquote {
+  margin: 14px 0;
+  padding: 10px 16px;
+  background: var(--navy-soft);
+  border-left: 4px solid var(--navy);
+  color: var(--ink);
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-footer {
+  margin-top: 34px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .paper {
+    margin: 0;
+    padding: 24px 18px 34px;
+    border: 0;
+    box-shadow: none;
+  }
+  .toc-list {
+    columns: 1;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 16mm 16mm 18mm 16mm;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    font-size: 10pt;
+    line-height: 1.54;
+  }
+  .topbar {
+    display: none !important;
+  }
+  .paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .doc-header {
+    padding-top: 10px;
+    margin-bottom: 14px;
+  }
+  .doc-header h1 {
+    font-size: 16.5pt;
+  }
+  .doc-subtitle {
+    font-size: 10.5pt;
+  }
+  h2 {
+    font-size: 12pt;
+    margin-top: 18px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 10.5pt;
+    margin-top: 13px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  p, li {
+    text-align: justify;
+    text-justify: inter-word;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  table {
+    font-size: 8.2pt;
+    line-height: 1.35;
+  }
+  th, td {
+    padding: 5px 7px;
+  }
+  pre {
+    padding: 8px 10px;
+    overflow: visible;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  pre code {
+    font-size: 7.3pt;
+    white-space: pre-wrap;
+  }
+  .toc-box {
+    padding: 10px 14px;
+    margin: 14px 0 18px;
+  }
+  .toc-list {
+    font-size: 8.4pt;
+  }
+  a {
+    color: var(--navy);
+    text-decoration: none;
+  }
+}
+</style>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-title">kro. Distributed DBMS — Individual Documentation: Diane (MacBook M2)</div>
+      <div class="topbar-actions">
+        <a class="btn" href="../index.html">Back to Documentation Hub</a>
+        <a class="btn" href="05_Diane_Individual_Documentation.md">Markdown Source</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="paper">
+    <div class="doc-header">
+      <div class="doc-kicker">INDIVIDUAL TECHNICAL DOCUMENTATION — MEMBER 05 OF 06</div>
+      <h1>Individual Technical Documentation — Diane</h1>
+      <p class="doc-subtitle">PostgreSQL 18 Replica A, Offline Static PLDT LAN Networking &amp; HAProxy Layer-4 Routing</p>
+    </div>
+
+    <div class="table-wrap"><table><thead><tr><th>Field</th><th>Specification</th></tr></thead><tbody><tr><td><strong>Team Member</strong></td><td>Diane</td></tr><tr><td><strong>Assigned Hardware Node</strong></td><td>MacBook M2 (<code>192.168.1.105</code>, Subnet <code>192.168.1.0/24</code>, Gateway <code>192.168.1.1</code>)</td></tr><tr><td><strong>Bound Network Services</strong></td><td>PostgreSQL 18.7 Replica A (<code>:5432</code>, <code>sub_replica_a</code>); HAProxy <code>:5433</code> (Write), <code>:5434</code> (Read), <code>:8404</code> (<code>/stats;csv</code>)</td></tr><tr><td><strong>Primary Responsibilities</strong></td><td>Offline Static PLDT LAN Architecture, macOS PostgreSQL 18 Replica A Provisioning, HAProxy Layer-4 Read/Write TCP Proxy Configuration &amp; Read-Split Verification</td></tr><tr><td><strong>Merged Pull Requests</strong></td><td>PR #13, PR #46</td></tr><tr><td><strong>Project Title</strong></td><td>Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>)</td></tr><tr><td><strong>Date</strong></td><td>December 19, 2026</td></tr></tbody></table></div>
+<nav class="toc-box" aria-label="Document Contents"><div class="toc-title">Table of Contents</div><ul class="toc-list"><li class="toc-h2"><a href="#part-a-whole-system-distributed-dbms-mastery">Part A — Whole-System Distributed DBMS Mastery</a></li><li class="toc-h3"><a href="#a1-six-laptop-offline-distributed-architecture">A.1 Six-Laptop Offline Distributed Architecture</a></li><li class="toc-h3"><a href="#a2-option-b-seven-table-relational-schema-controlled-denormalization">A.2 Option B Seven-Table Relational Schema &amp; Controlled Denormalization</a></li><li class="toc-h3"><a href="#a3-acid-transactions-concurrency-control-defense-in-depth-security">A.3 ACID Transactions, Concurrency Control &amp; Defense-in-Depth Security</a></li><li class="toc-h3"><a href="#a4-gate-3-scale-b-tree-indexing-verified-benchmark-evidence">A.4 Gate 3 Scale, B-Tree Indexing &amp; Verified Benchmark Evidence</a></li><li class="toc-h3"><a href="#a5-gate-45-replication-failover-disaster-recovery">A.5 Gate 4–5 Replication, Failover &amp; Disaster Recovery</a></li><li class="toc-h2"><a href="#part-b-individual-role-ownership-deliverables-technical-walkthrough">Part B — Individual Role, Ownership, Deliverables &amp; Technical Walkthrough</a></li><li class="toc-h3"><a href="#b1-hardware-node-network-allocation-infrastructure-routing-scope">B.1 Hardware Node, Network Allocation &amp; Infrastructure Routing Scope</a></li><li class="toc-h3"><a href="#b2-owned-files-engineering-deliverables">B.2 Owned Files &amp; Engineering Deliverables</a></li><li class="toc-h3"><a href="#b3-operational-commands-verification-procedures-macbook-m2-terminal-bash">B.3 Operational Commands &amp; Verification Procedures (MacBook M2 Terminal / Bash)</a></li><li class="toc-h3"><a href="#b4-specific-engineering-problems-solved-edge-cases-handled">B.4 Specific Engineering Problems Solved &amp; Edge Cases Handled</a></li><li class="toc-h3"><a href="#b5-five-core-dbms-concepts-mastered-through-this-role">B.5 Five Core DBMS Concepts Mastered Through This Role</a></li></ul></nav>
+<h2 id="part-a-whole-system-distributed-dbms-mastery">Part A — Whole-System Distributed DBMS Mastery</h2>
+<h3 id="a1-six-laptop-offline-distributed-architecture">A.1 Six-Laptop Offline Distributed Architecture</h3>
+<p>The <code>kro.</code> distributed coffee shop and bakehouse database application executes entirely offline across six laptops connected via a dedicated PLDT FiberHome HG6245D wireless LAN (<code>192.168.1.0/24</code>, mask <code>255.255.255.0</code>, gateway <code>192.168.1.1</code>) with zero cloud databases or internet dependencies. Ralph's Chromebook (<code>192.168.1.106</code>) drives browser and Locust HTTP requests to Menard's Windows 1 HTTPS application tier (<code>https://192.168.1.36:8443</code>). Menard connects through my HAProxy instance on MacBook M2 (<code>192.168.1.105</code>), which cleanly splits write connections (<code>:5433</code> -&gt; Michell's Primary PostgreSQL 18.7 on Windows 3 at <code>192.168.1.38:5432</code>) from read-only catalog connections (<code>:5434</code> -&gt; round-robin balanced across my local Replica A at <code>192.168.1.105:5432</code> and Rei's Replica B on Windows 4 at <code>192.168.1.104:5432</code>). JC (<code>192.168.1.102</code>, Windows 2) runs SQL benchmarks and hosts the standalone live operations dashboard (<code>http://192.168.1.102:8050</code>), polling all three PostgreSQL nodes and my HAProxy <code>:8404/stats;csv</code> endpoint every 2 seconds.</p>
+<h3 id="a2-option-b-seven-table-relational-schema-controlled-denormalization">A.2 Option B Seven-Table Relational Schema &amp; Controlled Denormalization</h3>
+<p>To follow faculty guidance against unnecessary 2NF–5NF over-normalization, the team adopted <strong>Option B: seven relational tables</strong> (<code>users</code>, <code>user_sessions</code>, <code>branches</code>, <code>products</code>, <code>branch_stock</code>, <code>pickup_orders</code>, and <code>order_items</code>), retiring five extra category and option-lookup tables. Six domain tables replicate from Primary through <code>coffee_pub</code>, whereas <code>user_sessions</code> stays strictly <strong>Primary-only</strong> so ephemeral session cookies never replicate across the LAN. Three fixed pickup branches (<code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code>) and 120 menu items produce 360 lockable <code>branch_stock</code> rows. <code>products.options_json</code> (<code>JSONB</code>) stores drink and pastry customization definitions, while <code>order_items</code> snapshots <code>product_name</code>, <code>unit_price_cents</code> (exact integer centavos), and <code>selected_options</code> (<code>JSONB</code>) immutably at purchase time. Domain foreign keys enforce <code>ON DELETE RESTRICT</code> (<code>ON DELETE CASCADE</code> applies only to <code>user_sessions</code>), and zero PostgreSQL sequences exist, avoiding sequence-sync complications under logical replication.</p>
+<h3 id="a3-acid-transactions-concurrency-control-defense-in-depth-security">A.3 ACID Transactions, Concurrency Control &amp; Defense-in-Depth Security</h3>
+<p>Checkout writes execute atomically inside one Primary transaction governed by <code>SET LOCAL lock_timeout = '2s'</code>, <code>pg_advisory_xact_lock</code>, SHA-256 <code>request_hash</code> idempotency, server-side pricing (<code>extra="forbid"</code>), and sorted <code>SELECT ... FROM branch_stock ... ORDER BY product_slug FOR UPDATE</code> locking to eliminate overselling and circular deadlocks. Four least-privilege PostgreSQL roles (<code>coffee_app</code>, <code>coffee_readonly</code>, <code>jc_monitor</code>, <code>replicator</code>) strictly segregate write, read-replica, monitoring, and replication duties — with Replica A granting strictly read-only privileges to <code>coffee_readonly</code> and <code>jc_monitor</code>. Customer passwords use Argon2id hashing, authenticated sessions use <code>HttpOnly</code> SHA-256 cookies, guest receipts use zero-PII <code>X-Guest-Receipt-Token</code> headers, and LAN transport requires HTTPS plus <code>STOREFRONT_ORIGIN</code> verification.</p>
+<h3 id="a4-gate-3-scale-b-tree-indexing-verified-benchmark-evidence">A.4 Gate 3 Scale, B-Tree Indexing &amp; Verified Benchmark Evidence</h3>
+<p>Using Ralph's streaming <code>COPY ... FROM STDIN</code> loader (<code>--stage 1m</code>), Michell populated <strong>3,000,556 core rows</strong> (<code>1,000,005</code> <code>pickup_orders</code>, <code>1,950,066</code> <code>order_items</code>, <code>50,002</code> <code>users</code>, <code>120</code> <code>products</code>, <code>360</code> <code>branch_stock</code>, <code>3</code> <code>branches</code>, <code>0</code> integrity violations). Applying Michell's Migration <code>#2</code> (<code>20261218_0002</code> — creating <code>idx_pickup_orders_branch_created</code>, partial <code>idx_pickup_orders_user_created_id</code>, and <code>idx_order_items_product_slug</code> plus <code>ANALYZE</code>) delivered verified gains confirmed by JC's <code>compare --strict</code> (<code>Warnings: 0 (STRICT PASS)</code>, Server <code>192.168.1.38/32</code>):</p>
+<div class="table-wrap"><table><thead><tr><th>Benchmark Scenario</th><th>Before (<code>20261207_0001</code>)</th><th>After (<code>20261218_0002</code>)</th><th>Verified Speedup &amp; Buffer Impact</th></tr></thead><tbody><tr><td><strong>SQL 1a — User Orders Page 1</strong></td><td><code>69.874 ms</code> (<code>23,828</code> pages)</td><td><code>0.052 ms</code> (<code>28</code> pages)</td><td><strong>1,343× SQL</strong> (<code>14.71×</code> RTT <code>83.60 -&gt; 5.68 ms</code>), partial B-Tree <code>Index Scan</code>.</td></tr><tr><td><strong>SQL 1b — User Orders Page 2</strong></td><td><code>92.417 ms</code> (<code>23,831</code> pages)</td><td><code>0.172 ms</code> (<code>29</code> pages)</td><td><strong>537× SQL</strong> (<code>19.69×</code> RTT <code>100.29 -&gt; 5.09 ms</code>), keyset cursor <code>Index Scan</code>.</td></tr><tr><td><strong>SQL 2 — Branch 30d Recent</strong></td><td><code>131.723 ms</code> (<code>23,817</code> pages)</td><td><code>0.079 ms</code> (<code>55</code> pages)</td><td><strong>1,667× SQL</strong> (<code>21.07×</code> RTT <code>136.48 -&gt; 6.48 ms</code>), composite B-Tree <code>Index Scan</code>.</td></tr><tr><td><strong>SQL 3 — Branch 30d Revenue</strong></td><td><code>307.352 ms</code> (<code>61,924</code> pages)</td><td><code>319.026 ms</code> (<code>61,956</code> pages)</td><td><code>0.98×</code> — honest selectivity tradeoff where Seq Scan + Hash Join beats index fetches.</td></tr><tr><td><strong>SQL 4 — Product Analytics</strong></td><td><code>243.898 ms</code> (<code>61,905</code> pages)</td><td><code>219.140 ms</code> (<code>38,139</code> pages)</td><td><code>1.06×</code> via <code>Bitmap Index Scan</code>, cutting buffer I/O by 38.4%.</td></tr><tr><td><strong>SQL 5 — Branch Stock Control</strong></td><td><code>0.099 ms</code> (<code>14</code> pages)</td><td><code>0.101 ms</code> (<code>14</code> pages)</td><td><code>Seq Scan -&gt; Seq Scan</code> control on 360-row table.</td></tr><tr><td><strong>Locust 150-User HTTP (Page 1)</strong></td><td>Median <code>5,300 ms</code>, p95 <code>6,000 ms</code>, <code>685</code> reqs</td><td>Median <code>2,300 ms</code>, p95 <code>3,200 ms</code>, <code>1,476</code> reqs</td><td><strong>2.3× median speedup</strong>, max <code>7,481 -&gt; 3,600 ms</code>, <code>1,373 -&gt; 2,950</code> total (<code>~61.5 req/s</code>, <code>0</code> errors); remaining queue shifted to single Uvicorn/TLS worker.</td></tr></tbody></table></div>
+<h3 id="a5-gate-45-replication-failover-disaster-recovery">A.5 Gate 4–5 Replication, Failover &amp; Disaster Recovery</h3>
+<p>Primary streams WAL changes across the 6 published tables (<code>coffee_pub</code>) to <code>sub_replica_a</code> and <code>sub_replica_b</code> at <code>0 B</code> lag. When Rei stopped Replica B mid-traffic, my HAProxy instance detected the outage inside its ~4-second <code>check inter 2s fall 2 rise 2</code> window (during which 6 honest transient <code>503</code>s occurred on dying pooled sockets cleanly evicted by <code>pool_pre_ping=True</code>), routed 100% of reads seamlessly to my local Replica A (<code>50/50 -&gt; 100/0</code>), and restored exact <code>50/50</code> balancing once Replica B restarted and replayed buffered WAL to <code>0 B</code> lag. Independently, Rei's <code>coffee_db_backup_restore.ps1</code> verifies atomic <code>pg_dump -Fc</code> / <code>pg_restore -j 4</code> recovery with full column-hash fingerprinting and <code>0</code> integrity violations.</p>
+<hr>
+<h2 id="part-b-individual-role-ownership-deliverables-technical-walkthrough">Part B — Individual Role, Ownership, Deliverables &amp; Technical Walkthrough</h2>
+<h3 id="b1-hardware-node-network-allocation-infrastructure-routing-scope">B.1 Hardware Node, Network Allocation &amp; Infrastructure Routing Scope</h3>
+<p>On <strong>MacBook M2 (<code>192.168.1.105</code>)</strong>, I own the <strong>cross-platform macOS PostgreSQL 18.7 Replica A (<code>sub_replica_a</code>)</strong>, the <strong>HAProxy Layer-4 TCP read/write gateway (<code>:5433</code>, <code>:5434</code>, <code>:8404</code>)</strong>, and the <strong>offline PLDT FiberHome HG6245D static LAN addressing plan</strong> (<code>192.168.1.0/24</code>, AP/client isolation disabled). MacBook M2 uniquely bridges the Windows-majority cluster with native Homebrew ARM64 binaries (<code>postgresql@18</code>, <code>haproxy</code>), proving true cross-OS interoperability in PostgreSQL 18 logical replication.</p>
+<h3 id="b2-owned-files-engineering-deliverables">B.2 Owned Files &amp; Engineering Deliverables</h3>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Merged PR</th><th>Functional Responsibility</th></tr></thead><tbody><tr><td><code>infra/haproxy/haproxy.cfg.template</code></td><td>PR #46</td><td>Production Layer-4 TCP HAProxy configuration defining <code>listen pg_write</code> (<code>:5433</code>), <code>listen pg_read</code> (<code>:5434</code>, <code>balance roundrobin</code>), and <code>listen stats</code> (<code>:8404/stats;csv</code>), with L4 <code>check inter 2s fall 2 rise 2</code> probes aligned to JC's <code>monitoring/collector.py</code>.</td></tr><tr><td><code>infra/haproxy/verify_read_split.sh</code></td><td>PR #46</td><td>Unpooled Bash verification utility opening <code>N</code> fresh TCP connections to <code>:5434</code> as <code>coffee_readonly</code>, querying <code>inet_server_addr()</code>, and proving exact 50/50 alternating distribution across Replica A and Replica B.</td></tr><tr><td><code>infra/haproxy/README.md</code></td><td>PR #13, PR #46</td><td>HAProxy Layer-4 routing design, connection pooling vs. new-connection behavior analysis, and read-distribution verification procedure.</td></tr><tr><td><code>infra/replication/replica-a/setup_replica_a.sh</code></td><td>PR #46</td><td>Idempotent macOS Bash provisioning script validating Primary's 6-table <code>coffee_pub</code>, migrating empty <code>coffee_db</code> to <code>20261218_0002</code>, applying replica-mode roles (<code>setup_roles.sql -v node=replica</code>), creating <code>SUBSCRIPTION sub_replica_a</code>, and verifying sync.</td></tr><tr><td><code>infra/replication/replica-a/verify_replica_a.sql</code></td><td>PR #46</td><td>Read-only subscriber health audit verifying Alembic revision, <code>sub_replica_a</code> worker status, 6-table sync completion, replica-only role privileges, and synchronized ~3.00M row counts.</td></tr><tr><td><code>infra/replication/replica-a/README.md</code> &amp; <code>replica-a-macos-plan.md</code></td><td>PR #13, PR #46</td><td>Apple Silicon Homebrew PostgreSQL 18 configuration guide (<code>listen_addresses</code>, <code>/32</code>-scoped <code>pg_hba.conf</code> with <code>scram-sha-256</code>, and offline LAN setup).</td></tr></tbody></table></div>
+<h3 id="b3-operational-commands-verification-procedures-macbook-m2-terminal-bash">B.3 Operational Commands &amp; Verification Procedures (MacBook M2 Terminal / Bash)</h3>
+<pre><code class="lang-bash"># 1. Confirm static offline LAN IP on MacBook M2 Wi-Fi adapter (192.168.1.105)
+ipconfig getifaddr en0
+
+# 2. Dry-run and provision macOS PostgreSQL 18 Replica A (sub_replica_a -&gt; 192.168.1.38)
+bash infra/replication/replica-a/setup_replica_a.sh --primary-host 192.168.1.38 --dry-run
+bash infra/replication/replica-a/setup_replica_a.sh --primary-host 192.168.1.38
+
+# 3. Verify Replica A synchronization, 6-table guard, and read-only role restrictions
+/opt/homebrew/opt/postgresql@18/bin/psql -v ON_ERROR_STOP=1 -h localhost -p 5432 -d coffee_db \
+    -f infra/replication/replica-a/verify_replica_a.sql
+
+# 4. Validate and launch HAProxy (:5433 Write, :5434 Read, :8404 Stats)
+haproxy -c -f /opt/homebrew/etc/haproxy.cfg
+brew services restart haproxy
+
+# 5. Prove exact 50/50 alternating round-robin read split across Replica A (.105) &amp; Replica B (.104)
+bash infra/haproxy/verify_read_split.sh --host 192.168.1.105 --port 5434 --count 12</code></pre>
+<h3 id="b4-specific-engineering-problems-solved-edge-cases-handled">B.4 Specific Engineering Problems Solved &amp; Edge Cases Handled</h3>
+<ol><li><strong>Resolving HAProxy <code>option pgsql-check</code> Failures Under <code>scram-sha-256</code> (PR #46):</strong> Initial templates using <code>option pgsql-check</code> caused PostgreSQL 18 nodes configured strictly with <code>scram-sha-256</code> to reject startup packets with Layer-7 <code>FATAL</code> errors unless insecure <code>trust</code> rules were opened. I replaced <code>pgsql-check</code> with pure <strong>Layer-4 TCP health checks (<code>check inter 2s fall 2 rise 2</code>)</strong>, keeping <code>scram-sha-256</code> authentication airtight across all three PostgreSQL nodes while delivering ~4-second failover detection.</li><li><strong>Eliminating Password Exposure in Shell Arguments (<code>psql</code> stdin <code>-v</code>):</strong> During PR #46 code review, passing <code>replicator</code> passwords on the command line risked exposure in macOS <code>ps aux</code> process listings. I refactored <code>setup_replica_a.sh</code> to prompt silently and pass credentials cleanly via environment/stdin variables with explicit <code>unset PGPASSWORD</code> cleanup.</li><li><strong>Strict 6-Table Publication Guard Before Subscribing:</strong> If Primary accidentally published <code>user_sessions</code> or <code>alembic_version</code>, subscribing would replicate ephemeral cookies or conflict on local migration tables. <code>setup_replica_a.sh</code> inspects Primary's publication table list first and aborts unless <code>coffee_pub</code> matches the exact 6 approved domain tables.</li><li><strong>Distinguishing Logical Subscribers Without <code>pg_is_in_recovery()</code>:</strong> Because PostgreSQL logical subscribers run as writable primaries internally, <code>pg_is_in_recovery()</code> returns <code>f</code> on both Replica A and Replica B (unlike physical standbys). <code>verify_read_split.sh</code> therefore queries <code>host(inet_server_addr())</code> over 12 fresh unpooled connections, proving unequivocally that odd/even connections alternate between <code>192.168.1.105</code> and <code>192.168.1.104</code>.</li><li><strong>Aligning HAProxy Telemetry Names With JC's Monitoring Dashboard:</strong> Naming the HAProxy blocks <code>pg_write</code> (<code>pg_primary</code>), <code>pg_read</code> (<code>replica_a</code>, <code>replica_b</code>), and <code>stats</code> (<code>/stats;csv</code> on <code>:8404</code>) matched JC's <code>monitoring/collector.py</code> (<code>parse_haproxy_csv</code>) seamlessly, allowing live 50/50 split and <code>50/50 -&gt; 100/0 -&gt; 50/50</code> failover charts to update automatically every 2 seconds.</li></ol>
+<h3 id="b5-five-core-dbms-concepts-mastered-through-this-role">B.5 Five Core DBMS Concepts Mastered Through This Role</h3>
+<ol><li><strong>Layer-4 TCP Load Balancing vs. Layer-7 SQL Routing:</strong> Understanding that HAProxy in <code>mode tcp</code> routes <strong>new TCP connections</strong> rather than parsing individual SQL statements — which is why Menard's FastAPI must separate <code>WRITE_DATABASE_URL</code> (<code>:5433</code>) from <code>READ_DATABASE_URL</code> (<code>:5434</code>).</li><li><strong>Connection Pooling Interaction With Round-Robin Distribution:</strong> Recognizing why persistent SQLAlchemy pools reuse already-established TCP sockets on whichever replica accepted the initial handshake, whereas unpooled tests (<code>verify_read_split.sh</code>) or multi-connection load demonstrate exact 50/50 balancing.</li><li><strong>Health-Check Tuning &amp; Failover Convergence Time:</strong> Balancing probe interval and thresholds (<code>check inter 2s fall 2 rise 2</code> -&gt; ~4-second detection and ~4-second recovery) against false-positive flapping on wireless LANs, and accounting honestly for brief in-flight <code>503</code> errors during detection.</li><li><strong>Cross-Operating-System Logical Replication Interoperability:</strong> Deploying PostgreSQL 18 logical replication from a Windows x64 Primary (Michell) to an Apple Silicon ARM64 macOS Subscriber (Diane) and proving that logical WAL decoding is architecture-independent (unlike physical binary WAL replication).</li><li><strong>Zero-Trust LAN Database Exposure (<code>pg_hba.conf</code> + <code>scram-sha-256</code>):</strong> Restricting PostgreSQL <code>listen_addresses</code> and host-based authentication rules strictly to static team IPv4 addresses on an offline <code>/24</code> LAN with SCRAM-SHA-256 challenge-response authentication.</li></ol>
+
+    <footer class="doc-footer">
+      <span>Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>) &mdash; 100% Offline Academic Package</span>
+      <span>Date: December 19, 2026 &middot; PostgreSQL 18.7</span>
+    </footer>
+  </main>
+</body>
+</html>

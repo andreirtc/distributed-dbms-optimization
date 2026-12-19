@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kro. Distributed DBMS — Live Defense Presentation Script (All 6 Speakers)</title>
+<style>
+:root {
+  --maroon: #800000;
+  --maroon-deep: #5a0000;
+  --maroon-dark: #380000;
+  --maroon-tint: #f8efef;
+  --gold: #c99700;
+  --gold-bright: #e6b822;
+  --gold-soft: #fdf7e3;
+  --bg: #faf8f6;
+  --surface: #ffffff;
+  --ink: #1e1616;
+  --muted: #5c4b4b;
+  --border: #e4d6d6;
+  --ok: #146c43;
+  --ok-soft: #eaf6f0;
+  --blue: #1d4ed8;
+  --blue-soft: #eef4ff;
+  --slate: #334155;
+  --slate-soft: #f1f5f9;
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", Menlo, Monaco, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.62;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Sticky screen navigation bar */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: var(--maroon-dark);
+  border-bottom: 3px solid var(--gold);
+  padding: 10px 20px;
+}
+
+.top-nav-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nav-links a,
+.btn-print {
+  color: var(--surface);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+.nav-links a:hover {
+  background-color: var(--maroon);
+  border-color: var(--gold-bright);
+}
+
+.btn-print {
+  background-color: var(--gold);
+  color: var(--maroon-dark);
+  border-color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.btn-print:hover {
+  background-color: var(--gold-bright);
+}
+
+/* Main page container */
+.page {
+  max-width: 960px;
+  margin: 24px auto 48px;
+  padding: 0 18px;
+}
+
+/* Cover header */
+.cover {
+  background-color: var(--maroon);
+  color: var(--surface);
+  border-bottom: 5px solid var(--gold);
+  padding: 26px 30px;
+  margin-bottom: 22px;
+}
+
+.cover-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin: 0 0 8px;
+}
+
+.cover h1 {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1.2;
+  margin: 0 0 8px;
+  color: var(--surface);
+}
+
+.cover-sub {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.cover-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.meta-pill {
+  background-color: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+
+.meta-pill strong {
+  display: block;
+  color: var(--gold-bright);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+/* Setup box */
+.setup-card {
+  background-color: var(--gold-soft);
+  border: 1px solid var(--gold);
+  border-left: 5px solid var(--maroon);
+  padding: 15px 18px;
+  margin-bottom: 24px;
+  break-inside: avoid;
+}
+
+.setup-card h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--maroon-deep);
+}
+
+.tab-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.tab-box {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+}
+
+.tab-box strong {
+  display: block;
+  color: var(--maroon);
+  margin-bottom: 2px;
+}
+
+/* Section blocks */
+.part {
+  margin-bottom: 26px;
+}
+
+.part-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px solid var(--maroon);
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+  break-after: avoid;
+}
+
+.part-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  color: var(--maroon-deep);
+}
+
+.part-tag {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--maroon);
+  background-color: var(--maroon-tint);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.stage-cue {
+  background-color: var(--slate-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--slate);
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--slate);
+  margin-bottom: 12px;
+  break-after: avoid;
+}
+
+.stage-cue strong {
+  color: var(--maroon-deep);
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  margin-right: 6px;
+}
+
+/* Speaker cards */
+.cue-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  break-inside: avoid;
+}
+
+.cue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.speaker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--maroon-deep);
+}
+
+.speaker-order {
+  display: inline-block;
+  min-width: 24px;
+  text-align: center;
+  background-color: var(--maroon);
+  color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.speaker-role {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  background-color: var(--maroon-tint);
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+}
+
+.speech {
+  margin: 0;
+  text-align: justify;
+  color: var(--ink);
+}
+
+.speech + .speech {
+  margin-top: 8px;
+}
+
+.speech-list {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
+
+.speech-list li {
+  margin-bottom: 5px;
+  text-align: justify;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 12.2px;
+  background-color: var(--maroon-tint);
+  color: var(--maroon-deep);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+/* Quick Numbers table */
+.ref-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 12.5px;
+  margin-top: 10px;
+  margin-bottom: 14px;
+  break-inside: avoid;
+}
+
+.ref-table th {
+  background-color: var(--maroon);
+  color: var(--surface);
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ref-table td {
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.ref-table tbody tr:nth-child(even) {
+  background-color: var(--maroon-tint);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--maroon-deep);
+  white-space: nowrap;
+}
+
+.num-ok {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--ok);
+  white-space: nowrap;
+}
+
+.footer-note {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 28px;
+}
+
+@media (max-width: 720px) {
+  .cover-meta, .tab-grid { grid-template-columns: 1fr; }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 15mm 14mm;
+}
+
+@media print {
+  .top-nav { display: none !important; }
+  body { background-color: var(--surface); font-size: 11.5pt; line-height: 1.48; }
+  .page { max-width: 100%; margin: 0; padding: 0; }
+  .cover { padding: 18px 22px; margin-bottom: 14px; }
+  .cover h1 { font-size: 20pt; }
+  .cue-card { padding: 11px 14px; margin-bottom: 9px; }
+  .part { margin-bottom: 18px; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="top-nav" aria-label="Presentation part navigation">
+  <div class="top-nav-inner">
+    <div class="nav-links">
+      <a href="#setup">3-Tab Setup</a>
+      <a href="#part-1">1. Architecture (6 Speakers)</a>
+      <a href="#part-2">2. 7-Table ERD</a>
+      <a href="#part-3">3. Live Site + Act 1</a>
+      <a href="#part-4">4. Acts 2 &amp; 3 Graphs</a>
+      <a href="#part-5">5. Acts 4 &amp; 5 + Live Monitor</a>
+      <a href="#numbers">Quick Numbers</a>
+    </div>
+    <button type="button" class="btn-print" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</nav>
+
+<main class="page">
+
+  <header class="cover">
+    <p class="cover-kicker">Polytechnic University of the Philippines · Distributed DBMS Final Defense</p>
+    <h1>kro. Defense Presentation Script</h1>
+    <p class="cover-sub">Turn-by-turn natural Taglish narration synced to our PUP Maroon Group Documentation, Live Storefront, Act 1–5 Videos, and Live Monitoring Dashboard.</p>
+    <div class="cover-meta">
+      <div class="meta-pill"><strong>Stack &amp; Scale</strong>PostgreSQL 18.7 · 3.00M Rows · 0 Cloud DB</div>
+      <div class="meta-pill"><strong>Verified Speedup</strong>69.87 → 0.052 ms SQL (1,343×) · 5.3s → 2.3s HTTP</div>
+      <div class="meta-pill"><strong>Offline Cluster</strong>PLDT Static LAN · HAProxy 50/50 · Live Failover</div>
+    </div>
+  </header>
+
+  <section class="setup-card" id="setup">
+    <h2>Pre-Defense 3-Tab Browser Setup (Keep Open in Exact Order)</h2>
+    <div class="tab-grid">
+      <div class="tab-box">
+        <strong>Tab 1 · Group Documentation</strong>
+        <code>PUP_GROUP_DOCUMENTATION.html</code> — use the sticky top bar to jump straight to Architecture, ERD, and Graphs.
+      </div>
+      <div class="tab-box">
+        <strong>Tab 2 · Live kro. Website</strong>
+        <code>https://192.168.1.36:8443/</code> — show the 120-product storefront and 3D cup studio right after explaining the ERD.
+      </div>
+      <div class="tab-box">
+        <strong>Tab 3 · Live Monitoring Dashboard</strong>
+        <code>http://192.168.1.102:8050/</code> — show live <code>pg_stat_replication</code>, HAProxy split, and 3-node health right after Act 5.
+      </div>
+    </div>
+  </section>
+
+  <!-- PART 1 -->
+  <section class="part" id="part-1">
+    <div class="part-header">
+      <h2>Part 1 · Opening, 6-Laptop Architecture &amp; Static IP Walkthrough</h2>
+      <span class="part-tag">All 6 Members · Hand-off Order</span>
+    </div>
+    <div class="stage-cue">
+      <strong>Stage Cue:</strong> Open Tab 1 (<code>PUP_GROUP_DOCUMENTATION.html</code>) → click <code>Architecture</code> → point top-to-bottom along Figure 1 as each speaker takes their turn.
+    </div>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">01</span>Ralph</span>
+        <span class="speaker-role">Chromebook · 192.168.1.106 · Storefront, Data Generator &amp; Locust</span>
+      </div>
+      <p class="speech">"Good afternoon po, Sir! Kami po yung group behind <strong><code>kro.</code></strong>, isang locally hosted distributed coffee shop and bakehouse DBMS built on <strong>PostgreSQL 18</strong> — 100% offline, walang cloud database, at walang fake delays. Dito sa Figure 1, sundan po natin yung daloy ng isang order mula sa itaas pababa across all 6 laptops."</p>
+      <p class="speech">"Ako po si <strong>Ralph</strong> sa Chromebook (<code>192.168.1.106</code>). Ako po gumawa ng 120-product storefront website, ng Python synthetic data generator na nag-flood ng <strong>3 million rows</strong>, at ng <strong>Locust</strong> load tester na nag-si-simulate ng sabay-sabay na customers. Papunta po yung traffic ko kay Menard."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">02</span>Menard</span>
+        <span class="speaker-role">Windows 1 · 192.168.1.36:8443 · FastAPI HTTPS &amp; Read/Write Routing</span>
+      </div>
+      <p class="speech">"Ako naman po si <strong>Menard</strong> sa Windows 1 (<code>192.168.1.36</code>). Dito naka-host yung <code>kro.</code> storefront at <strong>FastAPI</strong> backend over local <strong>LAN HTTPS (<code>:8443</code>)</strong>. Si FastAPI yung nag-va-validate ng login gamit ang <strong>Argon2id</strong>, nag-co-compute ng totoong presyo sa server side para hindi madaya, at siya yung nagde-decide kung saan pupunta yung query — lahat ng writes at checkouts pupunta sa Write port (<code>:5433</code>), tapos yung safe catalog reads pupunta sa Read port (<code>:5434</code>) kay Diane."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">03</span>Diane</span>
+        <span class="speaker-role">MacBook M2 · 192.168.1.105 · Static LAN, HAProxy &amp; Replica A</span>
+      </div>
+      <p class="speech">"Ako po si <strong>Diane</strong> sa MacBook M2 (<code>192.168.1.105</code>). Dalawa po role ng laptop ko: una, dito nakatakbo yung <strong>HAProxy</strong> — isang Layer-4 TCP load balancer. Lahat ng pumasok sa port <strong><code>:5433</code> (Write)</strong> diretsong binabato kay Michell Primary; lahat naman ng pumasok sa port <strong><code>:5434</code> (Read)</strong> hinahati niya <strong>50/50 round-robin</strong> sa <strong>Replica A</strong> (sa laptop ko) at kay <strong>Rei (Replica B)</strong>."</p>
+      <p class="speech">"At para po sa <strong>Static IP setup</strong> namin — mapapansin niyo naka-fixed po kami sa <code>192.168.1.36</code>, <code>.38</code>, at <code>.102</code> hanggang <code>.106</code> sa subnet <code>/24</code> (<code>255.255.255.0</code>). Ginawa po naming <strong>static</strong> yung IPs bawat laptop sa offline PLDT router para kahit patayin at buksan ulit yung router dito sa school nang walang internet, hindi magpapalit-palit yung IP addresses at automatic pa ring magkokonekta yung replication, HAProxy, FastAPI, at monitor."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">04</span>Michell</span>
+        <span class="speaker-role">Windows 3 · 192.168.1.38:5432 · Primary PG 18, Migrations &amp; Publication</span>
+      </div>
+      <p class="speech">"Ako po si <strong>Michell</strong> sa Windows 3 (<code>192.168.1.38</code>), ang <strong>Primary PostgreSQL 18 node</strong>. Lahat ng writes — registrations, logins, stock deductions, at checkouts — dito lang po pumapasok. Ako rin po nag-maintain ng <strong>Alembic migrations</strong> at ng 4 least-privilege roles (<code>coffee_app</code>, <code>coffee_readonly</code>, <code>jc_monitor</code>, <code>replicator</code>), tapos naka-on po dito yung <strong>WAL Logical Publication (<code>coffee_pub</code>)</strong> na nag-i-stream ng live updates papunta sa dalawang replica."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">05</span>Rei</span>
+        <span class="speaker-role">Windows 4 · 192.168.1.104:5432 · Replica B, Failover &amp; Backups</span>
+      </div>
+      <p class="speech">"Ako po si <strong>Rei</strong> sa Windows 4 (<code>192.168.1.104</code>), ang <strong>Replica B</strong>. Naka-subscribe po yung PostgreSQL 18 ko sa <code>coffee_pub</code> ni Michell kaya automatic kong natatanggap bawat bagong order at naka-read-only po siya para sa app reads. Hawak ko rin po yung <strong>backup &amp; restore</strong> gamit ang <code>pg_dump -Fc</code> at <code>pg_restore</code> na may full row-hash fingerprint check, at ako rin yung mag-si-simulate ng <strong>live node failure</strong> sa Act 5."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">06</span>JC</span>
+        <span class="speaker-role">Windows 2 · 192.168.1.102:8050 · Project Lead, Benchmarks &amp; Monitor</span>
+      </div>
+      <p class="speech">"At ako po si <strong>JC</strong> sa Windows 2 (<code>192.168.1.102</code>), project lead at owner ng <strong>SQL benchmark runner</strong> at <strong>Live Monitoring Dashboard</strong> (<code>:8050</code>). Kumokonekta lang po yung laptop ko bilang read-only <code>jc_monitor</code> para mag-measure ng totoong <code>EXPLAIN (ANALYZE, BUFFERS)</code> timings, replication WAL lag, at HAProxy 50/50 distribution nang walang binabagong data."</p>
+    </article>
+  </section>
+
+  <!-- PART 2 -->
+  <section class="part" id="part-2">
+    <div class="part-header">
+      <h2>Part 2 · 7-Table Option B ERD Walkthrough</h2>
+      <span class="part-tag">Michell (or Ralph + Michell)</span>
+    </div>
+    <div class="stage-cue">
+      <strong>Stage Cue:</strong> Click <code>7-Table ERD</code> in Tab 1 → point at Figure 2 SVG, then scroll briefly across the 7 Schema Cards so the professor sees the organized PK/FK/CHECK columns.
+    </div>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">ERD</span>Michell</span>
+        <span class="speaker-role">Option B 7-Table Model &amp; Controlled Denormalization</span>
+      </div>
+      <p class="speech">"Dito po sa <strong>Figure 2</strong>, ito yung final <strong>Option B 7-table ERD</strong> namin. Sinunod po namin yung guidance niyo na iwasan ang unnecessary over-normalization (2NF–5NF), kaya instead na 10 tables na puro extra option-lookup joins, ginawa naming <strong>7 clean tables</strong> na may <strong>controlled denormalization</strong>:"</p>
+      <ul class="speech-list">
+        <li><strong><code>users</code> at <code>user_sessions</code>:</strong> Dito naka-save yung registered customers (<code>password_hash</code> na naka-<strong>Argon2id</strong>) at active login cookies (<code>token_hash</code> na SHA-256). Mapapansin niyo, <strong><code>user_sessions</code> ay Primary-Only</strong> — hindi siya kasama sa replication kasi private at mabilis magbago yung login tokens, at naka-<code>ON DELETE CASCADE</code> siya sa <code>users</code>.</li>
+        <li><strong><code>branches</code>, <code>products</code>, at <code>branch_stock</code>:</strong> May 3 branches kami (<code>sta-mesa</code>, <code>valenzuela</code>, <code>quezon-city</code>) at 120 menu items (<code>product_slug</code> ang PK). Yung customizations tulad ng size, milk, at toppings naka-<strong><code>JSONB</code> (<code>options_json</code>)</strong> para isang basa lang sa menu, walang extra 3 tables. Tapos yung <strong><code>branch_stock</code></strong> ay may composite PK na <code>(branch_code, product_slug)</code> at <code>CHECK (quantity &gt;= 0)</code> para bawat branch may sariling stock at bawal mag-negative.</li>
+        <li><strong><code>pickup_orders</code> at <code>order_items</code>:</strong> Dito napupunta yung <strong>1,000,005 orders</strong> at <strong>1,950,066 line items</strong>. Sinadya naming i-snapshot yung <code>product_name</code> at <code>unit_price_cents</code> sa <code>order_items</code> (controlled denormalization) para kahit magmahal yung kape next month, hindi magbabago yung lumang resibo. Lahat ng presyo naka-<strong>integer centavos</strong> (<code>₱115.00 = 11500</code>) para walang floating-point error, at naka-<strong><code>ON DELETE RESTRICT</code></strong> para hindi mabura yung produktong may history na. Support din niya pareho ang logged-in (<code>user_id</code>) at guest checkout (<code>user_id IS NULL</code> + SHA-256 <code>guest_receipt_token_hash</code>).</li>
+      </ul>
+    </article>
+  </section>
+
+  <!-- PART 3 -->
+  <section class="part" id="part-3">
+    <div class="part-header">
+      <h2>Part 3 · Live kro. Website Tour + Act 1 Video (3:30)</h2>
+      <span class="part-tag">Ralph → Michell</span>
+    </div>
+    <div class="stage-cue">
+      <strong>Stage Cue:</strong> Switch to Tab 2 (<code>https://192.168.1.36:8443/</code>) for a 20-second tour (show 120 items + 3D cup studio) → then play <strong>Act 1 Video (3:30)</strong>.
+    </div>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">A1</span>Ralph → Michell</span>
+        <span class="speaker-role">Normal Working Storefront, ACID Stock Lock &amp; 409 Oversell Guard</span>
+      </div>
+      <p class="speech"><strong>Ralph (Live Site):</strong> "Para makita niyo po kung paano gumagana yung 7 tables na 'yon in action, ito po yung live <strong><code>kro.</code> storefront</strong> namin — 120 products, may interactive 3D cup customizer, at 100% offline. Ngayon ipapakita po namin sa <strong>Act 1</strong> yung normal workflow habang maliit pa yung database."</p>
+      <p class="speech"><strong>Michell (Act 1 Video):</strong> "Makikita niyo po dito: una, verify na PostgreSQL 18.7 at 120 products / 360 stock rows, naka-connect si FastAPI bilang <code>coffee_app</code> (hindi superuser). Pangalawa, nag-register at nag-login kami — hashed via Argon2id — nag-order sa Valenzuela, at sa <code>psql</code> kitang-kita na pumasok yung order at bumaba yung <code>branch_stock</code> from <code>30</code> to <code>29</code> inside one <strong>ACID transaction</strong>. Pangatlo, nag-sign out kami at nag-<strong>guest checkout</strong> (<code>user_id IS NULL</code>, hashed token lang). At sa dulo, sinubukan naming umorder nang lampas sa natitirang stock — hinarang ng <strong><code>SELECT ... FOR UPDATE</code></strong> at <code>CHECK</code> constraint kaya nag-return ng <strong><code>409 Conflict</code></strong> nang walang nasirang stock."</p>
+    </article>
+  </section>
+
+  <!-- PART 4 -->
+  <section class="part" id="part-4">
+    <div class="part-header">
+      <h2>Part 4 · 7 DBMS Techniques, Before/After Graphs &amp; Acts 2–3 Videos</h2>
+      <span class="part-tag">Ralph · Michell · JC Tag-Team</span>
+    </div>
+    <div class="stage-cue">
+      <strong>Stage Cue:</strong> Return to Tab 1 → click <code>7 DBMS Techniques</code> &amp; <code>Before vs. After Graphs</code> (Figures 3, 4, 5) → play <strong>Act 2 (2A, 2B, 2C)</strong> followed by <strong>Act 3 (3A, 3B, 3C)</strong>.
+    </div>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">2A</span>Ralph → Michell</span>
+        <span class="speaker-role">Act 2A · 3.00M Row COPY Flood, Parallel Seq Scan &amp; Website Lag</span>
+      </div>
+      <p class="speech"><strong>Ralph (Intro):</strong> "Mabilis po yung Act 1 kasi konti pa lang yung orders. Dito sa <strong>Act 2</strong>, pinalaki po namin yung database nang totoo — walang fake <code>sleep()</code> — gamit yung Python <code>generate_synthetic_orders.py --stage 1m</code> na nag-stream ng <strong>PostgreSQL <code>COPY ... FROM STDIN</code></strong> sa batches of 10,000 rows hanggang umabot sa <strong>1,000,005 orders</strong> at <strong>1,950,066 order items</strong> (~3 million rows total)."</p>
+      <p class="speech"><strong>Michell (Clip 2A):</strong> "Sa <strong>Clip 2A</strong>, makikita sa <code>pg_stat_user_tables</code> na totoong ~3 million rows na yung laman ng DB. Nung nag-<code>EXPLAIN (ANALYZE, BUFFERS)</code> kami sa Sta. Mesa orders, naka-<strong><code>Parallel Seq Scan</code></strong> siya — binabasa buong 1 million rows (~23,800 pages). At habang nagpapadala si Ralph ng 150 concurrent shoppers sa kaliwa, kita niyo pong <strong>nag-la-lag na nang ilang segundo</strong> bawat reload at click sa <strong>My Orders</strong> kasi puno na yung CPU at DB connection pool."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">2B</span>Ralph</span>
+        <span class="speaker-role">Act 2B · Chromebook Locust 150-User Baseline (5,300 ms Median)</span>
+      </div>
+      <p class="speech">"Sa <strong>Clip 2B</strong>, ito yung <strong>Locust</strong> command ko: <code>KRO_ENABLE_WRITES=0</code> (read-only), <code>--tags history</code> (para <code>/me/orders</code> lang yung tamaan), <code>-u 150 -r 15</code> (150 virtual users, 15/sec ramp), at <code>-t 60s</code>. Bago mag-index, yung median wait time (<code>50%</code>) umabot ng <strong>5.3 seconds (<code>5,300 ms</code>)</strong>, <code>95%</code> ay <strong>6.0 seconds</strong>, worst spike <strong>7.5 seconds</strong>, at <strong>685 page-1 requests</strong> (<code>1,373</code> total) lang yung natapos sa 60 seconds."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">2C</span>JC</span>
+        <span class="speaker-role">Act 2C · Baseline SQL Table (Parallel Seq Scan Only · 20261207_0001)</span>
+      </div>
+      <p class="speech">"Sa <strong>Clip 2C</strong>, ito yung pure SQL baseline mula sa <code>benchmarks/run_sql_benchmarks.py</code> na naka-connect read-only sa Primary (<code>192.168.1.38</code>) at Alembic <code>20261207_0001</code>. Makikita po na sa Scenarios 1a, 1b, at 2, puro <strong><code>Parallel Seq Scan on pickup_orders</code></strong> — umaabot ng <strong>69.87 ms, 92.42 ms, at 131.72 ms</strong> sa database pa lang, at <strong>23,828 na 8KB pages (~190 MB)</strong> yung binabasa bawat query."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">3A</span>Michell</span>
+        <span class="speaker-role">Act 3A · Live 3 Composite/Partial B-Tree Indexes + ANALYZE + Migration #2</span>
+      </div>
+      <p class="speech">"Ngayon sa <strong>Act 3</strong>, in-optimize po namin live sa <code>psql</code> gamit ang <strong>3 targeted composite B-Tree indexes</strong> (gaya ng pinapakita sa Figure 3): (1) <code>(branch_code, created_at DESC)</code> — equality filter muna, tapos sort order; (2) <code>(user_id, created_at DESC, order_id DESC) WHERE user_id IS NOT NULL</code> — <strong>partial index</strong> na nilalaktawan yung guest rows para makatipid ng RAM at powering <strong>keyset cursor pagination</strong>; at (3) <code>order_items(product_slug)</code> para sa FK checks at analytics. Pagkatapos, nag-<code>ANALYZE</code> kami para ma-update yung planner stats, at nag-<code>alembic upgrade head</code> para versioned na siya sa <strong>Migration #2 (<code>20261218_0002</code>)</strong>. Pag-re-run ng <code>EXPLAIN</code>, naging <strong><code>Index Scan</code></strong> na agad in under 1 millisecond!"</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">3B</span>Ralph</span>
+        <span class="speaker-role">Act 3B · Identical 150-User Locust Test (2,300 ms · 2.3× Faster · 2.15× Volume)</span>
+      </div>
+      <p class="speech">"Sa <strong>Clip 3B</strong> at <strong>Figure 5</strong>, inulit ko yung <strong>eksaktong parehong 150-user Locust command</strong> nang walang binagong flag. Bumagsak yung median mula <strong>5.3 seconds down to 2.3 seconds (2.3× faster)</strong>, <code>95%</code> mula <strong>6.0 s → 3.2 s</strong>, worst spike nahati (<strong>7.5 s → 3.6 s</strong>), at <strong>mahigit dumoble</strong> yung requests na natapos mula <strong>685 → 1,476 page-1 (<code>1,373 → 2,950</code> total, ~61.5 req/s, 0 errors)</strong>! Yung natitirang 2.3s sa 150 simultaneous users ay single Python/TLS worker queue na lang ni Menard — sa loob ng PostgreSQL, halos instant na siya."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">3C</span>JC</span>
+        <span class="speaker-role">Act 3C · Strict Before vs. After Comparison (Warnings: 0 · 1,343×–1,667× SQL)</span>
+      </div>
+      <p class="speech">"At dito sa <strong>Clip 3C</strong> at <strong>Figure 4</strong>, pinapakita ng <code>compare --strict</code> na <strong><code>Warnings: 0 (STRICT PASS)</code></strong> sa eksaktong parehong 3 million rows: sa <strong>Scenario 1a (<code>My Orders</code> P1)</strong>, bumagsak mula <strong><code>69.874 → 0.052 ms</code> (1,343× faster SQL!)</strong> at buffers <strong><code>23,828 → 28</code> pages</strong> (~190 MB → ~224 KB); sa <strong>Scenario 1b (P2)</strong>, <strong><code>92.417 → 0.172 ms</code> (537× faster SQL)</strong>; at sa <strong>Scenario 2 (Branch 30d Recent)</strong>, <strong><code>131.723 → 0.079 ms</code> (1,667× faster SQL, 21× Wi-Fi RTT speedup)</strong>!"</p>
+      <p class="speech">"Honest din naming pinapakita yung <strong>Scenario 3 (<code>0.98×</code>)</strong> dahil sa <strong>index selectivity tradeoff</strong> — kapag nag-su-sum ka ng buong buwan ng kita across millions of items, kailangan pa ring basahin halos lahat ng rows. At sa <strong>Scenario 4</strong>, nag-<code>Bitmap Index Scan</code> siya kaya halos nahati yung buffers (<code>61,905 → 38,139</code>)."</p>
+    </article>
+  </section>
+
+  <!-- PART 5 -->
+  <section class="part" id="part-5">
+    <div class="part-header">
+      <h2>Part 5 · Distributed Cluster, Failover &amp; Live Monitor (Acts 4 &amp; 5)</h2>
+      <span class="part-tag">Diane → Rei → JC Closing</span>
+    </div>
+    <div class="stage-cue">
+      <strong>Stage Cue:</strong> Click <code>Distributed &amp; Failover</code> (Figure 6) in Tab 1 → play <strong>Act 4 + Phone Pan</strong> → play <strong>Act 5A &amp; 5B</strong> → switch LIVE to Tab 3 (<code>http://192.168.1.102:8050/</code>)!
+    </div>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">A4</span>Diane</span>
+        <span class="speaker-role">Act 4 · Offline PLDT Static LAN, WAL Streaming &amp; 50/50 HAProxy Split</span>
+      </div>
+      <p class="speech">"Pagkatapos ng indexing, sa <strong>Act 4</strong> pinakita namin yung <strong>distributed setup</strong> sa offline PLDT router namin. Makikita sa Monitor na <strong>all 3 PostgreSQL nodes ay <code>UP</code></strong>, yung <code>sub_replica_a</code> (ako) at <code>sub_replica_b</code> (Rei) ay parehong <strong><code>streaming</code> with <code>0 B</code> WAL lag</strong>, at habang pumapasok yung read traffic sa HAProxy <code>:5434</code>, <strong>nahahati siya ~50/50</strong> across both replicas. Tapos dito sa phone video, pinapakita naming <strong>walang internet cable</strong> yung router at sabay-sabay na tumatakbo lahat ng 6 laptops 100% locally."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">A5</span>Rei</span>
+        <span class="speaker-role">Act 5A &amp; 5B · Live Failover (50/50 → 100/0 → 50/50) &amp; pg_dump/pg_restore</span>
+      </div>
+      <p class="speech">"Sa <strong>Act 5A</strong>, sinubukan namin yung <strong>live failover</strong>. Nagsimula yung Monitor sa <strong>~50/50</strong> split. Tapos pinatay ko yung PostgreSQL service ko sa Replica B (<code>Stop-Service postgresql-x64-18</code>). After yung ~4-second health-check window ng HAProxy (<code>check inter 2s fall 2</code>), nag-red <strong><code>DOWN</code></strong> yung Replica B sa Monitor at automatic na binato ng HAProxy <strong>100% ng reads kay Diane (<code>100/0</code>)</strong> habang tuloy pa rin yung website at ligtas na binu-buffer ng Primary replication slot yung WAL. Pag-<code>Start-Service</code> ko ulit, automatic bumalik sa green <strong><code>UP</code></strong>, nag-catch up sa <strong><code>0 B</code> lag</strong>, at bumalik sa <strong>~50/50</strong>."</p>
+      <p class="speech">"At sa <strong>Act 5B</strong>, pinatunayan ko rin yung disaster recovery gamit ang <code>pg_dump -Fc</code> at <code>pg_restore -j 4</code> sa malinis na test DB — 100% tugma lahat ng row counts, column SHA hashes, indexes, at <code>verify_integrity.sql</code> (<code>0</code> violations)."</p>
+    </article>
+
+    <article class="cue-card">
+      <div class="cue-head">
+        <span class="speaker-badge"><span class="speaker-order">END</span>JC</span>
+        <span class="speaker-role">Live Monitoring Dashboard Showcase &amp; Open Q&amp;A</span>
+      </div>
+      <p class="speech">"At para patunayan na hindi lang po ito recorded video, ito po yung <strong>live Monitoring Dashboard</strong> namin ngayon mismo — real-time <code>pg_stat_replication</code>, HAProxy <code>:8404</code>, <code>pg_stat_database</code>, at table counts across our 6 offline laptops. Ready po kami kung gusto niyo pong magpa-live query, live add product, o magtanong sa bawat isa sa amin. Thank you po, Sir!"</p>
+    </article>
+  </section>
+
+  <!-- QUICK NUMBERS CHEAT CARD -->
+  <section class="part" id="numbers">
+    <div class="part-header">
+      <h2>Pocket Numbers Reference (Verified Real Metrics — Zero Guessing)</h2>
+      <span class="part-tag">1-Glance Defense Card</span>
+    </div>
+    <table class="ref-table">
+      <thead>
+        <tr>
+          <th>Measurement</th>
+          <th>Before (Act 2 · Unindexed)</th>
+          <th>After (Act 3 · Indexed)</th>
+          <th>Verified Gain</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Scenario 1a · My Orders (Page 1) SQL</strong></td>
+          <td class="num">69.874 ms (23,828 pages)</td>
+          <td class="num-ok">0.052 ms (28 pages)</td>
+          <td class="num-ok">1,343× SQL · 14.71× RTT</td>
+        </tr>
+        <tr>
+          <td><strong>Scenario 1b · My Orders (Page 2) SQL</strong></td>
+          <td class="num">92.417 ms (23,831 pages)</td>
+          <td class="num-ok">0.172 ms (29 pages)</td>
+          <td class="num-ok">537× SQL · 19.69× RTT</td>
+        </tr>
+        <tr>
+          <td><strong>Scenario 2 · Branch 30d Recent SQL</strong></td>
+          <td class="num">131.723 ms (23,817 pages)</td>
+          <td class="num-ok">0.079 ms (55 pages)</td>
+          <td class="num-ok">1,667× SQL · 21.07× RTT</td>
+        </tr>
+        <tr>
+          <td><strong>Locust 150 Users · Median / p95 / Max</strong></td>
+          <td class="num">5,300 / 6,000 / 7,481 ms</td>
+          <td class="num-ok">2,300 / 3,200 / 3,600 ms</td>
+          <td class="num-ok">2.3× lower latency</td>
+        </tr>
+        <tr>
+          <td><strong>Locust 150 Users · Completed (60s)</strong></td>
+          <td class="num">685 p1 / 1,373 total (0 err)</td>
+          <td class="num-ok">1,476 p1 / 2,950 total (0 err)</td>
+          <td class="num-ok">2.15× volume (~61.5 req/s)</td>
+        </tr>
+        <tr>
+          <td><strong>Gate 4 &amp; 5 · HAProxy Split &amp; Failover</strong></td>
+          <td class="num">50/50 → Replica B DOWN (~4s)</td>
+          <td class="num-ok">100/0 Diane → Back to 50/50</td>
+          <td class="num-ok">0 B WAL lag · 0% data loss</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="footer-note">
+    kro. Distributed Coffee Shop &amp; Bakehouse DBMS Project · PUP Maroon Defense Script · Offline Standalone HTML/PDF
+  </footer>
+
+</main>
+</body>
+</html>

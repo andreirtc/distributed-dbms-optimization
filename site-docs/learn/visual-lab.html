@@ -1965,6 +1965,237 @@
     gap: 12px;
   }
 
+  /* Tech Stack, Tools & DBMS Terms Encyclopedia (#live-sec-4) */
+  .enc-toolbar {
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .enc-search-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .enc-search-wrap {
+    position: relative;
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+
+  .enc-search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .enc-search-input {
+    width: 100%;
+    padding: 9px 66px 9px 35px;
+    background-color: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .enc-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .enc-search-input::placeholder {
+    color: var(--soft);
+  }
+
+  .enc-search-input:focus {
+    background-color: var(--surface);
+    border-color: var(--accent);
+  }
+
+  .enc-search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 4px 9px;
+    background-color: var(--surface-2);
+    color: var(--ink);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-tag);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .enc-search-clear:hover {
+    background-color: var(--accent-tint);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .enc-cat-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .enc-empty {
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+
+  .enc-empty p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .enc-empty strong {
+    color: var(--ink);
+  }
+
+  .enc-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .enc-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .enc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .enc-card {
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .enc-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    background-color: var(--surface-2);
+    border-bottom: 1px solid var(--rule);
+    flex-wrap: wrap;
+  }
+
+  .enc-card-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+
+  .enc-card-body {
+    padding: 13px 15px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+  }
+
+  .enc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .enc-field-kro {
+    padding-top: 9px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .enc-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+  }
+
+  .enc-label-kro {
+    color: var(--ok);
+  }
+
+  .enc-field p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .enc-field p strong {
+    color: var(--ink);
+  }
+
+  .enc-crosslink {
+    margin-top: 12px;
+    padding: 13px 16px;
+    background-color: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .enc-crosslink-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 360px;
+    min-width: 0;
+  }
+
+  .enc-crosslink-copy strong {
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .enc-crosslink-copy span {
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
   /* Responsive Breakpoints */
   @media (max-width: 960px) {
     .mobile-bar {
@@ -2014,7 +2245,8 @@
   @media (max-width: 680px) {
     .card-grid-2,
     .def-legend-grid,
-    .metric-strip {
+    .metric-strip,
+    .enc-grid {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -2235,11 +2467,12 @@
           <span class="lesson-hero-icon" aria-hidden="true"><svg class="ic-lg"><use href="#ic-play"/></svg></span>
           <h1>Defense Scripts &amp; Live Playbook</h1>
         </div>
-        <p class="lesson-takeaway">All-in-one offline defense companion for all 6 teammates — natural Taglish face-to-face narration scripts for Acts 1–5 with every verified benchmark number, copy-ready emergency live redo commands if the professor challenges you on the spot, and our 7-table ERD + 6 core DBMS engineering justifications.</p>
+        <p class="lesson-takeaway">All-in-one offline defense companion for all 6 teammates — natural Taglish face-to-face narration scripts for Acts 1–5 with every verified benchmark number, copy-ready emergency live redo commands if the professor challenges you on the spot, our 7-table ERD + 6 core DBMS engineering justifications, and a searchable 32-entry Tech Stack &amp; DBMS Terms Encyclopedia.</p>
         <div class="def-jump-row" role="navigation" aria-label="Jump to Defense Scripts and Live Playbook section">
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="live-sec-1">1. Taglish Scripts (Acts 1–5)</button>
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="live-sec-2">2. Live Redo Fallbacks (Prof Challenges)</button>
           <button type="button" class="btn-chip def-sec-jump" data-sec-target="live-sec-3">3. Core Concepts, ERD &amp; Thought Process</button>
+          <button type="button" class="btn-chip def-sec-jump" data-sec-target="live-sec-4">4. Tech Stack &amp; Terms (A–Z)</button>
           <button type="button" class="btn btn-sm atlas-jump" data-jump="-1">Defense Survival Kit</button>
           <button type="button" class="btn btn-sm atlas-jump" data-jump="0">Visual Atlas</button>
         </div>
@@ -3334,6 +3567,647 @@ FROM pg_stat_replication;</code></pre>
           </table>
         </div>
       </section>
+
+      <!-- ===============================================================
+           SECTION 4: COMPLETE TECH STACK, TOOLS & DBMS TERMS ENCYCLOPEDIA
+           =============================================================== -->
+      <section class="lesson-section" id="live-sec-4">
+        <div class="row-between">
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>4. Complete Tech Stack, Tools &amp; DBMS Terms Encyclopedia</h2>
+          <span class="tag tag-gold">32 Entries · Plain English + kro. Tie-In</span>
+        </div>
+        <p class="section-intro">Every tool, library, security algorithm, SQL primitive, and distributed DBMS concept in our project — explained first as <strong>what it actually is in the real world</strong>, then <strong>how and why we used it in <code>kro.</code></strong>. Type any keyword below to filter instantly during 1-on-1 professor Q&amp;A.</p>
+
+        <div class="enc-toolbar">
+          <div class="enc-search-row">
+            <div class="enc-search-wrap">
+              <svg class="ic-sm enc-search-icon" aria-hidden="true"><use href="#ic-search"/></svg>
+              <input type="search" id="enc-search-input" class="enc-search-input" placeholder="Search any tool or term (e.g., argon, alembic, wal, jsonb, haproxy, pool, psycopg)..." aria-label="Search tech stack, tools, and DBMS terms">
+              <button type="button" id="enc-search-clear" class="enc-search-clear hidden" aria-label="Clear search">Clear</button>
+            </div>
+            <span class="tag tag-accent tabular" id="enc-count" aria-live="polite">Showing 32 of 32 terms</span>
+          </div>
+          <div class="enc-cat-row" role="group" aria-label="Filter encyclopedia by category">
+            <button type="button" class="btn-chip enc-cat-btn is-active" data-enc-group="all">All Groups (32)</button>
+            <button type="button" class="btn-chip enc-cat-btn" data-enc-group="1">1. Core &amp; Infra (5)</button>
+            <button type="button" class="btn-chip enc-cat-btn" data-enc-group="2">2. Backend &amp; DB (6)</button>
+            <button type="button" class="btn-chip enc-cat-btn" data-enc-group="3">3. Security (4)</button>
+            <button type="button" class="btn-chip enc-cat-btn" data-enc-group="4">4. SQL &amp; Benchmarks (11)</button>
+            <button type="button" class="btn-chip enc-cat-btn" data-enc-group="5">5. Distributed &amp; Ops (6)</button>
+          </div>
+        </div>
+
+        <div class="enc-empty hidden" id="enc-empty" role="status">
+          <p>No encyclopedia entries match <strong id="enc-empty-query">""</strong>. Clear the search box or switch back to <strong>All Groups</strong>.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="enc-reset-btn">Reset Search &amp; Filters</button>
+        </div>
+
+        <div class="enc-stack">
+          <!-- GROUP 1 -->
+          <div class="enc-group" data-enc-group="1">
+            <div class="live-act-banner">
+              <div class="live-act-banner-left">
+                <span class="tag tag-gold">Group 1</span>
+                <h3 class="live-act-title">Core Engines, Languages &amp; Infrastructure</h3>
+              </div>
+              <span class="tag enc-group-count">5 entries</span>
+            </div>
+            <div class="enc-grid">
+              <article class="enc-card" data-enc-group="1" data-enc-term="PostgreSQL 18" data-enc-keywords="postgresql pg rdbms database engine sql catalog pg_ prefix 18.7">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">PostgreSQL 18 (<code>pg</code> / RDBMS)</h4>
+                  <span class="tag tag-accent">Database Engine</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>An open-source object-relational database management system (<strong>RDBMS</strong>) that stores structured tables on disk, enforces primary/foreign keys and <code>CHECK</code> rules, executes SQL with strict ACID transactions, and exposes built-in internal catalogs and views using the <code>pg_</code> prefix (such as <code>pg_stat_user_tables</code>).</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Runs 100% locally on <strong>PostgreSQL 18.7</strong> across 3 laptops with zero cloud database: <strong>Michell</strong> (<code>192.168.1.38</code>) runs Primary read/write, while <strong>Diane</strong> (<code>192.168.1.105</code>) and <strong>Rei</strong> (<code>192.168.1.104</code>) run read-only Replicas. Key defense point: every integrity check, row lock, B-Tree index, and WAL stream is native PostgreSQL.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="1" data-enc-term="Python & Virtual Environments" data-enc-keywords="python 3.11 3.12 3.13 venv virtual environment pip dependencies isolated">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Python 3.11–3.13 &amp; Virtual Environments (<code>.venv</code>)</h4>
+                  <span class="tag tag-accent">Language &amp; Runtime</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>Python is a general-purpose programming language widely used for web APIs, automation, and data engineering. A <strong>virtual environment</strong> is an isolated local directory holding its own Python interpreter and installed libraries so one project's packages never clash with system tools or other apps.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Powers Menard's FastAPI backend, Michell's schema migrations, Ralph's synthetic data generator and load tests, and JC's monitoring dashboard and SQL benchmark runner. Dedicated <code>.venv</code> folders let Windows, macOS, and Linux Chromebook teammates run identical locked dependencies without requiring matching OS patch versions.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="1" data-enc-term="HTML5 CSS3 Vanilla JS Three.js" data-enc-keywords="html5 css3 vanilla javascript three.js webgl 3d cup frontend storefront offline cdn">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">HTML5, CSS3, Vanilla JavaScript &amp; Three.js</h4>
+                  <span class="tag tag-accent">Frontend Stack</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p><strong>HTML5</strong> structures web page content, <strong>CSS3</strong> styles responsive layouts and typography, <strong>Vanilla JavaScript</strong> handles browser interaction directly without heavy framework layers, and <strong>Three.js</strong> is a WebGL JavaScript library that renders real-time interactive 3D models inside any modern browser.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Builds Ralph's custom <strong>120-product <code>kro.</code> coffee shop and bakehouse storefront</strong> (handed off to Menard to serve locally), complete with an interactive 3D beverage cup customizer. Every script, font fallback, and asset is bundled locally with <strong>zero external CDNs</strong> so the site works cleanly offline.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="1" data-enc-term="Offline LAN Static IPv4 Subnet" data-enc-keywords="offline lan static ipv4 /24 subnet 255.255.255.0 router pldt tenda dhcp gateway local wifi">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Offline LAN, Static IPv4 &amp; <code>/24</code> Subnet (<code>255.255.255.0</code>)</h4>
+                  <span class="tag tag-accent">Networking</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A <strong>LAN</strong> (Local Area Network) connects devices through a private router with zero internet requirement. <strong>Static IPv4</strong> pins each laptop to a permanent local IP so DHCP never shuffles addresses, while a <strong><code>/24</code> subnet mask (<code>255.255.255.0</code>)</strong> defines a 254-host private block (<code>192.168.1.1</code>–<code>.254</code>) sharing one local broadcast domain.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>All 6 laptops connect over our PLDT FiberHome HG6245D (Tenda F6 fallback) with locked static IPs (<code>.36</code> Menard, <code>.38</code> Michell, <code>.102</code> JC, <code>.104</code> Rei, <code>.105</code> Diane; gateway <code>192.168.1.1</code>) so database configs, <code>pg_hba.conf</code>, and cluster endpoints stay rock-solid even with the router WAN cable physically unplugged.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="1" data-enc-term="HTTPS TLS Same-Origin CSRF" data-enc-keywords="https tls self-signed certificate lan same-origin storefront_origin sec-fetch-site csrf encryption">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">HTTPS / TLS (Self-Signed LAN Cert) &amp; Same-Origin (<code>STOREFRONT_ORIGIN</code>, <code>Sec-Fetch-Site</code>)</h4>
+                  <span class="tag tag-focal">Transport Security</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p><strong>HTTPS / TLS</strong> encrypts browser-to-server traffic so passwords and cookies cannot be sniffed on Wi-Fi; a <strong>self-signed certificate</strong> provides full LAN encryption offline without public Certificate Authorities. <strong>Same-Origin checks</strong> inspect the request's <code>Origin</code> and browser-enforced fetch metadata headers to block Cross-Site Request Forgery (<strong>CSRF</strong>).</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Menard serves <code>kro.</code> at <code>https://192.168.1.36:8443</code> over local TLS so <code>Secure</code> session cookies work properly on LAN, while the backend strictly matches <code>STOREFRONT_ORIGIN</code> and <code>Sec-Fetch-Site</code> on login, logout, and checkout requests so third-party tabs can never forge customer orders.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- GROUP 2 -->
+          <div class="enc-group" data-enc-group="2">
+            <div class="live-act-banner">
+              <div class="live-act-banner-left">
+                <span class="tag tag-gold">Group 2</span>
+                <h3 class="live-act-title">Backend, ORM &amp; Database Tooling</h3>
+              </div>
+              <span class="tag enc-group-count">6 entries</span>
+            </div>
+            <div class="enc-grid">
+              <article class="enc-card" data-enc-group="2" data-enc-term="FastAPI" data-enc-keywords="fastapi python asgi web framework rest api backend routes endpoints menard">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">FastAPI</h4>
+                  <span class="tag tag-ok">Web Framework</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A modern, high-speed Python <strong>ASGI web framework</strong> for building typed REST APIs. It uses standard Python type annotations to automatically validate inputs, serialize JSON responses, manage dependencies, and return clear HTTP status codes.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Runs on Menard's Windows 1 (<code>192.168.1.36:8443</code>) as the application guard between the storefront and PostgreSQL—computing exact centavo totals server-side, enforcing ACID checkout, and explicitly choosing the <strong>Write pool (<code>:5433</code> Primary)</strong> vs. <strong>Read pool (<code>:5434</code> Replicas)</strong> per endpoint.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="2" data-enc-term="Uvicorn" data-enc-keywords="uvicorn asgi web server https tls port 8443 concurrent connections">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Uvicorn</h4>
+                  <span class="tag tag-ok">ASGI Web Server</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A lightweight, production-grade Python <strong>ASGI web server</strong>. While a web framework like FastAPI defines routes and business logic, Uvicorn is the actual network server process that listens on a TCP port, terminates TLS/HTTPS handshakes, and dispatches concurrent HTTP requests into the app.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Serves Menard's FastAPI app and static storefront directly over <code>https://192.168.1.36:8443</code> using our local self-signed LAN certificate—handling real teammate browsers and 150-user stress tests cleanly without needing a heavy extra web server.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="2" data-enc-term="Pydantic extra forbid" data-enc-keywords="pydantic extra forbid validation json schema payload tamper price 422">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Pydantic (<code>extra="forbid"</code>)</h4>
+                  <span class="tag tag-ok">Data Validation</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A Python runtime data validation library that checks incoming JSON against strict typed models before your code runs, rejecting bad types or out-of-range values with <code>HTTP 422</code>. Enabling <code>extra="forbid"</code> rejects any unexpected or unrecognized JSON fields instead of silently ignoring them.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Guards every API request body in <code>kro.</code> (signup, login, checkout). If someone tampers with checkout JSON by injecting fake client-sent fields like <code>"unit_price_cents": 1</code> or <code>"total_cents": 0</code>, Pydantic immediately rejects the payload before any SQL query executes.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="2" data-enc-term="SQLAlchemy 2.x QueuePool pool_pre_ping" data-enc-keywords="sqlalchemy 2.x core orm queuepool pool_pre_ping connection pool failover socket">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">SQLAlchemy 2.x (<code>Core</code> / <code>QueuePool</code> / <code>pool_pre_ping</code>)</h4>
+                  <span class="tag tag-ok">SQL Toolkit &amp; Pooler</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>Python's flagship SQL toolkit and ORM (<code>2.x</code> style). Its <code>Core</code> layer executes clean parameterized SQL, <strong><code>QueuePool</code></strong> maintains a pool of pre-opened DB connections to avoid slow per-request TCP handshakes, and <strong><code>pool_pre_ping</code></strong> checks if a pooled socket is still alive before handing it to a request, discarding dead connections automatically.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Manages Menard's separate Write (<code>:5433</code>) and Read (<code>:5434</code>) connection pools. Defense highlight: during Act 5 failover when Rei stops Replica B, <code>pool_pre_ping=True</code> detects severed sockets and transparently opens fresh pooled connections routed to surviving Replica A. Also explains why persistent pools can skew TCP load balancing unless sized thoughtfully.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="2" data-enc-term="psycopg 3 binary" data-enc-keywords="psycopg psycopg3 psycopg[binary] postgresql client driver copy stdin autocommit">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">psycopg 3 (<code>psycopg[binary]</code>)</h4>
+                  <span class="tag tag-ok">PostgreSQL Driver</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>The modern third-generation PostgreSQL client driver for Python that speaks PostgreSQL's native wire protocol—providing safe SQL parameter binding, explicit <code>autocommit=True</code> control, and native high-speed <code>COPY ... FROM STDIN</code> streaming. The <code>[binary]</code> package includes precompiled binaries so no local C compiler is required.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Acts as the low-level PostgreSQL driver beneath SQLAlchemy in Menard's backend, streams 10,000-row bulk <code>COPY</code> batches in Ralph's synthetic loader with <code>autocommit=True</code>, and executes JC's read-only benchmark and telemetry SQL queries.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="2" data-enc-term="Alembic" data-enc-keywords="alembic migration tool schema version upgrade downgrade alembic_version ddl 20261207_0001 20261218_0002">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Alembic</h4>
+                  <span class="tag tag-ok">Migration Tool</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A versioned database schema migration tool built for SQLAlchemy. Each structural change is written as a numbered Python script with <code>upgrade()</code> (apply) and <code>downgrade()</code> (rollback) steps, while a small <strong><code>alembic_version</code></strong> table tracks which revision is currently applied to the database.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Keeps Michell's Primary, Diane's Replica A, and Rei's Replica B strictly schema-identical—moving cleanly from baseline <code>20261207_0001</code> (7 tables) to indexed <code>20261218_0002</code> (3 B-Tree indexes + <code>pg_get_indexdef</code> check) and enabling live <code>downgrade</code> fallbacks on defense day. Excluded from logical replication to avoid primary-key clashes.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- GROUP 3 -->
+          <div class="enc-group" data-enc-group="3">
+            <div class="live-act-banner">
+              <div class="live-act-banner-left">
+                <span class="tag tag-gold">Group 3</span>
+                <h3 class="live-act-title">Security, Cryptography &amp; Access Control</h3>
+              </div>
+              <span class="tag enc-group-count">4 entries</span>
+            </div>
+            <div class="enc-grid">
+              <article class="enc-card" data-enc-group="3" data-enc-term="Argon2id" data-enc-keywords="argon2id password hashing crypto algorithm memory-hard salt gpu brute-force users password_hash">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Argon2id</h4>
+                  <span class="tag tag-focal">Crypto Algorithm</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>Winner of the Password Hashing Competition and the current industry standard for human password storage. It is <strong>memory-hard</strong> (intentionally consuming significant RAM and CPU per attempt) and automatically mixes a unique random <strong>salt</strong> per account—making GPU brute-force cracking and rainbow tables impractical.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Hashes every local customer password stored in <code>users.password_hash</code> (never plaintext, never plain MD5/SHA). Key defense talking point: we accept a deliberate per-login CPU/RAM cost as a principled security tradeoff against offline password cracking.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="3" data-enc-term="SHA-256" data-enc-keywords="sha-256 sha256 cryptographic hash digest 64 hex token_hash guest_receipt_token_hash request_hash idempotency">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">SHA-256</h4>
+                  <span class="tag tag-focal">Crypto Algorithm</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A fast, deterministic one-way cryptographic hash function that maps any input into a fixed <strong>64-hex-character</strong> (256-bit) digest. Because GPUs can compute billions of SHA-256 hashes per second, it is <strong>NOT safe for human passwords</strong>—but it is ideal for already-high-entropy random tokens and integrity checksums.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Hashes high-entropy 32-byte random tokens in <code>user_sessions.token_hash</code> and <code>pickup_orders.guest_receipt_token_hash</code> (so even a DB leak never exposes raw tokens), computes checkout idempotency digests in <code>request_hash</code>, and powers Rei's backup/restore row-hash fingerprints.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="3" data-enc-term="HttpOnly Cookie" data-enc-keywords="httponly cookie xss document.cookie session localstorage set-cookie secure revocation">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>HttpOnly</code> Cookie</h4>
+                  <span class="tag tag-focal">Web Security</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A browser cookie flag set by the server's <code>Set-Cookie</code> header that sends the cookie automatically on same-origin HTTP requests while forbidding client-side JavaScript (<code>document.cookie</code>) from reading it—protecting login tokens from Cross-Site Scripting (<strong>XSS</strong>) theft.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Carries each signed-in customer's session token (matched against Primary-only <code>user_sessions.token_hash</code>) instead of storing tokens in XSS-exposed <code>localStorage</code>. Deleting the Primary row on logout revokes the session immediately with zero replication lag.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="3" data-enc-term="RBAC Least-Privilege Database Roles" data-enc-keywords="rbac least privilege database roles coffee_app coffee_readonly jc_monitor replicator pg_monitor superuser postgres">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">RBAC / Least-Privilege DB Roles (<code>coffee_app</code>, <code>coffee_readonly</code>, <code>jc_monitor</code>, <code>replicator</code>, <code>pg_monitor</code>)</h4>
+                  <span class="tag tag-focal">Access Control</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p><strong>Role-Based Access Control (RBAC)</strong> and the <strong>Principle of Least Privilege</strong> restrict every database client to its own dedicated account with only the exact SQL permissions required for its job—never running web apps or monitors as the unrestricted <code>postgres</code> superuser.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>We enforce 4 scoped roles: <code>coffee_app</code> (app DML on Primary, cannot <code>DROP</code> tables), <code>coffee_readonly</code> (<code>SELECT</code>-only on Replicas), <code>jc_monitor</code> (inherits PostgreSQL's built-in read-only <code>pg_monitor</code> role for metrics/benchmarks), and <code>replicator</code> (WAL streaming only).</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- GROUP 4 -->
+          <div class="enc-group" data-enc-group="4">
+            <div class="live-act-banner">
+              <div class="live-act-banner-left">
+                <span class="tag tag-gold">Group 4</span>
+                <h3 class="live-act-title">SQL, Indexing, Data Types &amp; Benchmarking</h3>
+              </div>
+              <span class="tag enc-group-count">11 entries</span>
+            </div>
+            <div class="enc-grid">
+              <article class="enc-card" data-enc-group="4" data-enc-term="Relational Model Terms" data-enc-keywords="relation tuple attribute schema ddl dml relname n_live_tup textbook relational model">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Relational Model Terms (<code>Relation</code>, <code>Tuple</code>, <code>Attribute</code>, <code>Schema</code>, <code>DDL</code>, <code>DML</code>)</h4>
+                  <span class="tag tag-gold-soft">DBMS Concept</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>Formal relational database terminology: a <strong>Relation</strong> is a table, a <strong>Tuple</strong> is a row, an <strong>Attribute</strong> is a column, and a <strong>Schema</strong> is a namespace folder inside a database. <strong>DDL</strong> (<code>CREATE</code>/<code>ALTER</code>/<code>DROP</code>) defines table structure, while <strong>DML</strong> (<code>SELECT</code>/<code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>) reads or modifies row data.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Decodes PostgreSQL's exact catalog columns on screen—<code>relname</code> = <strong>rel</strong>ation (table) name and <code>n_live_tup</code> = number of live <strong>tup</strong>les (rows)—and explains why logical replication streams DML row changes automatically while DDL changes must run via Alembic across all 3 nodes.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="B-Tree Index Composite Partial" data-enc-keywords="b-tree btree index composite partial where is not null leftmost prefix o(log n) o(n) scan">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">B-Tree Index (Composite &amp; Partial <code>WHERE ... IS NOT NULL</code>)</h4>
+                  <span class="tag tag-gold-soft">Query Indexing</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A self-balancing sorted tree data structure that reduces lookups from <code>O(N)</code> full-table scanning to <code>O(log N)</code> tree navigation. A <strong>Composite</strong> index spans multiple columns (putting the equality filter column first and sort/range column second), while a <strong>Partial</strong> index stores only rows matching a <code>WHERE</code> predicate to cut index size and write cost.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Migration #2 adds 3 surgical B-Trees: <code>(branch_code, created_at DESC)</code>, partial <code>(user_id, created_at DESC, order_id DESC) WHERE user_id IS NOT NULL</code> (skipping ~25% guest rows), and <code>order_items(product_slug)</code>—delivering <code>537x–1,667x</code> SQL speedups without over-indexing checkout writes.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="EXPLAIN ANALYZE BUFFERS" data-enc-keywords="explain analyze buffers seq scan parallel seq scan index scan bitmap index scan 8kb pages execution plan">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>EXPLAIN (ANALYZE, BUFFERS)</code></h4>
+                  <span class="tag tag-gold-soft">Query Diagnostics</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A PostgreSQL diagnostic command that runs the real SQL query (<code>ANALYZE</code>), prints the chosen physical execution plan (<code>Seq Scan</code>, <code>Parallel Seq Scan</code>, <code>Index Scan</code>, <code>Bitmap Index Scan</code>), measures actual runtime in milliseconds, and reports <code>BUFFERS</code>—exact counts of <code>8 KB</code> RAM (<code>shared hit</code>) and disk (<code>shared read</code>) pages read.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Provides undeniable physical proof for Gate 3: Scenario 1a drops from <code>Parallel Seq Scan</code> reading <strong><code>23,828</code> pages</strong> (~190 MB, <code>69.874 ms</code>) down to <code>Index Scan</code> reading only <strong><code>28</code> pages</strong> (~224 KB, <code>0.052 ms</code>)—proving a genuine I/O reduction rather than cache luck.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="ANALYZE Planner Statistics" data-enc-keywords="analyze planner statistics pg_statistic cost-based optimizer histograms">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>ANALYZE</code> (Planner Statistics)</h4>
+                  <span class="tag tag-gold-soft">Query Optimizer</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A PostgreSQL maintenance command that samples table data distributions (row totals, distinct values, frequent values, and range histograms) into system statistics so PostgreSQL's cost-based query planner can accurately calculate whether an <code>Index Scan</code> or <code>Seq Scan</code> is cheaper.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Michell runs <code>ANALYZE pickup_orders, order_items;</code> immediately after bulk loading 3.00M rows and creating the 3 B-Tree indexes. Without fresh statistics, the planner can misestimate row counts and stubbornly cling to a slow sequential scan even after indexes exist.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="Index Selectivity" data-enc-keywords="index selectivity fraction rows scenario 1a 0.37% 1343x scenario 3 0.98x tradeoff">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Index Selectivity</h4>
+                  <span class="tag tag-gold-soft">DBMS Concept</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>The fraction of a table's rows matched by a query predicate. Matching a tiny slice (e.g., <code>&lt;1%</code> = <strong>high selectivity</strong>) makes a B-Tree index dramatically faster; matching a large portion (<strong>low selectivity</strong>) makes sequential scanning faster than random index-to-table page jumps.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Explains our honest Gate 3 results cleanly: Scenario 1a fetches ~<code>0.37%</code> of rows (<code>50</code> latest branch orders) and jumps <strong><code>1,343x</code> faster</strong>, while Scenario 3 sums an entire month of revenue across a huge chunk of the table and stays <strong><code>~0.98x</code></strong> because PostgreSQL wisely avoids forcing an inefficient index scan.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="Keyset Cursor Pagination vs OFFSET" data-enc-keywords="keyset cursor pagination offset created_at order_id deep page scenario 1b 537x">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Keyset Cursor Pagination vs. <code>OFFSET</code></h4>
+                  <span class="tag tag-gold-soft">Query Pattern</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>Traditional <code>OFFSET 10000 LIMIT 50</code> forces the database to read and discard 10,000 rows before returning 50—getting slower on deeper pages. <strong>Keyset (cursor) pagination</strong> filters directly by the last seen row's sort tuple—<code>(created_at, order_id) &lt; (cursor_ts, cursor_id)</code>—so the B-Tree jumps straight to the next page in <code>O(log N)</code> time.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Powers Scenario 1b and customer order-history paging alongside our composite B-Tree index—cutting Scenario 1b SQL execution from <code>92.417 ms -&gt; 0.172 ms</code> (<strong><code>537x</code> faster</strong>) while eliminating duplicate or skipped orders when new checkouts arrive mid-scroll.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="JSONB Binary JSON" data-enc-keywords="jsonb binary json options_json selected_options operator ->> option b schema">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>JSONB</code> (Binary JSON)</h4>
+                  <span class="tag tag-gold-soft">PostgreSQL Type</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>PostgreSQL's binary-decomposed JSON column type. Unlike plain text <code>JSON</code>, <code>JSONB</code> parses input once on write, removes whitespace and duplicate keys, supports fast path/text extraction operators (<code>-&gt;</code>, <code>-&gt;&gt;</code>), and can be indexed directly without reparsing strings on every read.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Makes our 7-table <strong>Option B</strong> design practical: <code>products.options_json</code> holds flexible beverage/bakehouse modifiers and <code>order_items.selected_options</code> snapshots each buyer's exact choices (size, milk, sweetness), removing 3+ extra lookup tables while keeping money and stock strictly relational.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="UUID and UUIDv5" data-enc-keywords="uuid uuidv5 128-bit deterministic seed synthetic primary key sequence idempotent">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">UUID &amp; UUIDv5</h4>
+                  <span class="tag tag-gold-soft">Identifier Standard</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A <strong>UUID</strong> (Universally Unique Identifier) is a 128-bit ID generated globally without relying on a central auto-incrementing counter. While UUIDv4 is random, <strong>UUIDv5</strong> deterministically hashes a namespace plus input name so the same seed always produces the exact same UUID.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>UUID primary keys avoid <code>SERIAL</code> sequence drift across logical replication nodes and enable client-supplied idempotent <code>order_id</code> retries. Ralph's synthetic generator uses fixed-seed <code>UUIDv5</code> so running the seed on any laptop produces identical deterministic IDs without duplicate clashes.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="ACID Transactions SELECT FOR UPDATE" data-enc-keywords="acid atomicity consistency isolation durability transaction select for update row lock deadlock order by product_slug oversell 409">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">ACID Transactions &amp; <code>SELECT ... FOR UPDATE</code></h4>
+                  <span class="tag tag-gold-soft">Concurrency Control</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p><strong>ACID</strong> guarantees <strong>Atomicity</strong> (all-or-nothing), <strong>Consistency</strong> (constraints always hold), <strong>Isolation</strong> (concurrent queries don't corrupt state), and <strong>Durability</strong> (committed writes survive crashes). <code>SELECT ... FOR UPDATE</code> locks specific rows exclusively inside a transaction until <code>COMMIT</code> or <code>ROLLBACK</code>.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Checkout locks <code>branch_stock</code> rows in deterministic alphabetical <code>ORDER BY product_slug</code> order before decrementing stock and inserting order rows—preventing circular <strong>deadlocks</strong>, stopping overselling (backed by <code>CHECK (quantity &gt;= 0)</code>), and returning clean <code>HTTP 409 Conflict</code> when stock runs dry.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="PostgreSQL COPY FROM STDIN" data-enc-keywords="copy from stdin bulk load streaming 10000 batch insert synthetic 1m 3m">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">PostgreSQL <code>COPY ... FROM STDIN</code></h4>
+                  <span class="tag tag-gold-soft">Bulk Ingestion</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>PostgreSQL's native high-speed bulk streaming protocol that pipes rows straight from a client stream into table storage in bulk, skipping the per-row SQL parsing, planning, and network round-trip overhead that makes millions of individual <code>INSERT</code> commands orders of magnitude slower.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Ralph's <code>generate_synthetic_orders.py --stage 1m</code> streams <strong>10,000-row batches</strong> via <code>psycopg</code> <code>COPY ... FROM STDIN</code> (<code>autocommit=True</code>), loading <code>50,002</code> users, <code>1,000,005</code> orders, and <code>1,950,066</code> order items (~3.00M real valid-FK rows tagged <code>is_synthetic = true</code>) quickly without exhausting laptop RAM.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="4" data-enc-term="Locust" data-enc-keywords="locust http load testing virtual users latency p95 median throughput req/s stress test">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Locust</h4>
+                  <span class="tag tag-gold-soft">Load Testing</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>An open-source Python HTTP load-testing framework where simulated user journeys are defined as normal Python code. It spawns concurrent virtual users against a real server and records genuine median/p95/max response latency (<code>ms</code>), throughput (<code>req/s</code>), and HTTP failure rates.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Runs from Ralph's Chromebook (<code>benchmarks/locust/locustfile.py</code>) with <strong>150 virtual users</strong> (<code>-u 150 -r 15 -t 60s --tags history</code>) against Menard's server before and after indexing—proving genuine end-to-end HTTP performance gains with zero fake <code>sleep()</code> delays.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- GROUP 5 -->
+          <div class="enc-group" data-enc-group="5">
+            <div class="live-act-banner">
+              <div class="live-act-banner-left">
+                <span class="tag tag-gold">Group 5</span>
+                <h3 class="live-act-title">Distributed Replication, Load Balancing, Monitoring &amp; Recovery</h3>
+              </div>
+              <span class="tag enc-group-count">6 entries</span>
+            </div>
+            <div class="enc-grid">
+              <article class="enc-card" data-enc-group="5" data-enc-term="WAL Write-Ahead Log and LSN" data-enc-keywords="wal write-ahead log lsn log sequence number 0/6e4c6140 durability replication lag bytes">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">WAL (Write-Ahead Log) &amp; LSN (Log Sequence Number)</h4>
+                  <span class="tag tag-accent">Storage &amp; Durability</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>PostgreSQL's append-only durability journal. Every write is recorded sequentially to the <strong>WAL</strong> before data files are flushed to disk, ensuring crash recovery. Each byte offset in the WAL stream has an exact 64-bit address called an <strong>LSN</strong> (for example, <code>0/6E4C6140</code>), making replication progress precisely measurable.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Streams every committed change from Michell's Primary to Diane and Rei. JC's monitor subtracts each replica's <code>replay_lsn</code> from Primary's current LSN via <code>pg_wal_lsn_diff()</code> to display exact live byte lag—proving <strong><code>0 B</code> lag</strong> under steady state and real WAL catch-up after failover.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="5" data-enc-term="Logical Replication Publication Subscription Slots" data-enc-keywords="logical replication wal_level publication subscription replication slots coffee_pub sub_replica_a sub_replica_b ddl sequences">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">Logical Replication (<code>wal_level = logical</code>, <code>PUBLICATION</code>, <code>SUBSCRIPTION</code>, Replication Slots)</h4>
+                  <span class="tag tag-accent">Distributed DBMS</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A PostgreSQL replication architecture (<code>wal_level = logical</code>) that decodes WAL into table-level row changes. The Primary defines a <strong><code>PUBLICATION</code></strong> of chosen tables, replicas create a <strong><code>SUBSCRIPTION</code></strong> to receive them, and a <strong>Replication Slot</strong> retains unconsumed WAL on Primary if a replica disconnects temporarily.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p><code>coffee_pub</code> replicates 6 tables to Diane (<code>sub_replica_a</code>) and Rei (<code>sub_replica_b</code>), intentionally excluding <code>user_sessions</code> (Primary-only zero-lag auth) and <code>alembic_version</code>. Critical defense rule: <strong>DDL and sequences do NOT replicate automatically</strong>—that is why we run Alembic on every node and use UUID keys.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="5" data-enc-term="HAProxy Layer-4 TCP Load Balancer" data-enc-keywords="haproxy layer-4 tcp load balancer 5433 5434 8404 stats csv round-robin health check inter fall rise failover">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title">HAProxy (Layer-4 TCP Load Balancer)</h4>
+                  <span class="tag tag-accent">Load Balancer</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A battle-tested open-source high-availability proxy and load balancer. Running in <strong>Layer-4 TCP mode</strong>, it distributes raw TCP connections across backend nodes using periodic health checks and exposes live connection stats—without inspecting or parsing inner SQL statements.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Runs on Diane's MacBook M2 (<code>192.168.1.105</code>): <code>:5433</code> Write -&gt; Michell Primary, <code>:5434</code> Read -&gt; round-robin Diane Replica A &amp; Rei Replica B, and <code>:8404/stats;csv</code> for JC's dashboard. With <code>check inter 2s fall 2 rise 2</code>, a crashed replica fails over in ~4s (<code>50/50 -&gt; 100/0 -&gt; 50/50</code>). Remember: FastAPI chooses Read vs. Write; HAProxy only balances TCP connections.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="5" data-enc-term="pg_stat System Views" data-enc-keywords="pg_stat pg_stat_user_tables pg_stat_activity pg_stat_statements pg_stat_replication pg_replication_slots pg_stat_database telemetry monitor">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>pg_stat_*</code> System Views (<code>pg_stat_user_tables</code>, <code>pg_stat_activity</code>, <code>pg_stat_statements</code>, <code>pg_stat_replication</code>, <code>pg_replication_slots</code>, <code>pg_stat_database</code>)</h4>
+                  <span class="tag tag-accent">Database Telemetry</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>PostgreSQL's built-in live statistics views queryable via normal SQL: table row/scan counters (<code>pg_stat_user_tables</code>), active sessions (<code>pg_stat_activity</code>), normalized SQL timing aggregates (<code>pg_stat_statements</code>), replica WAL streaming state (<code>pg_stat_replication</code>), slot retention (<code>pg_replication_slots</code>), and DB-wide commits/cache hits (<code>pg_stat_database</code>).</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Powers JC's offline monitoring dashboard (<code>http://192.168.1.102:8050/</code>) over read-only role <code>jc_monitor</code> (<code>pg_monitor</code>)—ensuring every chart, row total, WAL lag counter, and query latency metric shown to the professor comes live from PostgreSQL with zero fabricated numbers.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="5" data-enc-term="psutil" data-enc-keywords="psutil python os host metrics cpu ram disk io network monitoring">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>psutil</code></h4>
+                  <span class="tag tag-accent">System Monitoring</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>A cross-platform Python library (<em>process and system utilities</em>) that reads real-time host hardware telemetry—CPU utilization %, RAM usage %, Disk I/O throughput, and Network byte counters—consistently across Windows, macOS, and Linux.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Runs inside JC's monitoring collector so our defense dashboard displays genuine host CPU, memory, and I/O pressure alongside SQL timing and HAProxy split metrics during heavy load runs and backup restores.</p>
+                  </div>
+                </div>
+              </article>
+
+              <article class="enc-card" data-enc-group="5" data-enc-term="pg_dump and pg_restore" data-enc-keywords="pg_dump pg_restore -fc -j 4 backup restore archive parallel sha row-hash fingerprint recovery disaster">
+                <div class="enc-card-head">
+                  <h4 class="enc-card-title"><code>pg_dump -Fc</code> &amp; <code>pg_restore -j 4</code></h4>
+                  <span class="tag tag-accent">Backup &amp; Recovery</span>
+                </div>
+                <div class="enc-card-body">
+                  <div class="enc-field">
+                    <span class="enc-label">What It Actually Is</span>
+                    <p>PostgreSQL's official logical backup and restore tools. <code>pg_dump -Fc</code> exports a consistent, compressed <strong>custom-format</strong> archive (<code>.dump</code>) online without blocking readers or writers, while <code>pg_restore -j 4</code> restores tables and rebuilds indexes across 4 parallel worker processes for rapid disaster recovery.</p>
+                  </div>
+                  <div class="enc-field enc-field-kro">
+                    <span class="enc-label enc-label-kro">How &amp; Why in kro.</span>
+                    <p>Executed by Rei on roomy Windows 4 (<code>192.168.1.104</code>, saved strictly outside Git). After parallel restore into a fresh verification DB, Rei's script compares exact row counts, exact integer centavo <code>SUM(total_cents)</code>, 0 orphan FKs, and matching <strong>SHA row-hash fingerprints</strong> to prove zero data corruption.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
     </article>
 
     <!-- =================================================================
@@ -3459,6 +4333,17 @@ FROM pg_stat_replication;</code></pre>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div class="enc-crosslink">
+          <div class="enc-crosslink-copy">
+            <strong>Need plain-English descriptions of every tool, library &amp; DBMS term?</strong>
+            <span>Look up Argon2id, Alembic, Pydantic, SQLAlchemy pools, psycopg 3, WAL/LSN, JSONB, UUIDv5, <code>pg_stat_*</code>, <code>psutil</code>, and 22 more concepts in one live-searchable A–Z encyclopedia.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm def-sec-jump" data-jump-lesson="-2" data-sec-target="live-sec-4">
+            <svg class="ic-sm" aria-hidden="true"><use href="#ic-book"/></svg>
+            <span>Open 32-Term Tech Stack Encyclopedia</span>
+          </button>
         </div>
 
         <h3 style="margin:22px 0 10px; font-size:16px; color:var(--ink);">How a B-Tree Index Actually Works (Visual Comparison)</h3>
@@ -6681,7 +7566,7 @@ ON pickup_orders (created_at, branch_code);</textarea>
       const tier = activePage.getAttribute('data-tier') || '';
       const time = activePage.getAttribute('data-time') || '3 min read';
       if (target === -2) {
-        topCrumb.textContent = 'Live Defense · Scripts, Fallbacks & Core Concepts';
+        topCrumb.textContent = 'Live Defense · Scripts, Fallbacks, Concepts & Tech Encyclopedia';
       } else if (target === -1) {
         topCrumb.textContent = 'Reference · Defense Survival Kit (Tomorrow\'s Exam)';
       } else if (target === 0) {
@@ -9022,6 +9907,10 @@ ON pickup_orders (created_at, branch_code);</textarea>
      ========================================================================= */
   document.querySelectorAll('.def-sec-jump').forEach(btn => {
     btn.addEventListener('click', () => {
+      const jumpLesson = btn.getAttribute('data-jump-lesson');
+      if (jumpLesson !== null && jumpLesson !== '') {
+        showLesson(Number(jumpLesson), { noScroll: true });
+      }
       const secId = btn.getAttribute('data-sec-target');
       const sec = secId ? document.getElementById(secId) : null;
       if (sec && typeof sec.scrollIntoView === 'function') {
@@ -9029,6 +9918,107 @@ ON pickup_orders (created_at, branch_code);</textarea>
       }
     });
   });
+
+  /* =========================================================================
+     18C. TECH STACK, TOOLS & DBMS TERMS ENCYCLOPEDIA FILTER (#live-sec-4)
+     ========================================================================= */
+  const encSearchInput = document.getElementById('enc-search-input');
+  const encSearchClear = document.getElementById('enc-search-clear');
+  const encCountEl = document.getElementById('enc-count');
+  const encEmptyEl = document.getElementById('enc-empty');
+  const encEmptyQueryEl = document.getElementById('enc-empty-query');
+  const encResetBtn = document.getElementById('enc-reset-btn');
+  const encCatBtns = Array.from(document.querySelectorAll('#live-sec-4 .enc-cat-btn'));
+  const encGroups = Array.from(document.querySelectorAll('#live-sec-4 .enc-group'));
+  const encCards = Array.from(document.querySelectorAll('#live-sec-4 .enc-card'));
+  let encActiveGroup = 'all';
+
+  function applyEncyclopediaFilter() {
+    if (!encSearchInput || encCards.length === 0) return;
+    const rawQuery = (encSearchInput.value || '').trim();
+    const tokens = rawQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    if (encSearchClear) {
+      encSearchClear.classList.toggle('hidden', rawQuery.length === 0);
+    }
+
+    let visibleCards = 0;
+    encGroups.forEach(group => {
+      const groupId = group.getAttribute('data-enc-group');
+      const groupAllowed = encActiveGroup === 'all' || encActiveGroup === groupId;
+      const cards = Array.from(group.querySelectorAll('.enc-card'));
+      let groupVisible = 0;
+
+      cards.forEach(card => {
+        const haystack = (
+          (card.getAttribute('data-enc-term') || '') + ' ' +
+          (card.getAttribute('data-enc-keywords') || '') + ' ' +
+          (card.textContent || '')
+        ).toLowerCase();
+        const matchesQuery = tokens.length === 0 || tokens.every(tok => haystack.includes(tok));
+        const show = groupAllowed && matchesQuery;
+        card.classList.toggle('hidden', !show);
+        if (show) {
+          groupVisible += 1;
+          visibleCards += 1;
+        }
+      });
+
+      group.classList.toggle('hidden', groupVisible === 0);
+      const grpBadge = group.querySelector('.enc-group-count');
+      if (grpBadge) {
+        grpBadge.textContent = groupVisible + (groupVisible === 1 ? ' entry' : ' entries');
+      }
+    });
+
+    if (encCountEl) {
+      encCountEl.textContent = 'Showing ' + visibleCards + ' of ' + encCards.length + ' terms';
+    }
+    if (encEmptyEl) {
+      encEmptyEl.classList.toggle('hidden', visibleCards > 0);
+    }
+    if (encEmptyQueryEl) {
+      encEmptyQueryEl.textContent = rawQuery ? '"' + rawQuery + '"' : 'the active group filter';
+    }
+  }
+
+  if (encSearchInput) {
+    encSearchInput.addEventListener('input', applyEncyclopediaFilter);
+    encSearchInput.addEventListener('search', applyEncyclopediaFilter);
+    encSearchInput.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && encSearchInput.value) {
+        encSearchInput.value = '';
+        applyEncyclopediaFilter();
+      }
+    });
+  }
+
+  if (encSearchClear) {
+    encSearchClear.addEventListener('click', () => {
+      encSearchInput.value = '';
+      applyEncyclopediaFilter();
+      encSearchInput.focus();
+    });
+  }
+
+  encCatBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      encActiveGroup = btn.getAttribute('data-enc-group') || 'all';
+      encCatBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+      applyEncyclopediaFilter();
+    });
+  });
+
+  if (encResetBtn) {
+    encResetBtn.addEventListener('click', () => {
+      encActiveGroup = 'all';
+      encCatBtns.forEach(b => b.classList.toggle('is-active', b.getAttribute('data-enc-group') === 'all'));
+      if (encSearchInput) {
+        encSearchInput.value = '';
+      }
+      applyEncyclopediaFilter();
+      if (encSearchInput) encSearchInput.focus();
+    });
+  }
 
   const DEF_DRILL_KEY = 'kro_dbms_defense_drill_v1';
   const DEF_DRILL_TOPICS = ['All', 'Schema/SQL', 'Transactions', 'Auth/Guest', 'Indexing', 'Replication/HAProxy'];
@@ -9274,6 +10264,7 @@ ON pickup_orders (created_at, branch_code);</textarea>
   renderQaCards();
   renderFinalExam();
   renderDefenseDrill();
+  applyEncyclopediaFilter();
 
   /* Restore lesson from URL hash if present */
   const rawHash = window.location.hash || '';

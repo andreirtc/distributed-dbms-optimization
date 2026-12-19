@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Final Technical Documentation — kro. Distributed DBMS</title>
+  <style>
+:root {
+  --navy: #0f2454;
+  --navy-mid: #1d3a78;
+  --navy-soft: #eef2f8;
+  --ink: #1a202c;
+  --ink-muted: #4a5568;
+  --border: #cfd7e3;
+  --border-strong: #9fb0c8;
+  --surface: #ffffff;
+  --canvas: #edf1f7;
+  --code-bg: #f6f8fb;
+  --stripe: #f8fafd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: Georgia, "Liberation Serif", "Times New Roman", serif;
+  line-height: 1.66;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--navy);
+  color: #ffffff;
+  border-bottom: 3px solid #2b4c8f;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+}
+
+.topbar-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 10px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topbar-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #e6edf8;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 6px 13px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: inherit;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.btn-primary {
+  background: #ffffff;
+  color: var(--navy);
+  border-color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: #e9eff9;
+}
+
+.paper {
+  max-width: 920px;
+  margin: 28px auto 48px;
+  padding: 48px 54px 56px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(15, 36, 84, 0.08);
+}
+
+.doc-header {
+  border-top: 4px solid var(--navy);
+  border-bottom: 2px solid var(--navy);
+  padding: 20px 0 18px;
+  margin-bottom: 22px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-kicker {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--navy-mid);
+  margin: 0 0 8px;
+}
+
+.doc-header h1 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.78rem;
+  line-height: 1.24;
+  color: var(--navy);
+  margin: 0 0 8px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.doc-subtitle {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  margin: 0;
+  font-weight: 500;
+  text-align: left;
+}
+
+.toc-box {
+  background: var(--navy-soft);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--navy);
+  padding: 14px 18px;
+  margin: 20px 0 26px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.toc-title {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--navy);
+  margin: 0 0 8px;
+}
+
+.toc-list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 28px;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.toc-list li {
+  margin: 3px 0;
+  text-align: left;
+  break-inside: avoid;
+}
+
+.toc-list li.toc-h2 {
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.toc-list li.toc-h3 {
+  padding-left: 14px;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+
+.toc-list a {
+  color: var(--navy-mid);
+  text-decoration: none;
+}
+
+.toc-list a:hover {
+  text-decoration: underline;
+}
+
+h2 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.26rem;
+  line-height: 1.3;
+  color: var(--navy);
+  border-bottom: 1.5px solid var(--navy);
+  padding-bottom: 5px;
+  margin: 28px 0 12px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h3 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 1.04rem;
+  line-height: 1.35;
+  color: var(--navy-mid);
+  margin: 20px 0 8px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+h4 {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.94rem;
+  color: var(--ink);
+  margin: 16px 0 6px;
+  page-break-after: avoid;
+  break-after: avoid;
+  text-align: left;
+}
+
+p {
+  margin: 0 0 12px;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+ul, ol {
+  margin: 8px 0 14px;
+  padding-left: 24px;
+}
+
+li {
+  margin: 5px 0;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: auto;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  margin: 24px 0;
+}
+
+code {
+  font-family: "Cascadia Mono", "Consolas", "Liberation Mono", "Courier New", monospace;
+  font-size: 0.85em;
+  background: var(--code-bg);
+  border: 1px solid #dde4ef;
+  border-radius: 3px;
+  padding: 1px 4px;
+  color: #162a50;
+  word-break: break-word;
+}
+
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--navy);
+  border-radius: 3px;
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  overflow-x: auto;
+  line-height: 1.42;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #162238;
+  white-space: pre;
+  word-break: normal;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  border: 1px solid var(--border-strong);
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+th {
+  background: var(--navy);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 8px 10px;
+  border: 1px solid #243c70;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+td {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+
+tbody tr:nth-child(even) td {
+  background: var(--stripe);
+}
+
+.align-right {
+  text-align: right;
+}
+
+.align-center {
+  text-align: center;
+}
+
+blockquote {
+  margin: 14px 0;
+  padding: 10px 16px;
+  background: var(--navy-soft);
+  border-left: 4px solid var(--navy);
+  color: var(--ink);
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.doc-footer {
+  margin-top: 34px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .paper {
+    margin: 0;
+    padding: 24px 18px 34px;
+    border: 0;
+    box-shadow: none;
+  }
+  .toc-list {
+    columns: 1;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 16mm 16mm 18mm 16mm;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+    font-size: 10pt;
+    line-height: 1.54;
+  }
+  .topbar {
+    display: none !important;
+  }
+  .paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .doc-header {
+    padding-top: 10px;
+    margin-bottom: 14px;
+  }
+  .doc-header h1 {
+    font-size: 16.5pt;
+  }
+  .doc-subtitle {
+    font-size: 10.5pt;
+  }
+  h2 {
+    font-size: 12pt;
+    margin-top: 18px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  h3 {
+    font-size: 10.5pt;
+    margin-top: 13px;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  p, li {
+    text-align: justify;
+    text-justify: inter-word;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  table {
+    font-size: 8.2pt;
+    line-height: 1.35;
+  }
+  th, td {
+    padding: 5px 7px;
+  }
+  pre {
+    padding: 8px 10px;
+    overflow: visible;
+    white-space: pre-wrap;
+    word-break: break-word;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  pre code {
+    font-size: 7.3pt;
+    white-space: pre-wrap;
+  }
+  .toc-box {
+    padding: 10px 14px;
+    margin: 14px 0 18px;
+  }
+  .toc-list {
+    font-size: 8.4pt;
+  }
+  a {
+    color: var(--navy);
+    text-decoration: none;
+  }
+}
+</style>
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="topbar-title">kro. Distributed Coffee Shop &amp; Bakehouse DBMS — Group Final Documentation</div>
+      <div class="topbar-actions">
+        <a class="btn" href="index.html">Back to Documentation Hub</a>
+        <a class="btn" href="GROUP_FINAL_DOCUMENTATION.md">Markdown Source</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="paper">
+    <div class="doc-header">
+      <div class="doc-kicker">GROUP FINAL TECHNICAL DOCUMENTATION</div>
+      <h1>Distributed Coffee Shop &amp; Bakehouse Database Management System (<code>kro.</code>)</h1>
+      <p class="doc-subtitle">Group Final Technical Documentation</p>
+    </div>
+
+    <div class="table-wrap"><table><thead><tr><th>Field</th><th>Specification</th></tr></thead><tbody><tr><td><strong>Project Title</strong></td><td>Locally Hosted Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>)</td></tr><tr><td><strong>Database Engine</strong></td><td>PostgreSQL 18.7 (Primary + Two WAL Logical Replicas, 100% On-Premises)</td></tr><tr><td><strong>Deployment Topology</strong></td><td>Six-Laptop Offline Local Area Network (PLDT FiberHome HG6245D, <code>192.168.1.0/24</code>)</td></tr><tr><td><strong>Schema Revision</strong></td><td>Option B Seven-Table Architecture (<code>Alembic 20261207_0001</code> -&gt; <code>20261218_0002</code>)</td></tr><tr><td><strong>Dataset Scale</strong></td><td>3,000,556 Verified Relational Rows (<code>1,000,005</code> Pickup Orders, <code>1,950,066</code> Order Items)</td></tr><tr><td><strong>Milestone Status</strong></td><td>Gates 0 through 5 Verified (Zero Cloud Databases, Zero Simulated Metrics)</td></tr><tr><td><strong>Date</strong></td><td>December 19, 2026</td></tr></tbody></table></div>
+<h3 id="project-team-and-hardware-ownership">Project Team and Hardware Ownership</h3>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th>Hardware Node</th><th>Locked Static IP</th><th>Primary System Ownership</th></tr></thead><tbody><tr><td><strong>Menard</strong></td><td>Windows 1</td><td><code>192.168.1.36</code></td><td>FastAPI Backend, Authentication &amp; Checkout Security, Storefront Hosting, Gate 4 Read/Write Pool Routing, LAN HTTPS (<code>:8443</code>)</td></tr><tr><td><strong>JC</strong></td><td>Windows 2</td><td><code>192.168.1.102</code></td><td>Project Lead, SQL Workload Design, Read-Only Benchmark Runner (<code>run_sql_benchmarks.py</code> / <code>compare --strict</code>), Standalone Live Monitoring Dashboard (<code>:8050</code>)</td></tr><tr><td><strong>Michell</strong></td><td>Windows 3</td><td><code>192.168.1.38</code></td><td>Primary PostgreSQL 18 (<code>:5432</code>), Option B 7-Table Schema (<code>schema/models.py</code>), Alembic Migrations <code>#1</code> &amp; <code>#2</code>, 4 Least-Privilege Roles, 1M Bulk Loading, Logical Publication <code>coffee_pub</code></td></tr><tr><td><strong>Rei</strong></td><td>Windows 4</td><td><code>192.168.1.104</code></td><td>PostgreSQL 18 Replica B (<code>:5432</code>, <code>sub_replica_b</code>), Atomic Backup/Restore &amp; Hash-Fingerprint Verification, Live Failover Execution, Cross-PR Live PG 18 QA</td></tr><tr><td><strong>Diane</strong></td><td>MacBook M2</td><td><code>192.168.1.105</code></td><td>PostgreSQL 18 Replica A (<code>:5432</code>, <code>sub_replica_a</code>), Offline Static PLDT LAN Networking, HAProxy Layer-4 TCP Split (<code>:5433</code> Write / <code>:5434</code> Read / <code>:8404</code> Stats)</td></tr><tr><td><strong>Ralph</strong></td><td>Chromebook</td><td><code>192.168.1.106</code></td><td>120-Product Offline <code>kro.</code> Storefront (<code>frontend/</code>), Deterministic <code>COPY</code> Synthetic Order Generator (<code>scripts/data/</code>), Locust HTTP Load Testing (<code>benchmarks/locust/</code>), Team DBMS Academy &amp; Defense Playbook</td></tr></tbody></table></div>
+<nav class="toc-box" aria-label="Document Contents"><div class="toc-title">Table of Contents</div><ul class="toc-list"><li class="toc-h2"><a href="#1-executive-summary-project-objectives">1. Executive Summary &amp; Project Objectives</a></li><li class="toc-h2"><a href="#2-complete-6-laptop-distributed-architecture-network-topology">2. Complete 6-Laptop Distributed Architecture &amp; Network Topology</a></li><li class="toc-h2"><a href="#3-technology-stack-tool-descriptions">3. Technology Stack &amp; Tool Descriptions</a></li><li class="toc-h2"><a href="#4-database-schema-erd-design-option-b-7-tables-controlled-denormalization">4. Database Schema &amp; ERD Design (Option B — 7 Tables &amp; Controlled Denormalization)</a></li><li class="toc-h2"><a href="#5-transaction-integrity-concurrency-control-security">5. Transaction Integrity, Concurrency Control &amp; Security</a></li><li class="toc-h2"><a href="#6-data-generation-gate-3-performance-evaluation-verified-real-results">6. Data Generation &amp; Gate 3 Performance Evaluation (Verified Real Results)</a></li><li class="toc-h2"><a href="#7-gate-4-gate-5-distributed-verification-replication-load-balancing-failover-recovery">7. Gate 4 &amp; Gate 5 Distributed Verification (Replication, Load Balancing, Failover &amp; Recovery)</a></li><li class="toc-h2"><a href="#8-conclusion-key-tradeoffs-team-contributions-summary">8. Conclusion, Key Tradeoffs &amp; Team Contributions Summary</a></li></ul></nav>
+<h2 id="1-executive-summary-project-objectives">1. Executive Summary &amp; Project Objectives</h2>
+<p>The <code>kro.</code> Distributed Coffee Shop &amp; Bakehouse Database Management System is an end-to-end, locally hosted distributed database application engineered by a six-member team to demonstrate real relational database bottlenecks, scientifically controlled query optimizations, high-availability read scaling, failover resilience, and verifiable disaster recovery. In strict compliance with course requirements, the entire production topology operates on six physical laptops interconnected over a dedicated offline local area network with zero cloud-hosted database services, zero managed identity providers, and zero external content delivery dependencies.</p>
+<p>A foundational methodological principle of this project is empirical honesty. Every performance claim reported in this documentation was measured against genuine PostgreSQL 18.7 query plans (<code>EXPLAIN (ANALYZE, BUFFERS)</code>), kernel-level TCP connection counts, PostgreSQL system catalogs (<code>pg_stat_statements</code>, <code>pg_stat_replication</code>, <code>pg_stat_subscription</code>), and multi-user HTTP load traces collected over the live LAN. No artificial <code>sleep()</code> delays, placeholder benchmarks, or fabricated dashboard telemetry were permitted at any stage.</p>
+<p>The project fulfills five core engineering objectives aligned across Milestone Gates 0 through 5:</p>
+<ol><li><strong>Disciplined Relational Design (Gate 1):</strong> Establish a unified, team-reviewed seven-table relational schema (Option B) featuring controlled denormalization via PostgreSQL <code>JSONB</code>, immutable receipt snapshots, integer centavo accounting, explicit <code>CHECK</code> and foreign-key constraints, and versioned Alembic migrations.</li><li><strong>ACID Transactional Application &amp; Defense-in-Depth Security (Gate 2):</strong> Build a FastAPI backend and 120-product offline storefront backed by PostgreSQL 18 with row-level inventory locking (<code>SELECT ... FOR UPDATE</code>), retry idempotency, server-side pricing, Argon2id password hashing, <code>HttpOnly</code> SHA-256 sessions, zero-PII guest receipt tokens, and four least-privilege database roles.</li><li><strong>Repeatable Large-Scale Bottleneck &amp; Optimization Proof (Gate 3):</strong> Stream 3.00 million synthetic coffee-shop records into PostgreSQL via <code>COPY ... FROM STDIN</code>, measure unindexed sequential-scan baselines at both the SQL and 150-user HTTP layers, apply three targeted composite and partial B-Tree indexes via Alembic Migration <code>#2</code> (<code>20261218_0002</code>), and verify exact speedups and selectivity tradeoffs under <code>--strict</code> comparison rules.</li><li><strong>Offline Distributed Read Scaling &amp; Live Observability (Gate 4):</strong> Configure PostgreSQL 18 Write-Ahead Log (WAL) logical replication from one Primary node to two read-only subscriber replicas, deploy Layer-4 TCP read/write routing through HAProxy, wire dual connection pools in FastAPI, and monitor all nodes in real time through a zero-Node standalone operations dashboard.</li><li><strong>Failover Continuity &amp; Verifiable Disaster Recovery (Gate 5):</strong> Prove live automatic failover when Replica B is stopped mid-traffic, verify WAL slot retention and automatic replay to <code>0 B</code> lag upon recovery, and prove atomic backup/restore fidelity using compressed <code>pg_dump -Fc</code>, parallel <code>pg_restore -j 4</code>, and full column-hash fingerprinting.</li></ol>
+<hr>
+<h2 id="2-complete-6-laptop-distributed-architecture-network-topology">2. Complete 6-Laptop Distributed Architecture &amp; Network Topology</h2>
+<p>All six team laptops communicate over a dedicated offline wireless local area network anchored by a PLDT FiberHome HG6245D router (with internet uplink disconnected and AP/client isolation disabled). Every laptop is assigned a static IPv4 reservation inside the <code>/24</code> private subnet (<code>255.255.255.0</code>, default gateway <code>192.168.1.1</code>) so TLS certificates, <code>pg_hba.conf</code> host rules, HAProxy backend definitions, and monitoring targets remain stable throughout benchmarking and live defense.</p>
+<h3 id="21-logical-physical-topology-diagram">2.1 Logical &amp; Physical Topology Diagram</h3>
+<pre><code class="lang-text">+-----------------------------------------------------------------------------+
+|                OFFLINE PLDT FIBERHOME HG6245D LOCAL AREA NETWORK            |
+|           Subnet: 192.168.1.0/24 | Mask: 255.255.255.0 | GW: 192.168.1.1   |
++-----------------------------------------------------------------------------+
+
+   [Ralph - Chromebook | 192.168.1.106]
+   Locust HTTP Load Generator &amp; Browser Storefront Client
+                    |
+                    |  HTTPS :8443 (TLS + STOREFRONT_ORIGIN Guard)
+                    v
+   [Menard - Windows 1 | 192.168.1.36]
+   Uvicorn + FastAPI Application Server + Offline kro. Storefront
+          |                                           |
+          | WRITE Pool (coffee_app)                   | READ Pool (coffee_readonly)
+          | Auth, Checkout, Receipts, History         | GET /api/v1/catalog (RO Tx)
+          v                                           v
+   +------------------------------------------------------------------+
+   |             [Diane - MacBook M2 | 192.168.1.105]                 |
+   |  HAProxy Layer-4 TCP Router (check inter 2s fall 2 rise 2)       |
+   |   - :5433 pg_write -&gt; pg_primary (192.168.1.38:5432)             |
+   |   - :5434 pg_read  -&gt; balance roundrobin (Replica A + Replica B) |
+   |   - :8404 stats    -&gt; /stats;csv (polled by JC Monitor)          |
+   +---------------+----------------------------------+---------------+
+                   |                                  |
+                   | :5432 (Write)                    +-------------------+
+                   v                                  |                   |
+   [Michell - Windows 3 | 192.168.1.38]               v                   v
+   Primary PostgreSQL 18.7 (:5432)        [Diane - MacBook M2]   [Rei - Windows 4]
+   - 7 Option B Tables (incl. sessions)   [192.168.1.105:5432]   [192.168.1.104:5432]
+   - PUBLICATION coffee_pub (6 tables)    Replica A (PG 18.7)    Replica B (PG 18.7)
+   - Alembic DDL &amp; 1M COPY Bulk Load      SUBSCRIPTION:          SUBSCRIPTION:
+          |                      |         sub_replica_a          sub_replica_b
+          +==== WAL Stream =====&gt;+         (Read-Only App)        (Read-Only App)
+          +==== WAL Stream =====================================&gt;+  + pg_dump/restore
+                                                                    + Failover Target
+
+   [JC - Windows 2 | 192.168.1.102]
+   - Live Operations Dashboard (http://192.168.1.102:8050)
+   - Polls Primary, Replica A, Replica B via read-only `jc_monitor` (`pg_monitor`)
+   - Polls HAProxy http://192.168.1.105:8404/stats;csv &amp; optional psutil node agents
+   - Executes Gate 3 SQL Benchmarks (`run_sql_benchmarks.py` &amp; `compare --strict`)</code></pre>
+<h3 id="22-locked-static-pldt-offline-lan-ip-assignment-table">2.2 Locked Static PLDT Offline LAN IP Assignment Table</h3>
+<div class="table-wrap"><table><thead><tr><th>Static IPv4</th><th>Member &amp; Laptop</th><th>Operating System</th><th>Bound Services &amp; Ports</th><th>Architectural Responsibility</th></tr></thead><tbody><tr><td><code>192.168.1.36</code></td><td>Menard — Windows 1</td><td>Windows 11</td><td>HTTPS <code>:8443</code> (FastAPI + Storefront)</td><td>Application tier, ACID checkout orchestration, dual DB pool routing</td></tr><tr><td><code>192.168.1.38</code></td><td>Michell — Windows 3</td><td>Windows 11</td><td>PostgreSQL 18 <code>:5432</code></td><td>Authoritative Primary database, DDL migrations, WAL <code>coffee_pub</code> publisher</td></tr><tr><td><code>192.168.1.102</code></td><td>JC — Windows 2</td><td>Windows 11</td><td>HTTP <code>:8050</code> (Monitor Dashboard)</td><td>Project Lead, SQL benchmark runner, real-time read-only cluster monitor</td></tr><tr><td><code>192.168.1.104</code></td><td>Rei — Windows 4</td><td>Windows 11</td><td>PostgreSQL 18 <code>:5432</code></td><td>Logical Replica B (<code>sub_replica_b</code>), <code>pg_dump</code>/<code>pg_restore</code> verification, failover node</td></tr><tr><td><code>192.168.1.105</code></td><td>Diane — MacBook M2</td><td>macOS (Apple Silicon)</td><td>PostgreSQL 18 <code>:5432</code>; HAProxy <code>:5433</code> W, <code>:5434</code> R, <code>:8404</code> Stats</td><td>Logical Replica A (<code>sub_replica_a</code>), HAProxy Layer-4 router, offline LAN configuration</td></tr><tr><td><code>192.168.1.106</code></td><td>Ralph — Chromebook</td><td>Linux (Crostini)</td><td>Client / Locust CLI</td><td>Storefront development, synthetic generator authoring, Locust HTTP load generation</td></tr></tbody></table></div>
+<p><em>Network Parameters:</em> Subnet Mask <code>255.255.255.0</code> (<code>/24</code>), Default Gateway <code>192.168.1.1</code>. Host firewalls on Windows nodes permit inbound traffic on <code>:5432</code>, <code>:8443</code>, and <code>:8050</code> strictly from the private LAN scope, while PostgreSQL <code>pg_hba.conf</code> enforces <code>scram-sha-256</code> authentication with zero <code>trust</code> rules.</p>
+<h3 id="23-application-level-readwrite-split-policy">2.3 Application-Level Read/Write Split Policy</h3>
+<p>Because HAProxy operates at Layer 4 (TCP) rather than inspecting SQL statements, the FastAPI application tier explicitly separates traffic into two SQLAlchemy connection pools:</p>
+<ul><li><strong>Write &amp; Critical-Read Pool (<code>WRITE_DATABASE_URL</code> -&gt; <code>192.168.1.105:5433</code> -&gt; Primary, role <code>coffee_app</code>):</strong> Handles user registration, login/logout, session cookie validation, transactional pickup checkout (<code>POST /api/v1/orders</code>), immediate receipt lookups (<code>GET /api/v1/orders/{order_id}</code>), and customer order history (<code>GET /api/v1/me/orders</code>). Routing post-checkout reads to the Primary prevents read-after-write anomalies caused by asynchronous replication lag and protects <code>user_sessions</code>, which is intentionally excluded from replication.</li><li><strong>Read-Replica Pool (<code>READ_DATABASE_URL</code> -&gt; <code>192.168.1.105:5434</code> -&gt; Replicas A &amp; B, role <code>coffee_readonly</code>):</strong> Enforces <code>default_transaction_read_only=on</code> on every session and serves catalog read traffic (<code>GET /api/v1/catalog</code>), offloading high-frequency menu browsing across both subscribers.</li></ul>
+<hr>
+<h2 id="3-technology-stack-tool-descriptions">3. Technology Stack &amp; Tool Descriptions</h2>
+<p>Each component in the <code>kro.</code> stack was selected to align with local-only execution constraints, standard relational engineering practices, and low-footprint reproducibility across Windows, macOS, and Linux laptops.</p>
+<div class="table-wrap"><table><thead><tr><th>Technology / Tool</th><th>General Technical Definition</th><th>Specific Role in the <code>kro.</code> DBMS Project</th></tr></thead><tbody><tr><td><strong>PostgreSQL 18.7</strong></td><td>Open-source object-relational database management system supporting MVCC, ACID transactions, B-Tree/GIN indexing, JSONB, and logical WAL streaming.</td><td>Core database engine deployed uniformly across Primary (Windows 3), Replica A (MacBook M2), and Replica B (Windows 4).</td></tr><tr><td><strong>Python (3.11–3.13)</strong></td><td>High-level interpreted programming language widely used for web services, database tooling, and systems automation.</td><td>Unified runtime for FastAPI backend, Alembic migrations, <code>COPY</code> synthetic generator, Locust load runner, storefront build script, and monitoring server inside isolated <code>.venv</code> environments.</td></tr><tr><td><strong>FastAPI</strong></td><td>High-performance Python ASGI web framework providing typed request routing, dependency injection, and OpenAPI schema generation.</td><td>Serves the offline storefront HTML and REST endpoints (<code>/api/v1/catalog</code>, <code>/api/v1/auth/*</code>, <code>/api/v1/orders</code>, <code>/api/v1/me/orders</code>, <code>/health</code>, <code>/api/v1/health</code>) on Windows 1.</td></tr><tr><td><strong>Uvicorn</strong></td><td>Lightweight Python ASGI HTTP/HTTPS server built on <code>uvloop</code>/<code>h11</code> supporting native TLS termination.</td><td>Hosts FastAPI over LAN HTTPS (<code>https://192.168.1.36:8443</code>) using a local self-signed LAN certificate for secure cross-laptop cookie transport.</td></tr><tr><td><strong>SQLAlchemy 2.x</strong></td><td>Python SQL toolkit and Object-Relational Mapper offering explicit Core SQL construction, connection pooling, and declarative metadata.</td><td>Defines Option B models (<code>schema/models.py</code>), executes parameterized Core SQL queries, manages dual read/write pools with <code>pool_pre_ping=True</code>, and enforces <code>statement_timeout=5s</code>.</td></tr><tr><td><strong>psycopg 3 (<code>psycopg[binary]</code>)</strong></td><td>Modern PostgreSQL database adapter for Python supporting native <code>COPY ... FROM STDIN</code>, libpq parameter binding, and typed error classes.</td><td>Underlying DBAPI driver for FastAPI, Alembic, JC's benchmark runner (<code>prepare_threshold=None</code>), JC's live dashboard collector, and Ralph's streaming 1M <code>COPY</code> loader.</td></tr><tr><td><strong>Alembic</strong></td><td>Database schema migration engine paired with SQLAlchemy metadata for deterministic, versioned DDL upgrades and downgrades.</td><td>Versions Option B DDL (<code>20261207_0001_initial_pickup_schema.py</code>) and Gate 3 B-Tree indexes (<code>20261218_0002_gate3_indexes.py</code>) independently on Primary and every Replica.</td></tr><tr><td><strong>Pydantic v2</strong></td><td>Data validation and serialization library using Python type annotations with strict schema enforcement.</td><td>Validates request payloads in <code>backend/auth.py</code> and <code>backend/orders.py</code> with <code>ConfigDict(extra="forbid")</code>, rejecting client-injected prices, totals, or spoofed user IDs (<code>422</code>).</td></tr><tr><td><strong>Argon2id (<code>argon2-cffi</code>)</strong></td><td>Memory-hard password hashing algorithm (PHC winner) resistant to GPU and ASIC brute-force cracking.</td><td>Hashes local customer passwords (<code>time_cost=2</code>, <code>memory_cost=19456</code>, <code>parallelism=1</code>) and verifies credentials alongside a constant-work <code>dummy_hash</code> to mitigate email enumeration.</td></tr><tr><td><strong>SHA-256 (<code>hashlib</code>)</strong></td><td>Cryptographic 256-bit one-way hash function producing deterministic 64-character hexadecimal digests.</td><td>Hashes session cookie tokens (<code>user_sessions.token_hash</code>), guest receipt tokens (<code>guest_receipt_token_hash</code>), and canonical checkout payloads (<code>request_hash</code>) so raw secrets are never persisted.</td></tr><tr><td><strong>PostgreSQL <code>JSONB</code></strong></td><td>Binary-decomposed JSON storage type in PostgreSQL supporting structural validation and key/operator queries (<code>?</code>, <code>-&gt;&gt;</code>).</td><td>Stores per-product customization definitions (<code>products.options_json</code>, <code>presentation</code>) and immutable purchase-time selections (<code>order_items.selected_options</code>) without over-normalized option lookup tables.</td></tr><tr><td><strong>Locust</strong></td><td>Python-based distributed HTTP load-testing framework modeling concurrent user behaviors and capturing latency percentiles.</td><td>Generates controlled read and transactional checkout workloads from Ralph's Chromebook (<code>benchmarks/locust/locustfile.py</code>) to verify end-to-end Gate 3 and Gate 4 latency and throughput.</td></tr><tr><td><strong>HAProxy</strong></td><td>Industry-standard high-availability TCP/HTTP proxy and load balancer with active backend health checking and CSV telemetry.</td><td>Runs on Diane's MacBook M2 (<code>:5433</code> write, <code>:5434</code> round-robin read, <code>:8404/stats;csv</code>) using L4 TCP probes (<code>check inter 2s fall 2 rise 2</code>) compatible with <code>scram-sha-256</code>.</td></tr><tr><td><strong>WAL Logical Replication</strong></td><td>PostgreSQL publish/subscribe streaming mechanism decoding Write-Ahead Log records into row-level <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code> changes.</td><td>Streams the 6 core domain tables (<code>coffee_pub</code>) from Michell's Primary to Diane (<code>sub_replica_a</code>) and Rei (<code>sub_replica_b</code>) at sub-second latency while isolating Primary-only <code>user_sessions</code>.</td></tr><tr><td><strong><code>psutil</code></strong></td><td>Cross-platform Python system instrumentation library exposing real CPU, memory, disk I/O, and network counters.</td><td>Powers <code>monitoring/node_agent.py</code> to stream real hardware deltas alongside PostgreSQL internals on JC's monitoring dashboard.</td></tr><tr><td><strong><code>pg_dump</code> / <code>pg_restore</code></strong></td><td>Native PostgreSQL logical backup and parallel archive restoration utilities using consistent repeatable-read snapshots.</td><td>Used by Rei's <code>infra/backup/coffee_db_backup_restore.ps1</code> (<code>-Fc</code> compressed archive and <code>-j 4</code> parallel restore) for atomic backup and disaster-recovery verification.</td></tr></tbody></table></div>
+<hr>
+<h2 id="4-database-schema-erd-design-option-b-7-tables-controlled-denormalization">4. Database Schema &amp; ERD Design (Option B — 7 Tables &amp; Controlled Denormalization)</h2>
+<h3 id="41-architectural-rationale-why-7-tables-instead-of-10">4.1 Architectural Rationale: Why 7 Tables Instead of 10</h3>
+<p>During Gate 1 schema review (Issue #3 and Issue #15), an initial ten-table normalized proposal separated categories, option groups, option choices, product-option mappings, and order-item options into five dedicated lookup and junction tables (<code>categories</code>, <code>option_groups</code>, <code>option_choices</code>, <code>product_option_groups</code>, and <code>order_item_options</code>). Following explicit faculty guidance to avoid excessive 2NF–5NF over-normalization where relational rigidity degrades OLTP readability and join performance, the team adopted <strong>Option B: seven relational tables</strong> consisting of six core replicated domain tables and one Primary-only authentication session table.</p>
+<p>Option B applies controlled denormalization in three deliberate places:</p>
+<ol><li><strong><code>JSONB</code> Customization Metadata (<code>products.options_json</code> and <code>order_items.selected_options</code>):</strong> Rather than performing four-way joins across option-group junction tables on every catalog browse and receipt render, allowed drink and pastry customizations (size, temperature, milk, ice, syrup, warming) and centavo surcharges live in <code>products.options_json</code>, while each purchased line stores its resolved labels in <code>order_items.selected_options</code>. PostgreSQL enforces <code>jsonb_typeof(...) = 'object'</code>, while FastAPI strictly validates every index against the live product schema before insert.</li><li><strong>Flat Category Attribute (<code>products.category</code>):</strong> Storing category identifiers (<code>coffee</code>, <code>matcha-series</code>, <code>non-coffee</code>, <code>frappes</code>, <code>bakehouse</code>) directly on <code>products</code> eliminates a redundant lookup join during catalog filtering while enforcing non-empty text via a <code>CHECK</code> constraint.</li><li><strong>Immutable Receipt Snapshots (<code>order_items.product_name</code>, <code>unit_price_cents</code>, <code>selected_options</code>):</strong> Copying product names, computed unit prices, and selected option labels into <code>order_items</code> at checkout time guarantees historical auditability: later menu renames or price adjustments never corrupt past customer receipts.</li></ol>
+<h3 id="42-entity-relationship-diagram-option-b">4.2 Entity-Relationship Diagram (Option B)</h3>
+<pre><code class="lang-text">+-----------------------+              +---------------------------+
+|         users         |              |       user_sessions       |
+|   [Replicated: YES]   |1           0*|   [PRIMARY-ONLY: NO REPL] |
++-----------------------+--------------+---------------------------+
+| PK user_id (UUID)     |   CASCADE    | PK session_id (UUID)      |
+| UQ email (TEXT)       |              | FK user_id -&gt; users       |
+|    password_hash      |              | UQ token_hash (64 hex)    |
+|    full_name          |              |    expires_at (&gt; created) |
+|    is_synthetic       |              |    created_at             |
+|    created_at         |              +---------------------------+
++-----------+-----------+
+            | 0..1 (nullable user_id supports Guest Checkout)
+            | RESTRICT
+            v 0..*
++-------------------------------+      +---------------------------+
+|         pickup_orders         |0..* 1|         branches          |
+|       [Replicated: YES]       +------+     [Replicated: YES]     |
++-------------------------------+RESTR.+---------------------------+
+| PK order_id (UUID)            |      | PK branch_code (TEXT)     |
+|    request_hash (64 hex)      |      |    name (TEXT)            |
+| FK user_id -&gt; users (NULL OK) |      | UQ position (SMALLINT&gt;=0) |
+|    guest_receipt_token_hash   |      +-------------+-------------+
+| FK branch_code -&gt; branches    |                    | 1
+|    pickup_at (&gt;= created_at)  |                    | RESTRICT
+|    total_cents (BIGINT &gt; 0)   |                    v 0..*
+|    is_synthetic (BOOL)        |      +---------------------------+
+|    created_at (TIMESTAMPTZ)   |      |       branch_stock        |
++---------------+---------------+      |     [Replicated: YES]     |
+                | 1                    +---------------------------+
+                | RESTRICT             | PK,FK branch_code         |
+                v 1..*                 | PK,FK product_slug        |
++-------------------------------+      |    quantity (INT &gt;= 0)    |
+|          order_items          |      +-------------+-------------+
+|       [Replicated: YES]       |                    ^ 0..*
++-------------------------------+                    | RESTRICT
+| PK,FK order_id -&gt; pickup_ord. |                    | 1
+| PK    line_number (SMALLINT)  |      +---------------------------+
+| FK    product_slug -&gt; products+-----&gt;|         products          |
+|       product_name (snapshot) |RESTR.|     [Replicated: YES]     |
+|       quantity (1..12)        |      +---------------------------+
+|       unit_price_cents (&gt; 0)  |      | PK product_slug (TEXT)    |
+|       selected_options (JSONB)|      |    category (TEXT)        |
++-------------------------------+      | UQ position (SMALLINT&gt;=0) |
+                                       |    name (TEXT)            |
+                                       |    price_cents (INT &gt; 0)  |
+                                       |    options_json (JSONB)   |
+                                       |    presentation (JSONB)   |
+                                       +---------------------------+</code></pre>
+<h3 id="43-complete-verified-table-column-key-constraint-specification">4.3 Complete Verified Table, Column, Key &amp; Constraint Specification</h3>
+<p>All monetary amounts use exact integer centavos (<code>price_cents</code>, <code>unit_price_cents</code>, <code>total_cents</code>; e.g., <code>15500</code> = PHP 155.00) to avoid IEEE-754 floating-point rounding anomalies. Every table declares an explicit primary key and uses zero PostgreSQL sequences (<code>UUID</code> / natural keys / composite line numbers), eliminating sequence-synchronization hazards under logical replication.</p>
+<div class="table-wrap"><table><thead><tr><th>Table</th><th>Replication Scope</th><th>Primary Key</th><th>Foreign Keys &amp; Delete Policy</th><th>Columns, Data Types &amp; Verified <code>CHECK</code> / <code>UNIQUE</code> Constraints</th></tr></thead><tbody><tr><td><strong><code>users</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>user_id</code> (<code>UUID</code>)</td><td>None</td><td><code>email</code> (<code>TEXT</code>, <code>UNIQUE</code>, <code>length(trim(email)) &gt; 0</code>); <code>password_hash</code> (<code>TEXT</code>, <code>length &gt;= 20</code>); <code>full_name</code> (<code>TEXT</code>, <code>length(trim(full_name)) &gt; 0</code>); <code>is_synthetic</code> (<code>BOOLEAN DEFAULT false</code>); <code>created_at</code> (<code>TIMESTAMPTZ DEFAULT now()</code>).</td></tr><tr><td><strong><code>user_sessions</code></strong></td><td><strong>Primary-Only (Excluded)</strong></td><td><code>session_id</code> (<code>UUID</code>)</td><td><code>user_id -&gt; users.user_id</code> (<code>ON DELETE CASCADE</code>)</td><td><code>token_hash</code> (<code>TEXT</code>, <code>UNIQUE</code>, <code>length(token_hash) = 64</code>); <code>expires_at</code> (<code>TIMESTAMPTZ</code>, <code>expires_at &gt; created_at</code>); <code>created_at</code> (<code>TIMESTAMPTZ DEFAULT now()</code>).</td></tr><tr><td><strong><code>branches</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>branch_code</code> (<code>TEXT</code>)</td><td>None</td><td>Locked 3 pickup branches: <code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code>. <code>name</code> (<code>TEXT NOT NULL</code>); <code>position</code> (<code>SMALLINT</code>, <code>UNIQUE</code>, <code>position &gt;= 0</code>).</td></tr><tr><td><strong><code>products</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>product_slug</code> (<code>TEXT</code>)</td><td>None</td><td><code>category</code> (<code>TEXT</code>, <code>length(trim(category)) &gt; 0</code>); <code>position</code> (<code>SMALLINT</code>, <code>UNIQUE</code>, <code>position &gt;= 0</code>); <code>name</code> (<code>TEXT NOT NULL</code>); <code>price_cents</code> (<code>INTEGER</code>, <code>price_cents &gt; 0</code>); <code>options_json</code> (<code>JSONB</code>, <code>jsonb_typeof = 'object'</code>); <code>presentation</code> (<code>JSONB</code>, <code>jsonb_typeof = 'object'</code>).</td></tr><tr><td><strong><code>branch_stock</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>(branch_code, product_slug)</code></td><td><code>branch_code -&gt; branches</code> (<code>RESTRICT</code>); <code>product_slug -&gt; products</code> (<code>RESTRICT</code>)</td><td><code>quantity</code> (<code>INTEGER NOT NULL</code>, <code>quantity &gt;= 0</code>). Composite PK creates a covering B-Tree index supporting deterministic row locking per branch.</td></tr><tr><td><strong><code>pickup_orders</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>order_id</code> (<code>UUID</code>)</td><td><code>user_id -&gt; users</code> (<code>RESTRICT</code>, nullable); <code>branch_code -&gt; branches</code> (<code>RESTRICT</code>)</td><td><code>request_hash</code> (<code>TEXT</code>, <code>length = 64</code>); <code>guest_receipt_token_hash</code> (<code>TEXT NULL</code>, <code>IS NULL OR length = 64</code>); <code>pickup_at</code> (<code>TIMESTAMPTZ</code>, <code>pickup_at &gt;= created_at</code>); <code>total_cents</code> (<code>BIGINT</code>, <code>total_cents &gt; 0</code>); <code>is_synthetic</code> (<code>BOOLEAN DEFAULT false</code>); <code>created_at</code> (<code>TIMESTAMPTZ DEFAULT now()</code>).</td></tr><tr><td><strong><code>order_items</code></strong></td><td>Published (<code>coffee_pub</code>)</td><td><code>(order_id, line_number)</code></td><td><code>order_id -&gt; pickup_orders</code> (<code>RESTRICT</code>); <code>product_slug -&gt; products</code> (<code>RESTRICT</code>)</td><td><code>line_number</code> (<code>SMALLINT</code>, <code>line_number &gt;= 1</code>); <code>product_name</code> (<code>TEXT NOT NULL</code>); <code>quantity</code> (<code>SMALLINT</code>, <code>quantity BETWEEN 1 AND 12</code>); <code>unit_price_cents</code> (<code>INTEGER</code>, <code>unit_price_cents &gt; 0</code>); <code>selected_options</code> (<code>JSONB</code>, <code>jsonb_typeof = 'object'</code>).</td></tr></tbody></table></div>
+<h3 id="44-referential-integrity-single-clock-design-rules">4.4 Referential Integrity &amp; Single-Clock Design Rules</h3>
+<ul><li><strong><code>ON DELETE RESTRICT</code> vs. <code>ON DELETE CASCADE</code>:</strong> Every domain and financial-history foreign key (<code>branch_stock</code>, <code>pickup_orders</code>, <code>order_items</code>) enforces <code>ON DELETE RESTRICT</code>, making it structurally impossible to purge a branch, menu product, customer with order history, or order header while dependent receipts exist. Only the ephemeral <code>user_sessions</code> table uses <code>ON DELETE CASCADE</code> so removing an unused account automatically clears transient session tokens.</li><li><strong>Single-Clock <code>pickup_at &gt;= created_at</code> Enforcement:</strong> During LAN checkout, subtle clock skew between Windows 1 (FastAPI) and Windows 3 (Primary PostgreSQL) could cause an ASAP order (<code>slot = "asap"</code>) priced with Python's clock to fail <code>CHECK (pickup_at &gt;= created_at)</code>. <code>schema.models.pickup_order_timestamps(slot_minutes)</code> resolves this at the SQL expression level by computing both <code>created_at = now()</code> and <code>pickup_at = now() + make_interval(mins =&gt; :slot_minutes)</code> from Primary PostgreSQL's single transaction clock (<code>transaction_timestamp()</code>).</li></ul>
+<hr>
+<h2 id="5-transaction-integrity-concurrency-control-security">5. Transaction Integrity, Concurrency Control &amp; Security</h2>
+<h3 id="51-acid-checkout-deterministic-locking-retry-idempotency">5.1 ACID Checkout, Deterministic Locking &amp; Retry Idempotency</h3>
+<p>Every pickup order submitted to <code>POST /api/v1/orders</code> executes inside a single PostgreSQL ACID transaction (<code>with database(request).begin() as conn:</code>) using a strict seven-step concurrency protocol designed to eliminate overselling, circular deadlocks, and duplicate charges during network retries:</p>
+<ol><li><strong>Bounded Lock Wait:</strong> Executes <code>SET LOCAL lock_timeout = '2s'</code> (in addition to the engine-wide <code>statement_timeout=5s</code>). Contended transactions fail fast with HTTP <code>503</code> and <code>Retry-After: 1</code> rather than piling up database connections.</li><li><strong>Per-UUID Advisory Serialization:</strong> Acquires <code>SELECT pg_advisory_xact_lock(hashtextextended(CAST(:order_id AS text), 0))</code> to serialize simultaneous client retries sharing the same idempotent <code>order_id</code> UUID before inspecting existing receipts.</li><li><strong>Idempotent Retry Verification:</strong> Queries <code>pickup_orders</code> by <code>order_id</code>. If found, FastAPI authorizes ownership (matching <code>user_id</code> or constant-time <code>hmac.compare_digest</code> on <code>guest_receipt_token_hash</code>) and compares <code>request_hash</code> (SHA-256 of canonical payload JSON excluding <code>order_id</code>). Identical retries return the saved receipt without re-debiting stock; mismatched payloads return HTTP <code>409</code>; unauthorized callers receive a generic HTTP <code>404</code> to prevent order enumeration.</li><li><strong>Server-Side Pricing &amp; Strict Validation:</strong> Pydantic v2 models (<code>Checkout</code>, <code>CartLine</code>) enforce <code>ConfigDict(extra="forbid")</code>, rejecting client-supplied prices, totals, or user IDs (<code>422</code>). FastAPI fetches authoritative <code>products.price_cents</code> and <code>options_json</code> surcharges from PostgreSQL, enforces product rules (such as prohibiting <code>ice</code> when <code>temperature == "Hot"</code>), and computes <code>total_cents</code> server-side before inserting the append-only order header (<code>ON CONFLICT (order_id) DO NOTHING</code>).</li><li><strong>Deterministic Sorted Row Locking (<code>FOR UPDATE</code>):</strong> In <code>_lock_and_deduct</code>, cart quantities are aggregated by <code>product_slug</code>, and inventory rows are locked in ascending lexicographical order:<pre><code class="lang-sql">SELECT product_slug, quantity
+FROM branch_stock
+WHERE branch_code = :branch AND product_slug IN (:slugs)
+ORDER BY product_slug
+FOR UPDATE;</code></pre><p>Acquiring row-level exclusive locks in a globally consistent sorted order eliminates circular wait conditions (Coffman deadlock prevention) when two concurrent buyers purchase overlapping items (e.g., Buyer A requests Latte then Croissant while Buyer B requests Croissant then Latte). Competing transactions wait briefly, observe the committed post-debit quantity, and reject with HTTP <code>409 Insufficient stock</code> if inventory falls short — guaranteeing zero negative stock alongside the database <code>CHECK (quantity &gt;= 0)</code> constraint.</p></li><li><strong>Atomic Multi-Table Commit:</strong> Stock deductions (<code>UPDATE branch_stock SET quantity = quantity - :qty</code>), header insert (<code>pickup_orders</code>), and snapshot line inserts (<code>order_items</code>) commit atomically or roll back completely as one unit.</li></ol>
+<h3 id="52-four-least-privilege-postgresql-roles">5.2 Four Least-Privilege PostgreSQL Roles</h3>
+<p>Implemented idempotently in <code>schema/scripts/setup_roles.sql</code> (and verified by 26 Primary / 15 Replica automated checks in <code>schema/scripts/verify_roles.sql</code>), the database enforces strict separation of duties and revokes default <code>PUBLIC</code> access on database, schema, and tables:</p>
+<div class="table-wrap"><table><thead><tr><th>Role</th><th>Superuser</th><th>Scope (Primary / Replica)</th><th>Exact Privileges &amp; Security Boundaries</th></tr></thead><tbody><tr><td><strong><code>coffee_app</code></strong></td><td>No</td><td>Primary Only (<code>:5433</code> via HAProxy)</td><td><code>SELECT</code> on <code>branches</code>, <code>products</code>; <code>SELECT, UPDATE (quantity)</code> column-level grant on <code>branch_stock</code>; <code>SELECT, INSERT</code> on <code>users</code>, <code>pickup_orders</code>, <code>order_items</code> (append-only receipts); <code>SELECT, INSERT, DELETE</code> on <code>user_sessions</code>. Cannot <code>DROP</code>/<code>ALTER</code> tables or update committed receipts.</td></tr><tr><td><strong><code>coffee_readonly</code></strong></td><td>No</td><td>Primary &amp; Both Replicas (<code>:5434</code> Read Pool)</td><td><code>SELECT</code> on <code>branches</code>, <code>products</code>, <code>branch_stock</code>, <code>pickup_orders</code>, <code>order_items</code>; column-restricted <code>SELECT (user_id, email, full_name, is_synthetic, created_at)</code> on <code>users</code>. Explicitly <strong>denied</strong> <code>users.password_hash</code>, <code>user_sessions</code>, and all writes.</td></tr><tr><td><strong><code>jc_monitor</code></strong></td><td>No (<code>pg_monitor</code> member)</td><td>Primary &amp; Both Replicas (JC Dashboard &amp; Benchmarks)</td><td>Membership in <code>pg_monitor</code> (enabling <code>pg_stat_statements</code>, <code>pg_stat_replication</code>, <code>pg_replication_slots</code>, <code>pg_stat_subscription</code> visibility) + read-only <code>SELECT</code> on domain tables &amp; <code>alembic_version</code>, plus column-restricted <code>SELECT (user_id, is_synthetic, created_at)</code> on <code>users</code>. Explicitly <strong>denied</strong> <code>email</code>, <code>password_hash</code>, <code>user_sessions</code>, and all writes.</td></tr><tr><td><strong><code>replicator</code></strong></td><td>No (<code>REPLICATION</code>)</td><td>Primary Only (WAL Subscribers)</td><td><code>LOGIN REPLICATION</code> + <code>SELECT</code> strictly on the 6 published tables (<code>users</code>, <code>branches</code>, <code>products</code>, <code>branch_stock</code>, <code>pickup_orders</code>, <code>order_items</code>) for initial table-sync <code>COPY</code>. Explicitly <strong>denied</strong> <code>user_sessions</code> and <code>alembic_version</code>.</td></tr></tbody></table></div>
+<h3 id="53-application-transport-security-controls">5.3 Application &amp; Transport Security Controls</h3>
+<ul><li><strong>Password Security:</strong> Local accounts hash passwords with <strong>Argon2id</strong> (<code>time_cost=2</code>, <code>memory_cost=19456</code> KiB, <code>parallelism=1</code>). Failed logins on nonexistent emails still verify against a precomputed <code>dummy_hash</code> to equalize response timing, and an in-memory per-IP <code>AuthLimiter</code> throttles login/registration bursts to 20 attempts per 60 seconds (<code>HTTP 429</code>).</li><li><strong>Session Cookies &amp; CSRF Origin Defense:</strong> Authenticated sessions issue a random token stored client-side in an <code>HttpOnly</code>, <code>SameSite=Lax</code>, <code>Secure</code> (over HTTPS) cookie named <code>kro_session</code> (12-hour TTL), while PostgreSQL persists only its 64-character SHA-256 <code>token_hash</code> inside Primary-only <code>user_sessions</code>. Mutating routes enforce <code>require_storefront_origin</code>, validating both <code>Origin == STOREFRONT_ORIGIN</code> and <code>Sec-Fetch-Site == same-origin</code>.</li><li><strong>Zero-PII Guest Receipt Authorization:</strong> Guest buyers generate a 32-byte random base64url token client-side and transmit it strictly in the <code>X-Guest-Receipt-Token</code> HTTP header (never in URLs or server logs). PostgreSQL stores only its SHA-256 hex digest in <code>pickup_orders.guest_receipt_token_hash</code>, allowing private receipt retrieval and safe retry without collecting guest emails or phone numbers.</li><li><strong>LAN HTTPS &amp; Cache Protection:</strong> <code>require_private_transport</code> blocks plain HTTP on all account, order, and history routes outside loopback (<code>127.0.0.1</code>), enforcing LAN TLS on <code>https://192.168.1.36:8443</code>. HTTP middleware appends <code>Cache-Control: no-store</code> to <code>/api/v1/auth/*</code>, <code>/api/v1/orders*</code>, and <code>/api/v1/me/*</code>.</li></ul>
+<hr>
+<h2 id="6-data-generation-gate-3-performance-evaluation-verified-real-results">6. Data Generation &amp; Gate 3 Performance Evaluation (Verified Real Results)</h2>
+<h3 id="61-streaming-copy-from-stdin-synthetic-dataset-300-million-rows">6.1 Streaming <code>COPY ... FROM STDIN</code> Synthetic Dataset (3.00 Million Rows)</h3>
+<p>To produce genuine, repeatable sequential-scan bottlenecks without fabricating delays, Ralph authored a deterministic Python generator (<code>scripts/data/generate_synthetic_orders.py</code>) executed on Michell's Primary laptop (<code>192.168.1.38</code>) after seeding the 120-product catalog (<code>scripts/data/seed_catalog.py --catalog 120</code>) and demo fixture (<code>schema/fixtures/sample_pickup_seed.sql</code>).</p>
+<p>Key engineering properties of the <code>--stage 1m</code> bulk load:</p>
+<ul><li><strong>High-Throughput Streaming <code>COPY</code>:</strong> Streams rows directly into PostgreSQL through reusable <code>TEMP</code> staging tables (<code>ON COMMIT DELETE ROWS</code>) using <code>psycopg</code> <code>COPY ... FROM STDIN</code>, committing each 10,000-row batch cleanly (<code>autocommit=True</code> per batch commit boundary) to bound transaction memory and WAL spikes.</li><li><strong>Deterministic Reproducibility (<code>UUIDv5</code>):</strong> Uses fixed seeds and deterministic <code>UUIDv5</code> identifiers with <code>ON CONFLICT DO NOTHING RETURNING order_id</code> joined to <code>order_items</code>, ensuring idempotent reruns never duplicate line items.</li><li><strong>Server-Side Safety Guardrails:</strong> Inspects <code>inet_server_addr()</code>, <code>default_transaction_read_only</code>, <code>pg_is_in_recovery()</code>, and <code>pg_subscription</code> before writing, refusing accidental remote writes or writes against logical replicas.</li><li><strong>Verified Integrity (<code>0</code> Violations):</strong> Every synthetic customer and order is flagged <code>is_synthetic = true</code> (<code>AGENTS.md</code> Rule 8), and all six relational/JSONB/security checks in <code>schema/scripts/verify_integrity.sql</code> (<code>receipt_total_or_missing_lines</code>, <code>pickup_before_creation</code>, <code>missing_or_negative_stock</code>, <code>invalid_selected_options_json</code>, <code>hot_drink_with_ice_option</code>, <code>non_hashed_or_blank_password</code>) returned <strong><code>0</code> violations</strong>.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Table</th><th class="align-right">Verified Row Count (Gate 3–5 Dataset)</th><th>Provenance &amp; Distribution Notes</th></tr></thead><tbody><tr><td><code>pickup_orders</code></td><td class="align-right"><strong>1,000,005</strong></td><td>1,000,000 deterministic synthetic orders + 5 fixture/demo orders (<code>'sta-mesa'</code> 55% weight, <code>'valenzuela'</code> &amp; <code>'quezon-city'</code> balanced, timestamps anchored through <code>2026-11-30T23:59:59+08:00</code>)</td></tr><tr><td><code>order_items</code></td><td class="align-right"><strong>1,950,066</strong></td><td>1–4 lines per order across all 120 products with valid <code>selected_options</code> JSONB snapshots matching <code>products.options_json</code></td></tr><tr><td><code>users</code></td><td class="align-right"><strong>50,002</strong></td><td>50,000 synthetic accounts + 2 fixture accounts including <code>ana.demo@example.com</code> (<code>11111111-1111-4111-8111-000000000001</code>)</td></tr><tr><td><code>products</code></td><td class="align-right"><strong>120</strong></td><td>Full offline <code>kro.</code> coffee, matcha, non-coffee, frappe, and bakehouse catalog</td></tr><tr><td><code>branch_stock</code></td><td class="align-right"><strong>360</strong></td><td>Complete <code>3 branches × 120 products</code> lockable inventory matrix</td></tr><tr><td><code>branches</code></td><td class="align-right"><strong>3</strong></td><td><code>'sta-mesa'</code>, <code>'valenzuela'</code>, <code>'quezon-city'</code></td></tr><tr><td><strong>Total Core Rows</strong></td><td class="align-right"><strong>3,000,556</strong></td><td><strong>0 integrity violations across all 6 <code>verify_integrity.sql</code> checks</strong></td></tr></tbody></table></div>
+<h3 id="62-gate-3-indexing-strategy-alembic-migration-2-202612180002">6.2 Gate 3 Indexing Strategy (Alembic Migration <code>#2</code>: <code>20261218_0002</code>)</h3>
+<p>Before indexing, <code>coffee_db</code> was intentionally held at Alembic revision <code>20261207_0001</code> (primary keys and <code>UNIQUE</code> constraints only) so JC and Ralph could capture genuine unindexed baselines. Thereafter, Michell applied <strong>Alembic Migration <code>#2</code> (<code>20261218_0002_gate3_indexes.py</code>)</strong>, which sets <code>SET LOCAL lock_timeout = '5s'</code>, creates three targeted B-Tree indexes, validates exact definitions via a <code>DO $$</code> catalog check against <code>pg_get_indexdef(indexrelid)</code>, <code>indisvalid</code>, and <code>indisready</code>, and refreshes planner histograms with <code>ANALYZE pickup_orders, order_items</code>:</p>
+<ol><li><strong><code>idx_pickup_orders_branch_created</code></strong> — <code>ON pickup_orders (branch_code, created_at DESC)</code> Eliminates full-table sequential scans and top-N sorts for recent branch pickup queues filtered by <code>branch_code</code> and ordered newest-first.</li><li><strong><code>idx_pickup_orders_user_created_id</code></strong> — <code>ON pickup_orders (user_id, created_at DESC, order_id DESC) WHERE (user_id IS NOT NULL)</code> A <strong>partial composite B-Tree index</strong> that matches <code>GET /api/v1/me/orders</code> keyset cursor pagination (<code>WHERE user_id = $1 AND (created_at, order_id) &lt; ($2, $3) ORDER BY created_at DESC, order_id DESC LIMIT 20</code>) while excluding anonymous guest orders (<code>user_id IS NULL</code>) to reduce index footprint and write overhead.</li><li><strong><code>idx_order_items_product_slug</code></strong> — <code>ON order_items (product_slug)</code> Supports product-level cross-branch sales analytics on the 1.95M-row <code>order_items</code> table (whose primary key leads with <code>order_id</code>) and accelerates <code>ON DELETE RESTRICT</code> referential integrity verification on <code>products</code>.</li></ol>
+<h3 id="63-verified-sql-benchmark-results-runsqlbenchmarkspy-compare-strict">6.3 Verified SQL Benchmark Results (<code>run_sql_benchmarks.py</code> &amp; <code>compare --strict</code>)</h3>
+<p>Executed remotely from Windows 2 (JC) against Michell's Primary (<code>192.168.1.38/32</code>) over read-only sessions (<code>default_transaction_read_only=on</code>, <code>prepare_threshold=None</code> to prevent generic-plan switching mid-loop). The automated validator <code>compare baseline.json indexed.json --strict</code> confirmed identical row counts, planner parameters, and schema progression (<code>Alembic 20261207_0001 -&gt; 20261218_0002</code>) with <strong><code>Warnings: 0 (STRICT PASS)</code></strong>.</p>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Query Description</th><th>Scan Plan (Before -&gt; After)</th><th>SQL Exec Time (Before -&gt; After)</th><th class="align-right">SQL Speedup</th><th>Client RTT (Before -&gt; After)</th><th class="align-right">RTT Speedup</th><th>8 KB Buffer Pages (Before -&gt; After)</th><th>Technical Interpretation</th></tr></thead><tbody><tr><td><strong>1a</strong></td><td>User Orders Page 1 (<code>GET /api/v1/me/orders</code>)</td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>69.874</code> -&gt; <code>0.052 ms</code></td><td class="align-right"><strong>1,343×</strong></td><td><code>83.60</code> -&gt; <code>5.68 ms</code></td><td class="align-right"><strong>14.71×</strong></td><td><code>23,828</code> -&gt; <code>28</code></td><td>Partial composite B-Tree reduces I/O from ~190 MB to ~224 KB (99.88% page reduction).</td></tr><tr><td><strong>1b</strong></td><td>User Orders Page 2 (Keyset Cursor)</td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>92.417</code> -&gt; <code>0.172 ms</code></td><td class="align-right"><strong>537×</strong></td><td><code>100.29</code> -&gt; <code>5.09 ms</code></td><td class="align-right"><strong>19.69×</strong></td><td><code>23,831</code> -&gt; <code>29</code></td><td>Exercises full <code>(user_id, created_at DESC, order_id DESC)</code> composite key without <code>OFFSET</code> drift.</td></tr><tr><td><strong>2</strong></td><td>Branch 30-Day Recent Orders (<code>LIMIT 50</code>)</td><td><code>Parallel Seq Scan</code> -&gt; <code>Index Scan</code></td><td><code>131.723</code> -&gt; <code>0.079 ms</code></td><td class="align-right"><strong>1,667×</strong></td><td><code>136.48</code> -&gt; <code>6.48 ms</code></td><td class="align-right"><strong>21.07×</strong></td><td><code>23,817</code> -&gt; <code>55</code></td><td>Stops immediately after reading 50 newest entries in <code>idx_pickup_orders_branch_created</code>.</td></tr><tr><td><strong>3</strong></td><td>Branch 30-Day Revenue Aggregation (<code>SUM</code>)</td><td><code>Parallel Seq Scan</code> -&gt; <code>Parallel Seq Scan</code></td><td><code>307.352</code> -&gt; <code>319.026 ms</code></td><td class="align-right"><strong>0.98×</strong></td><td>—</td><td class="align-right"><strong>0.98×</strong></td><td><code>61,924</code> -&gt; <code>61,956</code></td><td><strong>Honest Selectivity Tradeoff:</strong> High selectivity share (~55% <code>'sta-mesa'</code> orders) makes Seq Scan + Hash Join cheaper than random heap fetches.</td></tr><tr><td><strong>4</strong></td><td>Product Sales Analytics (<code>order_items</code>)</td><td><code>Parallel Seq Scan</code> -&gt; <code>Bitmap Index Scan</code></td><td><code>243.898</code> -&gt; <code>219.140 ms</code></td><td class="align-right"><strong>1.06×</strong></td><td>—</td><td class="align-right"><strong>1.06×</strong></td><td><code>61,905</code> -&gt; <code>38,139</code></td><td><code>idx_order_items_product_slug</code> cuts buffer reads by 38.4% via Bitmap Heap Scan; further gains require a covering <code>INCLUDE</code> index.</td></tr><tr><td><strong>5</strong></td><td>Branch Stock &amp; Category (RO Control)</td><td><code>Seq Scan</code> -&gt; <code>Seq Scan</code></td><td><code>0.099</code> -&gt; <code>0.101 ms</code></td><td class="align-right"><strong>0.98×</strong></td><td>—</td><td class="align-right">—</td><td><code>14</code> -&gt; <code>14</code></td><td><strong>Control Table:</strong> At 360 rows (~14 pages), PostgreSQL rightly favors sequential scan over index traversal.</td></tr></tbody></table></div>
+<h3 id="64-verified-end-to-end-150-user-locust-http-comparison">6.4 Verified End-to-End 150-User Locust HTTP Comparison</h3>
+<p>To evaluate real customer-facing impact over the full HTTPS + FastAPI + SQLAlchemy + PostgreSQL stack, Ralph ran identical headless Locust tests from the Chromebook (<code>192.168.1.106</code>) targeting Menard's Windows 1 HTTPS endpoint (<code>https://192.168.1.36:8443</code>) using the exact command parameters <code>-u 150 -r 15 --tags history --reset-stats -t 60s</code> before and after Migration <code>#2</code> on the exact same 3.00M-row dataset.</p>
+<div class="table-wrap"><table><thead><tr><th>Metric (<code>GET /api/v1/me/orders (page 1)</code>)</th><th class="align-right">Before Migration <code>#2</code> (<code>20261207_0001</code>)</th><th class="align-right">After Migration <code>#2</code> (<code>20261218_0002</code>)</th><th>Observed Improvement</th></tr></thead><tbody><tr><td><strong>Median Latency (p50)</strong></td><td class="align-right"><code>5,300 ms</code></td><td class="align-right"><code>2,300 ms</code></td><td><strong>2.3× faster</strong> (<code>-3,000 ms</code>)</td></tr><tr><td><strong>95th Percentile Latency (p95)</strong></td><td class="align-right"><code>6,000 ms</code></td><td class="align-right"><code>3,200 ms</code></td><td><strong>1.88× faster</strong> (<code>-2,800 ms</code>)</td></tr><tr><td><strong>Maximum Latency (p100)</strong></td><td class="align-right"><code>7,481 ms</code></td><td class="align-right"><code>3,600 ms</code></td><td><strong>2.08× faster</strong> (cut in half)</td></tr><tr><td><strong>Completed Page-1 Requests (60 s)</strong></td><td class="align-right"><code>685</code></td><td class="align-right"><code>1,476</code></td><td><strong>2.15× higher completion volume</strong></td></tr><tr><td><strong>Total Requests Completed (60 s)</strong></td><td class="align-right"><code>1,373</code></td><td class="align-right"><code>2,950</code></td><td><strong>2.15× total throughput (<code>~61.5 req/s</code>)</strong></td></tr><tr><td><strong>HTTP Error Rate</strong></td><td class="align-right"><code>0</code> (<code>0.00%</code>)</td><td class="align-right"><code>0</code> (<code>0.00%</code>)</td><td><strong>Zero errors under 150 concurrent users</strong></td></tr></tbody></table></div>
+<p><strong>Honest Bottleneck-Shift Analysis:</strong> Why did SQL execution drop by <strong>1,343×</strong> (<code>69.874 -&gt; 0.052 ms</code>) while 150-user HTTP median latency improved by <strong>2.3×</strong> (<code>5,300 -&gt; 2,300 ms</code>)? Once B-Tree indexing eliminated the PostgreSQL disk/CPU bottleneck down to 52 microseconds, the dominant latency bottleneck shifted cleanly out of the database tier into the <strong>single-process Uvicorn/TLS application worker</strong> handling 150 concurrent HTTPS handshakes, Python JSON serialization, and connection-pool queueing on Windows 1. Identifying this shift empirically — rather than concealing it — demonstrates mature distributed-systems performance diagnostics.</p>
+<hr>
+<h2 id="7-gate-4-gate-5-distributed-verification-replication-load-balancing-failover-recovery">7. Gate 4 &amp; Gate 5 Distributed Verification (Replication, Load Balancing, Failover &amp; Recovery)</h2>
+<h3 id="71-postgresql-18-wal-logical-replication">7.1 PostgreSQL 18 WAL Logical Replication</h3>
+<p>On Primary (Windows 3, <code>192.168.1.38</code>), Michell configured <code>wal_level = logical</code> and bounded <code>max_slot_wal_keep_size</code> so a disconnected replica can never exhaust Primary disk storage. An explicit six-table publication was created:</p>
+<pre><code class="lang-sql">CREATE PUBLICATION coffee_pub FOR TABLE
+    users, branches, products, branch_stock, pickup_orders, order_items;</code></pre>
+<p>Two tables are deliberately <strong>excluded</strong>: <code>user_sessions</code> (ephemeral Primary-only authentication cookies) and <code>alembic_version</code> (node-local DDL migration tracking). On MacBook M2 (Diane) and Windows 4 (Rei), empty <code>coffee_db</code> databases were migrated independently to revision <code>20261218_0002</code>, locked down with replica-mode roles (<code>setup_roles.sql -v node=replica</code>, granting strictly <code>coffee_readonly</code> and <code>jc_monitor</code>), and attached via <code>CREATE SUBSCRIPTION sub_replica_a</code> and <code>CREATE SUBSCRIPTION sub_replica_b</code>.</p>
+<ul><li><strong>Verified Steady State:</strong> Both subscribers completed initial table-sync <code>COPY</code> across all ~3.00M rows and entered <code>state = 'streaming'</code> in <code>pg_stat_replication</code> with <strong><code>0 B</code> replay lag</strong>.</li><li><strong>Documented Logical Replication Limitations:</strong> PostgreSQL logical replication does <strong>not</strong> replicate DDL (<code>CREATE TABLE</code>, <code>CREATE INDEX</code>, <code>ALTER TABLE</code>) or sequence states automatically. Consequently, our architecture uses zero sequences (UUID and composite keys) and runs Alembic migrations identically on Primary and both subscribers prior to replication sync.</li></ul>
+<h3 id="72-haproxy-layer-4-tcp-readwrite-split-verification">7.2 HAProxy Layer-4 TCP Read/Write Split &amp; Verification</h3>
+<p>Diane deployed HAProxy on MacBook M2 (<code>192.168.1.105</code>) using <code>infra/haproxy/haproxy.cfg.template</code> with three listeners:</p>
+<ul><li><code>listen pg_write</code> (<code>192.168.1.105:5433</code>, <code>mode tcp</code>): Forwards write and critical-read traffic strictly to <code>pg_primary</code> (<code>192.168.1.38:5432</code>).</li><li><code>listen pg_read</code> (<code>192.168.1.105:5434</code>, <code>mode tcp</code>, <code>balance roundrobin</code>): Distributes <strong>new TCP connections</strong> across <code>replica_a</code> (<code>192.168.1.105:5432</code>) and <code>replica_b</code> (<code>192.168.1.104:5432</code>).</li><li><code>listen stats</code> (<code>192.168.1.105:8404</code>, <code>mode http</code>): Exposes <code>/stats;csv</code>, polled live every 2 seconds by JC's <code>monitoring/app.py</code> (<code>192.168.1.102:8050</code>).</li></ul>
+<p><strong>Engineering Resolution (<code>scram-sha-256</code> Compatibility):</strong> Earlier drafts used <code>option pgsql-check</code>, which produces Layer-7 startup <code>FATAL</code> errors against PostgreSQL nodes enforcing <code>scram-sha-256</code> unless insecure <code>trust</code> authentication is opened. Diane replaced this with pure <strong>Layer-4 TCP health checks (<code>check inter 2s fall 2 rise 2</code>)</strong>, maintaining strict password authentication on every node while achieving fast ~4-second failure detection.</p>
+<p><strong>Verified 50/50 Read Split &amp; Connection Pooling Honesty:</strong> Running <code>bash infra/haproxy/verify_read_split.sh --host 192.168.1.105 --port 5434 --count 12</code> opened 12 fresh unpooled TCP connections as <code>coffee_readonly</code> and queried <code>inet_server_addr()</code>, confirming an <strong>exact 50/50 alternating round-robin split</strong> (6 connections to <code>192.168.1.105</code>, 6 connections to <code>192.168.1.104</code>). Note that unlike physical streaming standbys, logical subscribers report <code>pg_is_in_recovery() = f</code>, so <code>inet_server_addr()</code> and HAProxy <code>stot</code>/<code>scur</code> counters provide authoritative routing proof. Under persistent SQLAlchemy pooling in FastAPI, HAProxy balances connections at socket-open time rather than per SQL query; therefore, distribution depends on pool concurrency and connection lifetime.</p>
+<h3 id="73-live-replica-b-failover-test-5050-1000-5050">7.3 Live Replica B Failover Test (<code>50/50 -&gt; 100/0 -&gt; 50/50</code>)</h3>
+<p>Under active read and monitoring load, Rei executed a live unplanned outage on Windows 4 (<code>Stop-Service postgresql-x64-18</code>) while JC's dashboard and HAProxy stats recorded real cluster state transitions:</p>
+<ol><li><strong>Pre-Outage Steady State (<code>50/50</code>):</strong> <code>replica_a</code> and <code>replica_b</code> both reported <code>UP</code>; read connections balanced evenly across both replicas and replication slots streamed at <code>0 B</code> lag.</li><li><strong>Failure Detection Window (~4 Seconds):</strong> With <code>check inter 2s fall 2 rise 2</code>, HAProxy required two consecutive failed 2-second probes before ejecting <code>replica_b</code>. During this honest ~4-second transition window, <strong>6 transient HTTP <code>503</code> responses</strong> occurred on in-flight requests bound to already-open pooled TCP sockets targeting the downed node. SQLAlchemy's <code>pool_pre_ping=True</code> detected and evicted broken sockets cleanly without crashing FastAPI.</li><li><strong>Degraded Continuity (<code>100/0</code>):</strong> Immediately after HAProxy marked <code>replica_b</code> <code>DOWN</code>, 100% of read requests routed cleanly to <code>replica_a</code> (<code>192.168.1.105</code>) with zero storefront downtime, while writes continued uninterrupted on Michell's Primary. Meanwhile, Primary retained uncommitted replica WAL changes safely inside the <code>sub_replica_b</code> replication slot (bounded by <code>max_slot_wal_keep_size</code>).</li><li><strong>Automatic Recovery (<code>50/50</code>):</strong> Upon executing <code>Start-Service postgresql-x64-18</code> on Windows 4, Replica B automatically reconnected to <code>coffee_pub</code>, replayed all buffered WAL transactions back to <strong><code>0 B</code> lag</strong>, passed two consecutive HAProxy health checks (<code>rise 2</code>, ~4 seconds), and resumed balanced <code>50/50</code> read serving.</li></ol>
+<h3 id="74-atomic-backup-parallel-restore-hash-fingerprint-verification">7.4 Atomic Backup, Parallel Restore &amp; Hash-Fingerprint Verification</h3>
+<p>Because logical replication propagates accidental <code>DELETE</code> or <code>DROP</code> statements to all replicas within milliseconds, <strong>replicas are high-availability read nodes, not backups</strong>. To satisfy Gate 3 and Gate 5 disaster-recovery objectives, Rei engineered <code>infra/backup/coffee_db_backup_restore.ps1</code> (<code>-Jobs 4 -KeepRestore</code>) paired with <code>infra/backup/coffee_db_fingerprint.sql</code>.</p>
+<ul><li><strong>Backup:</strong> Captures a single repeatable-read logical snapshot using compressed custom archive format (<code>pg_dump -Fc</code>), stored strictly outside Git (ignored by <code>infra/backup/.gitignore</code> because dumps contain password hashes).</li><li><strong>Parallel Scratch Restore:</strong> Initializes a clean scratch database from <code>TEMPLATE template0</code> and restores in parallel via:</li></ul>
+<pre><code class="lang-powershell">  pg_restore -j 4 --exit-on-error --no-owner --no-privileges --no-publications --no-subscriptions</code></pre>
+<p>Omitting publications and subscriptions guarantees that a restored verification database never accidentally joins the live logical replication cluster.</p>
+<ul><li><strong>Cryptographic Content Verification:</strong> Rather than trusting exit code <code>0</code> alone, the harness compares deterministic row counts, Alembic revision, constraints, indexes, and full column-hash fingerprints (<code>coffee_db_fingerprint.sql</code>) between source and restored copy, then runs <code>schema/scripts/verify_integrity.sql</code>, confirming <strong><code>PASS</code> with <code>0</code> integrity violations across all ~3.00M rows</strong>.</li></ul>
+<hr>
+<h2 id="8-conclusion-key-tradeoffs-team-contributions-summary">8. Conclusion, Key Tradeoffs &amp; Team Contributions Summary</h2>
+<h3 id="81-summary-of-architectural-tradeoffs">8.1 Summary of Architectural Tradeoffs</h3>
+<div class="table-wrap"><table><thead><tr><th>Design Choice</th><th>Benefit Achieved</th><th>Accepted Tradeoff &amp; Mitigation</th></tr></thead><tbody><tr><td><strong>Option B 7 Tables + <code>JSONB</code></strong> (vs. 10-table 5NF)</td><td>Eliminated 4-way option joins on catalog and receipts; simplified logical replication and 3M-row <code>COPY</code> loading.</td><td>Option validation moves from FK lookup tables to FastAPI Pydantic validators + <code>jsonb_typeof</code> checks + <code>verify_integrity.sql</code> audits.</td></tr><tr><td><strong>Explicit 6-Table Publication</strong> (excluding <code>user_sessions</code>)</td><td>Keeps ephemeral login cookies local to Primary, avoiding unnecessary WAL churn and protecting session hashes on replicas.</td><td>Account auth, checkout, and immediate receipts must target the Primary write pool (<code>:5433</code>); only catalog browsing scales onto <code>:5434</code>.</td></tr><tr><td><strong>Three Targeted B-Tree Indexes</strong> (Migration <code>#2</code>)</td><td>Delivered 1,343× (<code>1a</code>), 537× (<code>1b</code>), and 1,667× (<code>2</code>) SQL speedups on OLTP lookups with minimal write overhead.</td><td>Broad 30-day branch revenue sums (Scenario 3, <code>0.98×</code>) remain Seq Scan + Hash Join due to low selectivity; documented honestly rather than over-indexing.</td></tr><tr><td><strong>Layer-4 TCP HAProxy Checks</strong> (<code>check inter 2s fall 2 rise 2</code>)</td><td>Preserves strict <code>scram-sha-256</code> authentication on every PostgreSQL node with zero <code>trust</code> holes.</td><td>Brief ~4-second detection window during abrupt node stop produces minor transient <code>503</code>s on dying pooled sockets, mitigated cleanly by <code>pool_pre_ping=True</code> and idempotent retries.</td></tr><tr><td><strong>Single-Worker HTTPS Uvicorn</strong> (Windows 1)</td><td>Simple, deterministic local deployment with predictable in-memory rate limiting and TLS termination.</td><td>At 150 concurrent HTTPS users, bottleneck shifts from PostgreSQL (<code>0.052 ms</code>) to single-worker TLS/HTTP queueing (<code>2,300 ms</code>); scalable via multi-worker ASGI + shared rate-limit store in future work.</td></tr></tbody></table></div>
+<h3 id="82-consolidated-team-contributions-merged-pull-requests">8.2 Consolidated Team Contributions &amp; Merged Pull Requests</h3>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th>Hardware Node</th><th>Key Deliverables &amp; Merged PRs</th></tr></thead><tbody><tr><td><strong>Menard</strong></td><td>Windows 1 (<code>192.168.1.36</code>)</td><td>Gate 1 API contract (<code>site-docs/api-contract.md</code>, PR #12); Gate 2 ACID FastAPI backend (<code>backend/main.py</code>, <code>auth.py</code>, <code>orders.py</code>, <code>database.py</code>, <code>test_api.py</code>, PR #24); Gate 4 dual read/write DB pool routing &amp; LAN HTTPS <code>:8443</code> hosting (PR #44).</td></tr><tr><td><strong>JC</strong></td><td>Windows 2 (<code>192.168.1.102</code>)</td><td>Project Lead PR governance; Gate 1 benchmark &amp; monitoring plans (PR #14); Gate 3 read-only SQL runner &amp; <code>--strict</code> validator (<code>benchmarks/run_sql_benchmarks.py</code>, <code>workloads.sql</code>, PR #32, PR #39); Gate 4–5 standalone live monitoring dashboard &amp; <code>psutil</code> node agent (<code>monitoring/*</code>, PR #40).</td></tr><tr><td><strong>Michell</strong></td><td>Windows 3 (<code>192.168.1.38</code>)</td><td>Option B 7-table ERD, ORM &amp; Migration <code>#1</code> <code>20261207_0001</code> (<code>site-docs/erd.md</code>, <code>schema/models.py</code>, <code>verify_constraints.sql</code>, <code>verify_integrity.sql</code>, PR #11); 4 least-privilege roles (<code>setup_roles.sql</code>, <code>verify_roles.sql</code>, PR #25); Gate 3 B-Tree index Migration <code>#2</code> <code>20261218_0002</code> (PR #38); Primary PG 18 hosting, 1M data loading &amp; <code>coffee_pub</code> publication.</td></tr><tr><td><strong>Rei</strong></td><td>Windows 4 (<code>192.168.1.104</code>)</td><td>Backup/restore practice &amp; Replica B design (PR #10); Replica B Gate 4 provisioning &amp; verification (<code>infra/replication/replica-b/*</code>, PR #42); atomic <code>coffee_db</code> backup/restore &amp; row-hash fingerprint suite (<code>infra/backup/coffee_db_backup_restore.ps1</code>, <code>coffee_db_fingerprint.sql</code>, PR #43, PR #45); live failover execution &amp; cross-PR live PG 18 QA auditing.</td></tr><tr><td><strong>Diane</strong></td><td>MacBook M2 (<code>192.168.1.105</code>)</td><td>Offline LAN &amp; HAProxy architecture plan (PR #13); macOS Replica A setup (<code>infra/replication/replica-a/*</code>), HAProxy L4 TCP config template (<code>infra/haproxy/haproxy.cfg.template</code>), and unpooled read-split verifier (<code>verify_read_split.sh</code>, PR #46); PLDT static LAN configuration &amp; live Replica A + HAProxy hosting.</td></tr><tr><td><strong>Ralph</strong></td><td>Chromebook (<code>192.168.1.106</code>)</td><td>Coffee-shop domain transition (PR #7); 120-product catalog seeder &amp; deterministic <code>COPY</code> 1M synthetic order generator (<code>scripts/data/*</code>, PR #18, PR #19, PR #23); offline <code>kro.</code> storefront (<code>frontend/*</code>, PR #20, PR #27, PR #30, PR #34); Locust HTTP load suite (<code>benchmarks/locust/*</code>, PR #33, PR #37); Team DBMS Academy &amp; Defense Playbook (<code>site-docs/learn/*</code>, PR #16, PR #21, PR #26, PR #29, PR #35, PR #47).</td></tr></tbody></table></div>
+<p>Through rigorous milestone gating, zero reliance on cloud infrastructure, and full-stack verification from SQL query plans to multi-node failover and hash-verified disaster recovery, the <code>kro.</code> DBMS project demonstrates how disciplined relational architecture and empirical instrumentation transform a single-node prototype into a resilient, measurable distributed database system.</p>
+
+    <footer class="doc-footer">
+      <span>Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>) &mdash; 100% Offline Academic Package</span>
+      <span>Date: December 19, 2026 &middot; PostgreSQL 18.7</span>
+    </footer>
+  </main>
+</body>
+</html>

@@ -235,6 +235,62 @@ code {
 .action-secondary:hover {
   background: var(--navy-soft);
 }
+.pup-featured {
+  background: #ffffff;
+  border: 2px solid #800000;
+  border-top: 6px solid #800000;
+  margin-bottom: 24px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.pup-featured-bar {
+  background: #800000;
+  color: #ffffff;
+  border-bottom: 3px solid #d4a017;
+  padding: 10px 22px;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.pup-featured-bar span:last-child {
+  color: #f4d378;
+}
+.pup-featured-body {
+  padding: 20px 24px 22px;
+}
+.pup-featured-body h2 {
+  font-family: Georgia, "Liberation Serif", "Times New Roman", serif;
+  font-size: 1.42rem;
+  color: #800000;
+  margin: 0 0 10px;
+}
+.pup-featured-body p {
+  margin: 0 0 16px;
+  color: #1f1717;
+  text-align: justify;
+  hyphens: auto;
+}
+.action-pup {
+  background: #800000;
+  color: #ffffff;
+  border-color: #800000;
+}
+.action-pup:hover {
+  background: #5a0000;
+}
+.action-gold {
+  background: #fdf6e2;
+  color: #5a0000;
+  border-color: #d4a017;
+}
+.action-gold:hover {
+  background: #f4d378;
+}
 .hub-footer {
   margin-top: 32px;
   padding-top: 14px;
@@ -273,6 +329,22 @@ code {
   </header>
 
   <main class="container">
+    <article class="pup-featured" aria-label="Featured PUP Group Final Documentation">
+      <div class="pup-featured-bar">
+        <span>Featured Sole Group Final Documentation &middot; PUP Maroon &amp; Gold Edition</span>
+        <span>6 Vector SVG Diagrams &amp; Charts &middot; Sticky Jump Nav &middot; 100% Offline Print-Ready</span>
+      </div>
+      <div class="pup-featured-body">
+        <h2>PUP Group Final Documentation &mdash; Distributed Coffee Shop &amp; Bakehouse DBMS (<code>kro.</code>)</h2>
+        <p>Presentation-grade, ultra-scannable sole group documentation styled in Polytechnic University of the Philippines Maroon &amp; Gold. Built for live defense scrolling and clean A4 PDF export with a sticky section-jump bar, executive KPI strip, 6 real inline vector SVG architecture/ERD/B-Tree diagrams and Before-vs-After SQL, 150-user Locust, and failover graphs, plus ultra-organized 7-table column specification cards.</p>
+        <div class="card-actions">
+          <a class="action-btn action-pup" href="PUP_GROUP_DOCUMENTATION.html">Open PUP Final Documentation (Recommended)</a>
+          <a class="action-btn action-gold" href="PUP_GROUP_DOCUMENTATION.html#benchmarks">Jump to Before vs. After Graphs</a>
+          <a class="action-btn action-secondary" href="PUP_GROUP_DOCUMENTATION.html#schema">Jump to 7-Table Schema Cards</a>
+        </div>
+      </div>
+    </article>
+
     <section class="stats-strip" aria-label="Verified System Summary">
       <div class="stat">
         <div class="stat-val">6 Laptops</div>

@@ -26,10 +26,11 @@ import math
 import os
 from pathlib import Path
 import re
+import ssl
 import threading
 import time
 from typing import Any
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
@@ -434,6 +435,7 @@ class MonitorConfig:
     haproxy_stats_user: str = ""
     haproxy_stats_password: str = ""
     fastapi_telemetry_url: str = ""
+    verify_tls: bool = True
     node_agent_urls: dict[str, str] = field(default_factory=dict)
     benchmark_results_dir: Path = Path("benchmarks/results")
 
@@ -444,6 +446,7 @@ class MonitorConfig:
         def get(key: str, default: str = "") -> str:
             return os.environ.get(key, file_vars.get(key, default)).strip()
 
+        verify_raw = get("MONITOR_VERIFY_TLS", "1").lower()
         return cls(
             host=get("MONITOR_HOST", "127.0.0.1") or "127.0.0.1",
             port=int(get("MONITOR_PORT", "8050") or "8050"),
@@ -457,6 +460,7 @@ class MonitorConfig:
             haproxy_stats_user=get("HAPROXY_STATS_USER", ""),
             haproxy_stats_password=get("HAPROXY_STATS_PASSWORD", ""),
             fastapi_telemetry_url=get("FASTAPI_TELEMETRY_URL", ""),
+            verify_tls=verify_raw not in {"0", "false", "no", "off"},
             node_agent_urls=parse_node_agent_urls(get("NODE_AGENT_URLS", "")),
             benchmark_results_dir=Path(
                 get("BENCHMARK_RESULTS_DIR", "benchmarks/results") or "benchmarks/results"
@@ -468,6 +472,7 @@ def _fetch_url_text(
     url: str,
     timeout: float = 2.0,
     basic_auth: tuple[str, str] | None = None,
+    verify_tls: bool = True,
 ) -> tuple[str | None, str | None]:
     headers = {"Accept": "application/json, text/plain, */*"}
     target_url = url
@@ -486,10 +491,16 @@ def _fetch_url_text(
         token = base64.b64encode(f"{auth_pair[0]}:{auth_pair[1]}".encode("utf-8")).decode("ascii")
         headers["Authorization"] = f"Basic {token}"
 
+    ctx = None
+    if not verify_tls and target_url.lower().startswith("https://"):
+        ctx = ssl._create_unverified_context()  # noqa: S323 - opt-in for local LAN self-signed cert
+
     req = Request(target_url, headers=headers)
     try:
-        with urlopen(req, timeout=timeout) as resp:  # noqa: S310 - local LAN / loopback URLs
+        with urlopen(req, timeout=timeout, context=ctx) as resp:  # noqa: S310 - local LAN / loopback URLs
             return resp.read().decode("utf-8", errors="replace"), None
+    except HTTPError as exc:
+        return None, f"HTTP {exc.code}: {exc.reason}"
     except (URLError, OSError, TimeoutError) as exc:
         return None, str(exc)
 
@@ -891,7 +902,32 @@ class LiveMonitorCollector:
                 "recent": [],
                 "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
             }
-        text, err = _fetch_url_text(self.config.fastapi_telemetry_url, timeout=2.0)
+        url = self.config.fastapi_telemetry_url
+        t0 = time.monotonic()
+        text, err = _fetch_url_text(url, timeout=2.0, verify_tls=self.config.verify_tls)
+        probe_ms = round((time.monotonic() - t0) * 1000.0, 1)
+
+        # If optional /api/v1/telemetry/recent is 404, honestly fall back to /api/v1/health
+        if err and err.startswith("HTTP 404") and "/telemetry/" in url:
+            parts = urlsplit(url)
+            health_url = urlunsplit((parts.scheme, parts.netloc, "/api/v1/health", "", ""))
+            t0 = time.monotonic()
+            h_text, h_err = _fetch_url_text(health_url, timeout=2.0, verify_tls=self.config.verify_tls)
+            probe_ms = round((time.monotonic() - t0) * 1000.0, 1)
+            if not h_err and h_text is not None:
+                try:
+                    h_payload = json.loads(h_text)
+                    if isinstance(h_payload, dict) and h_payload.get("status") == "ok":
+                        return {
+                            "status": "online",
+                            "mode": "health_only",
+                            "health_rtt_ms": probe_ms,
+                            "recent": [],
+                            "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
+                        }
+                except (ValueError, TypeError):
+                    pass
+
         if err or text is None:
             return {
                 "status": "offline",
@@ -901,6 +937,14 @@ class LiveMonitorCollector:
             }
         try:
             payload = json.loads(text)
+            if isinstance(payload, dict) and payload.get("status") == "ok" and "events" not in payload:
+                return {
+                    "status": "online",
+                    "mode": "health_only",
+                    "health_rtt_ms": probe_ms,
+                    "recent": [],
+                    "http_latency": {"p50_ms": None, "p95_ms": None, "p99_ms": None, "count": 0},
+                }
             if isinstance(payload, list):
                 raw_items = payload
             elif isinstance(payload, dict) and isinstance(payload.get("events", []), list):
@@ -917,6 +961,7 @@ class LiveMonitorCollector:
                         pass
             return {
                 "status": "online",
+                "mode": "telemetry",
                 "recent": items[-30:],
                 "http_latency": compute_percentiles(latencies),
             }

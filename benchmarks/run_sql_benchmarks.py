@@ -239,6 +239,148 @@ ORDER BY p.position ASC
 
 SCENARIO_MAP: dict[str, BenchmarkScenario] = {s.key: s for s in SCENARIOS}
 
+SCENARIO_SHORT_LABELS: dict[str, str] = {
+    "order_history_user": "1a. My Orders (Page 1)",
+    "order_history_user_page2": "1b. My Orders (Page 2)",
+    "branch_recent_orders": "2. Branch Recent 50 Orders",
+    "branch_sales_revenue": "3. Branch 30d Revenue",
+    "product_sales_analytics": "4. Product Sales by Branch",
+    "branch_stock_category": "5. Branch Stock (Small)",
+}
+
+
+def format_run_summary_table(result: dict[str, Any]) -> str:
+    """Format a clean, zero-wrap summary table for on-camera benchmark demos."""
+    meta = result.get("metadata") or {}
+    counts = meta.get("table_row_counts") or meta.get("table_row_estimates") or {}
+    phase = str(result.get("phase") or "run").upper()
+    rev = meta.get("alembic_revision") or "unknown"
+    server = meta.get("server_addr") or "unknown"
+    orders = counts.get("pickup_orders")
+    items = counts.get("order_items")
+    orders_txt = f"{int(orders):,}" if isinstance(orders, int) else "?"
+    items_txt = f"{int(items):,}" if isinstance(items, int) else "?"
+
+    rows_data: list[tuple[str, str, str, str, str]] = []
+    for sc in result.get("scenarios") or []:
+        ex = sc.get("explain") or {}
+        tm = sc.get("timings") or {}
+        key = str(sc.get("key") or "")
+        label = SCENARIO_SHORT_LABELS.get(key, key)
+        exec_ms = f"{float(ex.get('execution_time_ms') or 0.0):.2f}"
+        rtt_ms = f"{float(tm.get('warm_median_ms') or 0.0):.2f}"
+        blocks = f"{int(ex.get('total_shared_blocks') or 0):,}"
+        scans = ex.get("scan_nodes") or []
+        primary_scan = str(scans[0]) if scans else str(ex.get("root_node_type") or "--")
+        rows_data.append((label, exec_ms, rtt_ms, blocks, primary_scan))
+
+    headers = ("Query Scenario", "DB Exec (ms)", "Client RTT (ms)", "8KB Pages", "PostgreSQL Scan Plan")
+    widths = [
+        max(len(headers[i]), *(len(r[i]) for r in rows_data)) if rows_data else len(headers[i])
+        for i in range(5)
+    ]
+
+    def _fmt(vals: tuple[str, str, str, str, str]) -> str:
+        return (
+            f"  {vals[0]:<{widths[0]}}  "
+            f"{vals[1]:>{widths[1]}}  "
+            f"{vals[2]:>{widths[2]}}  "
+            f"{vals[3]:>{widths[3]}}  "
+            f"{vals[4]:<{widths[4]}}"
+        )
+
+    rule_len = sum(widths) + 8
+    header_line = (
+        f"  GATE 3 SQL BENCHMARK — {phase} "
+        f"(Alembic {rev} | Server {server} | {orders_txt} Orders | {items_txt} Items)"
+    )
+    lines = [
+        "",
+        header_line,
+        "  " + ("=" * rule_len),
+        _fmt(headers),
+        "  " + "  ".join("-" * w for w in widths),
+    ]
+    for r in rows_data:
+        lines.append(_fmt(r))
+    lines.append("")
+    return "\n".join(lines)
+
+
+def format_comparison_table(report: dict[str, Any]) -> str:
+    """Format a clean, zero-wrap Before vs. After table for Clip 3C terminal demos."""
+    counts = report.get("table_row_counts") or {}
+    orders = counts.get("pickup_orders")
+    items = counts.get("order_items")
+    orders_txt = f"{int(orders):,}" if isinstance(orders, int) else "?"
+    items_txt = f"{int(items):,}" if isinstance(items, int) else "?"
+    b_rev = report.get("baseline_revision") or "unknown"
+    o_rev = report.get("optimized_revision") or "unknown"
+    server = report.get("server_addr") or "unknown"
+
+    rows_data: list[tuple[str, str, str, str, str, str, str]] = []
+    for row in report.get("comparisons") or []:
+        key = str(row.get("key") or "")
+        label = SCENARIO_SHORT_LABELS.get(key, str(row.get("title") or key))
+        b_rtt = f"{float(row.get('client_rtt_warm_median_before_ms') or 0.0):.2f}"
+        o_rtt = f"{float(row.get('client_rtt_warm_median_after_ms') or 0.0):.2f}"
+        speed = f"{row['speedup_x']:.2f}x" if row.get("speedup_x") is not None else "--"
+        b_ex = float(row.get("explain_server_exec_before_ms") or 0.0)
+        o_ex = float(row.get("explain_server_exec_after_ms") or 0.0)
+        exec_delta = f"{b_ex:.2f} -> {o_ex:.2f}"
+        b_blk = int(row.get("total_shared_blocks_before") or 0)
+        o_blk = int(row.get("total_shared_blocks_after") or 0)
+        blk_delta = f"{b_blk:,} -> {o_blk:,}"
+        raw_after = str(row.get("plan_after") or "--")
+        plan_after = raw_after.split(",")[0].strip()
+        rows_data.append((label, b_rtt, o_rtt, speed, exec_delta, blk_delta, plan_after))
+
+    headers = (
+        "Query Scenario",
+        "Base ms",
+        "Opt ms",
+        "Speedup",
+        "DB Exec (ms)",
+        "8KB Pages",
+        "Plan After",
+    )
+    widths = [
+        max(len(headers[i]), *(len(r[i]) for r in rows_data)) if rows_data else len(headers[i])
+        for i in range(7)
+    ]
+
+    def _fmt(vals: tuple[str, str, str, str, str, str, str]) -> str:
+        return (
+            f"  {vals[0]:<{widths[0]}}  "
+            f"{vals[1]:>{widths[1]}}  "
+            f"{vals[2]:>{widths[2]}}  "
+            f"{vals[3]:>{widths[3]}}  "
+            f"{vals[4]:>{widths[4]}}  "
+            f"{vals[5]:>{widths[5]}}  "
+            f"{vals[6]:<{widths[6]}}"
+        )
+
+    rule_len = sum(widths) + 12
+    lines = [
+        "",
+        f"  ACT 3C — BEFORE vs. AFTER (Alembic {b_rev} -> {o_rev} | Server {server} | {orders_txt} Orders | {items_txt} Items)",
+        "  " + ("=" * rule_len),
+    ]
+    warnings = report.get("warnings") or []
+    if warnings:
+        lines.append("  VALIDATION WARNINGS:")
+        for w in warnings:
+            lines.append(f"    - {w}")
+        lines.append("")
+    lines.append(_fmt(headers))
+    lines.append("  " + "  ".join("-" * w for w in widths))
+    for r in rows_data:
+        lines.append(_fmt(r))
+    lines.append("")
+    lines.append(f"  Status: {len(warnings)} warnings")
+    lines.append("")
+    return "\n".join(lines)
+
 
 def load_dotenv_file(path: Path) -> dict[str, str]:
     loaded: dict[str, str] = {}
@@ -1127,6 +1269,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Exit non-zero (1) if any validation warning is present (mismatched server/settings, 0 rows, missing index).",
     )
+
+    show_p = sub.add_parser("show", help="Print the clean summary table from a saved benchmark JSON file.")
+    show_p.add_argument("result_json", help="Path to a saved benchmark run JSON (e.g. benchmarks/results/baseline.json).")
     return parser
 
 
@@ -1134,12 +1279,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command == "show":
+        data = json.loads(Path(args.result_json).read_text(encoding="utf-8"))
+        print(format_run_summary_table(data))
+        return 0
+
     if args.command == "compare":
         base = json.loads(Path(args.baseline_json).read_text(encoding="utf-8"))
         opt = json.loads(Path(args.optimized_json).read_text(encoding="utf-8"))
         report = compare_benchmark_runs(base, opt)
         md = format_comparison_markdown(report)
-        print(md)
+        print(format_comparison_table(report))
         if args.markdown_out:
             out_md = Path(args.markdown_out)
             out_md.parent.mkdir(parents=True, exist_ok=True)
@@ -1242,16 +1392,22 @@ def main(argv: list[str] | None = None) -> int:
     out_path.write_text(json.dumps(result, indent=2), encoding="utf-8")
 
     print(f"Saved Gate 3 benchmark artifact: {out_path}")
-    for sc in result["scenarios"]:
-        ex = sc["explain"]
-        tm = sc["timings"]
-        print(
-            f"- {sc['key']} (rows={sc['rows_returned']}): plan={ex.get('scan_nodes')} | "
-            f"server_explain={ex.get('execution_time_ms')} ms | "
-            f"client_rtt_first={tm['first_run_ms']} ms | "
-            f"client_rtt_warm_median={tm['warm_median_ms']} ms (IQR {tm['warm_iqr_ms']} ms, p95 {tm['warm_p95_ms']} ms) | "
-            f"buffers={ex.get('total_shared_blocks')} (read={ex.get('shared_read_blocks')})"
+    print(format_run_summary_table(result))
+    if args.phase == "baseline":
+        present_idx = sorted(
+            GATE3_INDEX_NAMES
+            & {
+                str(idx.get("indexname") or "")
+                for idx in (result.get("metadata", {}).get("indexes") or [])
+                if isinstance(idx, dict)
+            }
         )
+        if present_idx:
+            print(
+                f"WARNING: Target DB already has Gate 3 indexes {present_idx}; "
+                "this is NOT an unindexed baseline (expected Alembic 20261207_0001).",
+                file=sys.stderr,
+            )
     if result["warnings"]:
         for warn in result["warnings"]:
             print(f"WARNING: {warn}", file=sys.stderr)

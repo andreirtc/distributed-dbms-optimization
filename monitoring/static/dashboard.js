@@ -397,7 +397,9 @@
     $("led-api").setAttribute("fill", dotColor(tel.status));
     $("svg-api-stat").textContent =
       tel.status === "online"
-        ? `Win1 Online · p95 ${fmtNum(tel.http_latency?.p95_ms, 1)} ms`
+        ? tel.mode === "health_only"
+          ? `Win1 Online · /api/v1/health OK (${fmtNum(tel.health_rtt_ms, 1)} ms)`
+          : `Win1 Online · p95 ${fmtNum(tel.http_latency?.p95_ms, 1)} ms`
         : `Windows 1 · ${humanStatus(tel.status)}`;
 
     $("led-hap").setAttribute("fill", dotColor(ha.status));

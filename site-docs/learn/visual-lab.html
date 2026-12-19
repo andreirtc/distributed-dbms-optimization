@@ -1989,7 +1989,7 @@
       <!-- SECTION 0: START HERE — 3-ACT BIG PICTURE, 4-TOOL GLOSSARY & B-TREE DIAGRAM -->
       <section class="lesson-section" id="def-sec-0">
         <div class="row-between">
-          <h2><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>0. Start Here: The 3-Act Big Picture, 4-Tool Glossary &amp; How B-Tree Works</h2>
+          <h2><svg class="ic" aria-hidden="true"><use href="#ic-book"/></svg>0. Start Here: The 3-Act Big Picture, 5-Tool Glossary &amp; How B-Tree Works</h2>
           <span class="tag tag-gold">Zero-Jargon Primer</span>
         </div>
 
@@ -2034,7 +2034,7 @@
           <p><strong>Why <code>--stage 1m</code> equals ~3.05M total rows:</strong> Running <code>--stage 1m</code> inserts <strong>50,000 <code>users</code> + 1,000,000 <code>pickup_orders</code> + ~2,000,000 <code>order_items</code></strong> (~2 items per order) = <strong>~3.05M rows total</strong>. Need even more proof? Pass <code>--orders 2000000</code> (or any custom count) to scale higher.</p>
         </div>
 
-        <h3 style="margin:22px 0 10px; font-size:16px; color:var(--ink);">4-Tool Real-World Glossary (Who Runs What)</h3>
+        <h3 style="margin:22px 0 10px; font-size:16px; color:var(--ink);">5-Tool Real-World Glossary (Who Runs What)</h3>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -2076,6 +2076,14 @@
                 </td>
                 <td>A Python HTTP load-testing tool that simulates crowds of real users hitting a website at the same time.</td>
                 <td>Spawns concurrent virtual coffee shoppers browsing the menu and placing orders so we can measure real before/after latency on JC's monitoring dashboard.</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Live Monitoring Dashboard &amp; Benchmark Runner</strong><br>
+                  <span class="tag tag-accent" style="margin-top:6px;">JC (Windows 2)</span>
+                </td>
+                <td>A standalone offline Python web server (<code>monitoring/app.py</code>) and read-only SQL benchmark tool (<code>benchmarks/run_sql_benchmarks.py</code>) backed by PostgreSQL system views and <code>psutil</code>.</td>
+                <td>Connects as read-only <code>jc_monitor</code> to poll real <code>pg_stat_replication</code> WAL lag, HAProxy <code>:8404</code> 50/50 read split, <code>pg_stat_statements</code> query timing, table growth, and per-laptop CPU/RAM — plus proves Gate 3 before/after index speedups with <code>compare --strict</code>.</td>
               </tr>
             </tbody>
           </table>
